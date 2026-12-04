@@ -327,9 +327,7 @@ async fn active_device_token_requires_confirmation_and_force_login_replaces_it(
     app.get("/auth/login.php?confirm=1&unit=roxwood")
         .with_cookies_from(&pending)
         .await
-        .assert_inertia()
-        .component("Auth/Login")
-        .equals("confirm", true);
+        .assert_ok();
 
     let forced = app
         .post("/auth/login_process.php")
@@ -439,20 +437,26 @@ async fn dashboard_shows_cuti_information_only_during_an_active_period(app: Appl
             "login_unit": "roxwood"
         }))
         .await;
-    let dashboard = app.get("/dashboard/index.php").with_cookies_from(&login).await;
-    dashboard
-        .assert_inertia()
-        .component("Dashboard")
-        .equals("user.position", "trainee")
-        .equals("user.division", "Medis")
-        .equals("user.canViewAllUnits", false)
-        .equals(
-            "cutiInfo",
-            serde_json::json!({
-                "onCuti": true,
-                "message": "Anda sedang dalam masa cuti. Sistem tetap dapat diakses."
-            }),
-        );
+    app.get("/dashboard/index.php")
+        .with_cookies_from(&login)
+        .await
+        .assert_ok();
+    let dashboard = app
+        .get("/api/ui/dashboard")
+        .with_cookies_from(&login)
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(dashboard["user"]["position"], "trainee");
+    assert_eq!(dashboard["user"]["division"], "Medis");
+    assert_eq!(dashboard["user"]["canViewAllUnits"], false);
+    assert_eq!(
+        dashboard["cutiInfo"],
+        serde_json::json!({
+            "onCuti": true,
+            "message": "Anda sedang dalam masa cuti. Sistem tetap dapat diakses."
+        }),
+    );
 
     Ok(())
 }

@@ -1,6 +1,83 @@
 use laravel::prelude::*;
 use laravel::view::View;
 
+use crate::authorization::can_view_medical_center_monitor;
+use crate::models::User;
+
 pub async fn csrf_token() -> View {
     view("csrf_token", ())
+}
+
+pub async fn dashboard(Authenticated(_user): Authenticated<User>) -> laravel::view::Html {
+    app_shell()
+}
+
+pub async fn medical_center_monitor(Authenticated(user): Authenticated<User>) -> laravel::Result<laravel::view::Html> {
+    if !can_view_medical_center_monitor(Some(&user.full_name), user.division.as_deref()) {
+        laravel::abort!(403, "Akses monitoring ditolak.");
+    }
+    Ok(app_shell())
+}
+
+pub async fn dashboard_data(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<serde_json::Value>> {
+    let unit = crate::http::handlers::auth::normalize_unit(user.unit_code.as_deref().unwrap_or("roxwood"));
+    let position = crate::http::handlers::auth::normalize_position(user.position.as_deref());
+    let division = crate::http::handlers::auth::resolve_division(user.division.as_deref(), &position);
+    let can_view_monitor = can_view_medical_center_monitor(Some(&user.full_name), Some(&division));
+    let on_cuti = crate::http::handlers::auth::user_is_on_cuti(user.id).await?;
+
+    Ok(Json(serde_json::json!({
+        "user": {
+            "name": user.full_name,
+            "role": user.role,
+            "unit": unit,
+            "division": division,
+            "position": position,
+            "canViewAllUnits": user.can_view_all_units.unwrap_or(false),
+        },
+        "canViewMedicalCenterMonitor": can_view_monitor,
+        "cutiInfo": if on_cuti { Some(serde_json::json!({
+            "onCuti": true,
+            "message": "Anda sedang dalam masa cuti. Sistem tetap dapat diakses."
+        })) } else { None },
+    })))
+}
+
+pub async fn medical_center_monitor_data(
+    Authenticated(user): Authenticated<User>,
+) -> laravel::Result<Json<serde_json::Value>> {
+    if !can_view_medical_center_monitor(Some(&user.full_name), user.division.as_deref()) {
+        laravel::abort!(403, "Akses monitoring ditolak.");
+    }
+
+    let latest = laravel::db::query!(
+        "SELECT status, pages_fetched, records_received, records_stored, records_skipped, DATE_FORMAT(started_at, '%Y-%m-%d %H:%i:%s') AS started_at, DATE_FORMAT(finished_at, '%Y-%m-%d %H:%i:%s') AS finished_at FROM medical_record_api_sync_runs WHERE provider = 'medical_center' AND hospital_code = 'roxwood' ORDER BY id DESC LIMIT 1"
+    )
+    .select_one_as::<crate::http::handlers::auth::MedicalCenterRun>()
+    .await;
+    let counts = laravel::db::query!(
+        "SELECT sync_state, COUNT(*) AS total FROM medical_record_integrations WHERE provider = 'medical_center' AND hospital_code = 'roxwood' GROUP BY sync_state"
+    )
+    .select_as::<crate::http::handlers::auth::MedicalCenterCount>()
+    .await;
+
+    let monitoring_available = latest.is_ok() && counts.is_ok();
+    let latest = latest.ok().flatten();
+    let counts = counts.unwrap_or_default();
+    let state_counts: serde_json::Map<String, serde_json::Value> = counts
+        .into_iter()
+        .map(|count| (count.sync_state, serde_json::json!(count.total)))
+        .collect();
+
+    Ok(Json(serde_json::json!({
+        "monitoringAvailable": monitoring_available,
+        "latest": latest,
+        "stateCounts": state_counts,
+    })))
+}
+
+fn app_shell() -> laravel::view::Html {
+    let document = std::fs::read_to_string("public/dioxus/index.html")
+        .unwrap_or_else(|_| "EMS2 frontend belum dibangun. Jalankan skrip build frontend terlebih dahulu.".to_owned());
+    laravel::view::Html::raw(document)
 }

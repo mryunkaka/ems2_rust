@@ -10,10 +10,12 @@ pub fn routes(route: &mut Router) {
     route.get("/auth/check_session.php", auth::check_session);
     route.post("/auth/login_process.php", auth::login);
     route.post("/auth/register_process.php", registration::store);
-    route.get("/dashboard/index.php", auth::dashboard);
+    route.get("/api/ui/dashboard", frontend::dashboard_data);
+    route.get("/api/ui/medical-center-monitor", frontend::medical_center_monitor_data);
+    route.get("/dashboard/index.php", frontend::dashboard);
     route.get(
         "/dashboard/medical_center_records_monitor.php",
-        auth::medical_center_monitor,
+        frontend::medical_center_monitor,
     );
     route.post(
         "/dashboard/medical_center_records_monitor.php",

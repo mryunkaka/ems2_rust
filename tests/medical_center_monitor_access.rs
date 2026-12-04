@@ -50,23 +50,28 @@ async fn programmer_with_unrelated_division_can_open_monitor_and_sees_navigation
     .await?;
 
     let programmer = user("Dr. Programmer Roxwood", "General Affair");
-    app.get("/dashboard/index.php")
+    app.get("/dashboard/index.php").acting_as(&programmer).await.assert_ok();
+    let dashboard = app
+        .get("/api/ui/dashboard")
         .acting_as(&programmer)
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Dashboard")
-        .satisfies("canViewMedicalCenterMonitor", |visible: bool| visible);
+        .json();
+    assert_eq!(dashboard["canViewMedicalCenterMonitor"], true);
 
     app.get("/dashboard/medical_center_records_monitor.php")
         .acting_as(&programmer)
         .await
+        .assert_ok();
+    let monitor = app
+        .get("/api/ui/medical-center-monitor")
+        .acting_as(&programmer)
+        .await
         .assert_ok()
-        .assert_inertia()
-        .component("Dashboard/MedicalCenterMonitor")
-        .satisfies("monitoringAvailable", |available: bool| available)
-        .satisfies("stateCounts.synced", |count: u64| count == 2)
-        .satisfies("latest.records_received", |count: u32| count == 7);
+        .json();
+    assert_eq!(monitor["monitoringAvailable"], true);
+    assert_eq!(monitor["stateCounts"]["synced"], 2);
+    assert_eq!(monitor["latest"]["records_received"], 7);
 
     Ok(())
 }
@@ -80,13 +85,9 @@ async fn executive_can_view_monitor_but_other_divisions_cannot(app: Application)
         .assert_ok();
 
     let other = user("General Staff", "General Affair");
-    app.get("/dashboard/index.php")
-        .acting_as(&other)
-        .await
-        .assert_ok()
-        .assert_inertia()
-        .component("Dashboard")
-        .satisfies("canViewMedicalCenterMonitor", |visible: bool| !visible);
+    app.get("/dashboard/index.php").acting_as(&other).await.assert_ok();
+    let dashboard = app.get("/api/ui/dashboard").acting_as(&other).await.assert_ok().json();
+    assert_eq!(dashboard["canViewMedicalCenterMonitor"], false);
     app.get("/dashboard/medical_center_records_monitor.php")
         .acting_as(&other)
         .await

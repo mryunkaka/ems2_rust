@@ -1,6 +1,7 @@
 use dioxus::prelude::*;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[allow(dead_code)]
 pub enum ButtonVariant {
     #[default]
     Default,

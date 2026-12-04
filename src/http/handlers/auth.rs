@@ -124,7 +124,7 @@ struct RememberTokenHash {
     token_hash: PasswordHash,
 }
 
-async fn user_is_on_cuti(user_id: i64) -> laravel::Result<bool> {
+pub(crate) async fn user_is_on_cuti(user_id: i64) -> laravel::Result<bool> {
     let available_columns: i64 = laravel::db::query!(
         "SELECT COUNT(*) AS total FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_rh' AND COLUMN_NAME IN ('cuti_status', 'cuti_start_date', 'cuti_end_date')"
     )
@@ -145,20 +145,20 @@ async fn user_is_on_cuti(user_id: i64) -> laravel::Result<bool> {
 }
 
 #[derive(Clone, laravel::db::FromRow, serde::Serialize)]
-struct MedicalCenterRun {
-    status: String,
-    pages_fetched: u32,
-    records_received: u32,
-    records_stored: u32,
-    records_skipped: u32,
-    started_at: Option<String>,
-    finished_at: Option<String>,
+pub(crate) struct MedicalCenterRun {
+    pub(crate) status: String,
+    pub(crate) pages_fetched: u32,
+    pub(crate) records_received: u32,
+    pub(crate) records_stored: u32,
+    pub(crate) records_skipped: u32,
+    pub(crate) started_at: Option<String>,
+    pub(crate) finished_at: Option<String>,
 }
 
 #[derive(Clone, laravel::db::FromRow, serde::Serialize)]
-struct MedicalCenterCount {
-    sync_state: String,
-    total: u64,
+pub(crate) struct MedicalCenterCount {
+    pub(crate) sync_state: String,
+    pub(crate) total: u64,
 }
 
 pub async fn medical_center_monitor(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
@@ -327,14 +327,14 @@ pub async fn login(auth: Auth<User>, session: Session, input: ValidRequest<Login
     ))
 }
 
-fn normalize_unit(unit: &str) -> &'static str {
+pub(crate) fn normalize_unit(unit: &str) -> &'static str {
     match unit.trim().to_ascii_lowercase().as_str() {
         "alta" | "rs_alta" | "rumah_sakit_alta" | "hospital_alta" => "alta",
         _ => "roxwood",
     }
 }
 
-fn normalize_position(position: Option<&str>) -> String {
+pub(crate) fn normalize_position(position: Option<&str>) -> String {
     let normalized = position.unwrap_or_default().trim().to_ascii_lowercase();
     let normalized = normalized.split_whitespace().collect::<Vec<_>>().join(" ");
     match normalized.as_str() {
@@ -349,7 +349,7 @@ fn normalize_position(position: Option<&str>) -> String {
     }
 }
 
-fn resolve_division(division: Option<&str>, position: &str) -> String {
+pub(crate) fn resolve_division(division: Option<&str>, position: &str) -> String {
     let raw = division.unwrap_or_default().trim();
     let normalized = raw
         .split_whitespace()

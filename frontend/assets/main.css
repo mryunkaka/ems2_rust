@@ -199,3 +199,134 @@ body {
         padding: 26px 22px;
     }
 }
+
+.content-page {
+    min-height: 100vh;
+    padding: clamp(16px, 5vw, 56px);
+    background: #f1f5f9;
+}
+
+.content-card {
+    width: min(100%, 1024px);
+    margin: 0 auto;
+    padding: clamp(22px, 4vw, 40px);
+    border: 1px solid #e2e8f0;
+    border-radius: 20px;
+    background: white;
+    box-shadow: 0 18px 50px rgb(15 23 42 / 6%);
+}
+
+.content-card h1 {
+    margin: 6px 0 0;
+    font-size: clamp(26px, 5vw, 36px);
+    line-height: 1.2;
+}
+
+.content-card h2 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.content-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.content-copy {
+    margin: 10px 0 0;
+    color: #475569;
+    line-height: 1.55;
+}
+
+.data-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+    gap: 14px;
+    margin: 28px 0;
+}
+
+.data-grid--three {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+.data-grid--two {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.data-cell {
+    min-width: 0;
+    padding: 16px;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.data-cell dt {
+    color: #64748b;
+    font-size: 13px;
+}
+
+.data-cell dd {
+    margin: 6px 0 0;
+    overflow-wrap: anywhere;
+    font-weight: 700;
+}
+
+.notice {
+    margin: 22px 0;
+    padding: 14px 16px;
+    border-radius: 12px;
+    line-height: 1.5;
+}
+
+.notice--warning {
+    border: 1px solid #fcd34d;
+    background: #fffbeb;
+    color: #78350f;
+}
+
+.confirm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.dashboard-nav {
+    margin-top: 28px;
+    padding-top: 24px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.dashboard-nav h2 {
+    color: #64748b;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.nav-link {
+    display: inline-flex;
+    margin-top: 12px;
+    padding: 11px 15px;
+    border-radius: 9px;
+    background: #ecfdf5;
+    color: #065f46;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.nav-link:hover {
+    background: #d1fae5;
+}
+
+.monitor-panel {
+    margin: 24px 0;
+    padding: 20px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+}
