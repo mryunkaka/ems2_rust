@@ -417,3 +417,117 @@ async fn manager_approval_is_role_gated_atomic_and_revokes_resigned_tokens(app: 
     assert_eq!(audit_count, 4);
     Ok(())
 }
+
+#[laravel::test(app = leave_test_app)]
+async fn leave_tracking_is_manager_only_and_filters_status_and_batch(app: Application) -> laravel::Result<()> {
+    create_tables().await?;
+    let name = "Synthetic Tracking Staff";
+    let role = "Staff";
+    let batch = 3;
+    let start = future_date(-1);
+    let end = future_date(2);
+    let total_days = 4;
+    laravel::db::query!(
+        "INSERT INTO user_rh (id, full_name, role, position, batch, is_active, cuti_status, cuti_start_date, cuti_end_date, cuti_days_total) VALUES (42, {name}, {role}, 'Medic', {batch}, 1, 'active', {start}, {end}, {total_days})"
+    )
+    .insert()
+    .await?;
+    let resigned_name = "Synthetic Resigned Tracking Staff";
+    let resigned_batch = 4;
+    laravel::db::query!(
+        "INSERT INTO user_rh (id, full_name, role, batch, is_active) VALUES (43, {resigned_name}, {role}, {resigned_batch}, 0)"
+    )
+    .insert()
+    .await?;
+
+    app.get("/api/ui/leave-tracking")
+        .acting_as(&staff())
+        .await
+        .assert_forbidden();
+
+    let all = app
+        .get("/api/ui/leave-tracking")
+        .acting_as(&manager("Manager"))
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(all["stats"]["total"], 2);
+    assert_eq!(all["stats"]["on_cuti"], 1);
+    assert_eq!(all["stats"]["resigned"], 1);
+    assert_eq!(all["users"][0]["cuti_period_status"], "active");
+    assert_eq!(all["batches"], json!([3, 4]));
+
+    let filtered = app
+        .get("/api/ui/leave-tracking?status=on_cuti&batch=3")
+        .acting_as(&manager("Assistant Manager"))
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(filtered["users"].as_array().unwrap().len(), 1);
+    assert_eq!(filtered["users"][0]["id"], 42);
+    Ok(())
+}
+
+#[laravel::test(app = leave_test_app)]
+async fn manager_can_return_staff_from_leave_early_and_audit_it_atomically(app: Application) -> laravel::Result<()> {
+    create_tables().await?;
+    let name = "Synthetic Early Return Staff";
+    let role = "Staff";
+    let batch = 5;
+    let start = future_date(-2);
+    let end = future_date(5);
+    let total_days = 8;
+    laravel::db::query!(
+        "INSERT INTO user_rh (id, full_name, role, position, batch, is_active, cuti_status, cuti_start_date, cuti_end_date, cuti_days_total) VALUES (42, {name}, {role}, 'Medic', {batch}, 1, 'active', {start}, {end}, {total_days})"
+    )
+    .insert()
+    .await?;
+    let request_code = "CT-SYNTH-EARLY-RETURN";
+    laravel::db::query!(
+        "INSERT INTO cuti_requests (user_id, request_code, start_date, end_date, days_total, status, approved_at) VALUES (42, {request_code}, {start}, {end}, {total_days}, 'approved', NOW())"
+    )
+    .insert()
+    .await?;
+
+    app.post("/actions/leave-tracking")
+        .acting_as(&staff())
+        .form([("action", "return_cuti"), ("user_id", "42"), ("ajax", "1")])
+        .await
+        .assert_status(403);
+
+    app.post("/actions/leave-tracking")
+        .acting_as(&manager("Manager"))
+        .form([("action", "return_cuti"), ("user_id", "42")])
+        .await
+        .assert_redirect_to("/hr/leave-tracking");
+
+    let today = future_date(0);
+    let user = laravel::db::query!(
+        "SELECT cuti_status, DATE_FORMAT(cuti_end_date, '%Y-%m-%d') AS cuti_end_date, cuti_days_total, cuti_original_days, cuti_ended_by FROM user_rh WHERE id = 42"
+    )
+    .select_one_as::<(String, String, i32, i32, i64)>()
+    .await?
+    .expect("target staff exists");
+    assert_eq!(user, ("inactive".to_owned(), today.clone(), 3, 8, 99));
+
+    let request = laravel::db::query!(
+        "SELECT DATE_FORMAT(actual_end_date, '%Y-%m-%d') AS actual_end_date, actual_days_used, DATE_FORMAT(returned_to_work_at, '%Y-%m-%d') AS returned_date, returned_to_work_by FROM cuti_requests WHERE request_code = {request_code}"
+    )
+    .select_one_as::<(String, i32, String, i64)>()
+    .await?
+    .expect("approved request exists");
+    assert_eq!(request, (today, 3, future_date(0), 99));
+    let audit_count: i64 = laravel::db::query!("SELECT COUNT(*) FROM account_logs WHERE user_id = 42")
+        .scalar()
+        .await?
+        .unwrap_or_default();
+    assert_eq!(audit_count, 1);
+
+    app.post("/actions/leave-tracking")
+        .acting_as(&manager("Manager"))
+        .form([("action", "return_cuti"), ("user_id", "42"), ("ajax", "1")])
+        .await
+        .assert_status(409)
+        .assert_json(json!({"success": false, "message": "Pegawai tidak sedang dalam status cuti aktif."}));
+    Ok(())
+}

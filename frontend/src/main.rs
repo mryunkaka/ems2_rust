@@ -56,6 +56,7 @@ fn App() -> Element {
         "/pharmacy/recap" | "/dashboard/rekap_farmasi.php" => rsx! { PharmacyRecapPage {} },
         "/medical-center/monitor" | "/dashboard/medical_center_records_monitor.php" => rsx! { MedicalCenterMonitorPage {} },
         "/hr/leave-requests" | "/dashboard/pengajuan_cuti_resign.php" => rsx! { LeaveRequestsPage {} },
+        "/hr/leave-tracking" | "/dashboard/tracking_cuti_resign.php" => rsx! { LeaveTrackingPage {} },
         "/register" | "/auth/register.php" => rsx! { RegistrationPage {} },
         _ => rsx! { LoginPage {} },
     }
@@ -400,6 +401,50 @@ struct LeaveRequestsData {
 }
 
 #[derive(Clone, Deserialize, PartialEq)]
+struct LeaveTrackingData {
+    users: Vec<LeaveTrackingUser>,
+    batches: Vec<i32>,
+    stats: LeaveTrackingStats,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct LeaveTrackingStats {
+    total: usize,
+    active: usize,
+    on_cuti: usize,
+    resigned: usize,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct LeaveTrackingUser {
+    id: i64,
+    full_name: String,
+    role: String,
+    position: Option<String>,
+    batch: Option<i32>,
+    is_active: bool,
+    cuti_start_date: Option<String>,
+    cuti_end_date: Option<String>,
+    cuti_days_total: Option<i32>,
+    cuti_period_status: String,
+    resign_reason: Option<String>,
+    latest_cuti_status: Option<String>,
+    total_cuti_approved: i64,
+    total_resign_approved: i64,
+    can_return_early: bool,
+}
+
+async fn load_leave_tracking(endpoint: String) -> Result<LeaveTrackingData, String> {
+    Request::get(&endpoint)
+        .send()
+        .await
+        .map_err(|_| "Monitoring cuti belum dapat dimuat.".to_owned())?
+        .json::<LeaveTrackingData>()
+        .await
+        .map_err(|_| "Monitoring cuti belum dapat dimuat.".to_owned())
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
 struct CutiRequestSummary {
     request_code: Option<String>,
     start_date: String,
@@ -580,6 +625,9 @@ fn LeaveRequestsPage() -> Element {
             section { class: "content-card",
                 p { class: "login-eyebrow", "EMS2 • SUMBER DAYA MANUSIA" }
                 h1 { "Pengajuan cuti dan resign" }
+                    if requests.read().as_ref().and_then(|result| result.as_ref().ok()).is_some_and(|data| data.can_approve) {
+                        a { class: "nav-link", href: "/hr/leave-tracking", "Monitoring cuti & resign" }
+                    }
                 p { class: "content-copy", "Ajukan permohonan dan pantau status pengajuan Anda." }
                 a { class: "nav-link", href: "/dashboard", "Kembali ke dashboard" }
                 if let Some(message) = &error { p { class: "notice notice--error", role: "alert", "{message}" } }
@@ -626,6 +674,117 @@ fn LeaveRequestsPage() -> Element {
                     }
                 }
                 {history}
+            }
+        }
+    }
+}
+
+#[component]
+fn LeaveTrackingPage() -> Element {
+    let query = web_sys::window()
+        .and_then(|window| window.location().search().ok())
+        .unwrap_or_default();
+    let status = query.split(['?', '&']).find_map(|part| part.strip_prefix("status=")).unwrap_or("all");
+    let status = if matches!(status, "active" | "on_cuti" | "resigned") { status } else { "all" };
+    let batch = query
+        .split(['?', '&'])
+        .find_map(|part| part.strip_prefix("batch="))
+        .and_then(|value| value.parse::<i32>().ok())
+        .filter(|value| (1..=26).contains(value));
+    let endpoint = match batch {
+        Some(batch) => format!("/api/ui/leave-tracking?status={status}&batch={batch}"),
+        None => format!("/api/ui/leave-tracking?status={status}"),
+    };
+    let data = use_resource(move || load_leave_tracking(endpoint.clone()));
+    let csrf_token = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
+    let token = csrf_token.read().as_ref().and_then(|result| result.as_ref().ok()).cloned().unwrap_or_default();
+    let error = page_message("ems2-error");
+    let success = page_message("ems2-success");
+
+    rsx! {
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page",
+            section { class: "content-card",
+                p { class: "login-eyebrow", "EMS2 • SUMBER DAYA MANUSIA" }
+                h1 { "Monitoring cuti & resign" }
+                p { class: "content-copy", "Pantau status seluruh pegawai, periode cuti, dan riwayat persetujuan." }
+                nav { class: "dashboard-nav", "aria-label": "Sumber daya manusia",
+                    a { class: "nav-link", href: "/hr/leave-requests?tab=approval", "Persetujuan pengajuan" }
+                    a { class: "nav-link", href: "/hr/leave-requests", "Pengajuan saya" }
+                }
+                if let Some(message) = &error { p { class: "notice notice--error", role: "alert", "{message}" } }
+                if let Some(message) = &success { p { class: "notice notice--success", role: "status", "{message}" } }
+                match data.read().as_ref() {
+                    None => rsx! { p { "Memuat monitoring pegawai…" } },
+                    Some(Err(_)) => rsx! { p { class: "notice notice--error", role: "alert", "Monitoring tidak dapat dimuat atau akun tidak memiliki akses manager." } },
+                    Some(Ok(data)) => rsx! {
+                        div { class: "data-grid",
+                            DashboardValue { label: "Pegawai ditampilkan", value: data.stats.total.to_string() }
+                            DashboardValue { label: "Aktif", value: data.stats.active.to_string() }
+                            DashboardValue { label: "Sedang cuti", value: data.stats.on_cuti.to_string() }
+                            DashboardValue { label: "Resigned", value: data.stats.resigned.to_string() }
+                        }
+                        form { class: "login-form", method: "get", action: "/hr/leave-tracking",
+                            label { class: "field", "Status"
+                                select { name: "status",
+                                    option { value: "all", selected: status == "all", "Semua status" }
+                                    option { value: "active", selected: status == "active", "Aktif" }
+                                    option { value: "on_cuti", selected: status == "on_cuti", "Sedang cuti" }
+                                    option { value: "resigned", selected: status == "resigned", "Resigned" }
+                                }
+                            }
+                            label { class: "field", "Batch"
+                                select { name: "batch",
+                                    option { value: "all", selected: batch.is_none(), "Semua batch" }
+                                    for item in &data.batches {
+                                        option { value: "{item}", selected: batch == Some(*item), "Batch {item}" }
+                                    }
+                                }
+                            }
+                            Button { button_type: "submit", variant: ButtonVariant::Outline, "Terapkan filter" }
+                        }
+                        section {
+                            h2 { "Daftar pegawai" }
+                            for staff in &data.users {
+                                article { class: "content-card leave-request-entry",
+                                    h3 { "{staff.full_name}" }
+                                    p { "{staff.position.as_deref().unwrap_or(\"Tidak ada posisi\")} · {staff.role} · Batch {staff.batch.unwrap_or_default()}" }
+                                    if staff.is_active {
+                                        p { "Status akun: Aktif" }
+                                    } else {
+                                        p { "Status akun: Resigned/nonaktif" }
+                                    }
+                                    if staff.cuti_period_status == "active" {
+                                        p { "Sedang cuti: {staff.cuti_start_date.as_deref().unwrap_or(\"-\")} – {staff.cuti_end_date.as_deref().unwrap_or(\"-\")} · {staff.cuti_days_total.unwrap_or_default()} hari" }
+                                    } else if staff.cuti_period_status == "scheduled" {
+                                        p { "Cuti terjadwal: {staff.cuti_start_date.as_deref().unwrap_or(\"-\")} – {staff.cuti_end_date.as_deref().unwrap_or(\"-\")}" }
+                                    } else {
+                                        p { "Status cuti: {staff.cuti_period_status}" }
+                                    }
+                                    p { class: "content-copy", "Pengajuan cuti disetujui: {staff.total_cuti_approved} · Pengajuan resign disetujui: {staff.total_resign_approved}" }
+                                    if let Some(reason) = &staff.resign_reason { p { "Catatan resign: {reason}" } }
+                                    if staff.can_return_early {
+                                        form { class: "leave-request-form", method: "post", action: "/actions/leave-tracking",
+                                            input { name: "_token", r#type: "hidden", value: "{token}" }
+                                            input { name: "action", r#type: "hidden", value: "return_cuti" }
+                                            input { name: "user_id", r#type: "hidden", value: "{staff.id}" }
+                                            Button { button_type: "submit", variant: ButtonVariant::Warning, "Konfirmasi kembali bekerja" }
+                                        }
+                                    }
+                                }
+                            }
+                            if data.users.is_empty() { p { "Tidak ada pegawai untuk filter ini." } }
+                        }
+                    },
+                }
             }
         }
     }

@@ -10,6 +10,7 @@ use crate::models::User;
 pub struct StoreLeaveRequest {
     action: String,
     request_id: Option<i64>,
+    user_id: Option<i64>,
     start_date: Option<String>,
     end_date: Option<String>,
     reason_ic: Option<String>,
@@ -17,6 +18,12 @@ pub struct StoreLeaveRequest {
     manager_approval_reply: Option<String>,
     rejection_reason: Option<String>,
     ajax: Option<String>,
+}
+
+#[laravel::query]
+pub struct LeaveTrackingQuery {
+    status: Option<String>,
+    batch: Option<i32>,
 }
 
 #[derive(Serialize, laravel::db::FromRow)]
@@ -74,6 +81,35 @@ struct PendingResignRequest {
     position: Option<String>,
     role: String,
     batch: Option<i32>,
+}
+
+#[derive(Serialize, laravel::db::FromRow)]
+struct LeaveTrackingUser {
+    id: i64,
+    full_name: String,
+    role: String,
+    position: Option<String>,
+    batch: Option<i32>,
+    is_active: i32,
+    cuti_start_date: Option<String>,
+    cuti_end_date: Option<String>,
+    cuti_days_total: Option<i32>,
+    cuti_status: Option<String>,
+    resign_reason: Option<String>,
+    latest_cuti_status: Option<String>,
+    total_cuti_approved: i64,
+    total_resign_approved: i64,
+}
+
+#[derive(laravel::db::FromRow)]
+struct EarlyReturnTarget {
+    id: i64,
+    full_name: String,
+    position: Option<String>,
+    cuti_start_date: Option<String>,
+    cuti_end_date: Option<String>,
+    cuti_days_total: Option<i32>,
+    cuti_status: Option<String>,
 }
 
 #[derive(laravel::db::FromRow)]
@@ -147,6 +183,97 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     .with_header("cache-control", "no-store, no-cache, must-revalidate"))
 }
 
+pub async fn tracking(
+    Authenticated(user): Authenticated<User>,
+    Query(filters): Query<LeaveTrackingQuery>,
+) -> laravel::Result<Response> {
+    if !can_approve_cuti_resign(Some(&user.role)) {
+        return Ok(
+            Json(serde_json::json!({"message": "Anda tidak berwenang melihat monitoring cuti."}))
+                .into_response()
+                .with_status(403)
+                .with_header("cache-control", "no-store"),
+        );
+    }
+
+    let batch_filter = filters.batch.filter(|batch| (1..=26).contains(batch));
+    let users = if let Some(batch) = batch_filter {
+        laravel::db::query!(
+            "SELECT u.id, u.full_name, u.role, u.position, u.batch, u.is_active, DATE_FORMAT(u.cuti_start_date, '%Y-%m-%d') AS cuti_start_date, DATE_FORMAT(u.cuti_end_date, '%Y-%m-%d') AS cuti_end_date, u.cuti_days_total, u.cuti_status, u.resign_reason, latest.status AS latest_cuti_status, (SELECT COUNT(*) FROM cuti_requests c WHERE c.user_id = u.id AND c.status = 'approved') AS total_cuti_approved, (SELECT COUNT(*) FROM resign_requests r WHERE r.user_id = u.id AND r.status = 'approved') AS total_resign_approved FROM user_rh u LEFT JOIN cuti_requests latest ON latest.id = (SELECT c2.id FROM cuti_requests c2 WHERE c2.user_id = u.id ORDER BY c2.created_at DESC, c2.id DESC LIMIT 1) WHERE u.batch = {batch} ORDER BY u.is_active DESC, u.cuti_status DESC, u.full_name ASC LIMIT 500"
+        )
+        .select_as::<LeaveTrackingUser>()
+        .await?
+    } else {
+        laravel::db::query!(
+            "SELECT u.id, u.full_name, u.role, u.position, u.batch, u.is_active, DATE_FORMAT(u.cuti_start_date, '%Y-%m-%d') AS cuti_start_date, DATE_FORMAT(u.cuti_end_date, '%Y-%m-%d') AS cuti_end_date, u.cuti_days_total, u.cuti_status, u.resign_reason, latest.status AS latest_cuti_status, (SELECT COUNT(*) FROM cuti_requests c WHERE c.user_id = u.id AND c.status = 'approved') AS total_cuti_approved, (SELECT COUNT(*) FROM resign_requests r WHERE r.user_id = u.id AND r.status = 'approved') AS total_resign_approved FROM user_rh u LEFT JOIN cuti_requests latest ON latest.id = (SELECT c2.id FROM cuti_requests c2 WHERE c2.user_id = u.id ORDER BY c2.created_at DESC, c2.id DESC LIMIT 1) ORDER BY u.is_active DESC, u.cuti_status DESC, u.full_name ASC LIMIT 500"
+        )
+        .select_as::<LeaveTrackingUser>()
+        .await?
+    };
+
+    let jakarta = time::UtcOffset::from_hms(7, 0, 0).unwrap_or(time::UtcOffset::UTC);
+    let today = time::OffsetDateTime::now_utc().to_offset(jakarta).date();
+    let mut rows = Vec::new();
+    for staff in users {
+        let period = match (
+            staff.cuti_status.as_deref(),
+            staff.cuti_start_date.as_deref().and_then(parse_date),
+            staff.cuti_end_date.as_deref().and_then(parse_date),
+        ) {
+            (Some("active"), Some(start), Some(end)) if start <= end && today < start => "scheduled",
+            (Some("active"), Some(start), Some(end)) if start <= end && today > end => "completed",
+            (Some("active"), Some(start), Some(end)) if start <= end => "active",
+            _ => "none",
+        };
+        let matches_status = match filters.status.as_deref().unwrap_or("all") {
+            "resigned" => staff.is_active == 0,
+            "on_cuti" => period == "active",
+            "active" => {
+                staff.is_active != 0 && period != "active" && staff.latest_cuti_status.as_deref() != Some("pending")
+            }
+            _ => true,
+        };
+        if !matches_status {
+            continue;
+        }
+        rows.push(serde_json::json!({
+            "id": staff.id,
+            "full_name": staff.full_name,
+            "role": staff.role,
+            "position": staff.position,
+            "batch": staff.batch,
+            "is_active": staff.is_active != 0,
+            "cuti_start_date": staff.cuti_start_date,
+            "cuti_end_date": staff.cuti_end_date,
+            "cuti_days_total": staff.cuti_days_total,
+            "cuti_status": staff.cuti_status,
+            "cuti_period_status": period,
+            "resign_reason": staff.resign_reason,
+            "latest_cuti_status": staff.latest_cuti_status,
+            "total_cuti_approved": staff.total_cuti_approved,
+            "total_resign_approved": staff.total_resign_approved,
+            "can_return_early": period == "active",
+        }));
+    }
+    let total = rows.len();
+    let resigned = rows.iter().filter(|row| row["is_active"] == false).count();
+    let on_cuti = rows.iter().filter(|row| row["cuti_period_status"] == "active").count();
+    let batches: Vec<i32> =
+        laravel::db::query!("SELECT DISTINCT batch FROM user_rh WHERE batch IS NOT NULL ORDER BY batch ASC")
+            .select_as::<(i32,)>()
+            .await?
+            .into_iter()
+            .map(|(batch,)| batch)
+            .collect();
+    Ok(Json(serde_json::json!({
+        "users": rows,
+        "batches": batches,
+        "stats": {"total": total, "resigned": resigned, "on_cuti": on_cuti, "active": total.saturating_sub(resigned + on_cuti)},
+    }))
+    .into_response()
+    .with_header("cache-control", "no-store, no-cache, must-revalidate"))
+}
+
 pub async fn process(
     Authenticated(user): Authenticated<User>,
     input: ValidRequest<StoreLeaveRequest>,
@@ -164,6 +291,9 @@ pub async fn process(
         "approve_cuti" | "reject_cuti" | "approve_resign" | "reject_resign"
     ) {
         return process_decision(&user, &form, wants_json).await;
+    }
+    if form.action == "return_cuti" {
+        return process_early_return(&user, &form, wants_json).await;
     }
     let tab = if form.action == "submit_resign" {
         "resign"
@@ -395,6 +525,154 @@ async fn process_decision(user: &User, form: &StoreLeaveRequest, wants_json: boo
             Ok(decision_response(wants_json, false, status, message))
         }
     }
+}
+
+async fn process_early_return(user: &User, form: &StoreLeaveRequest, wants_json: bool) -> laravel::Result<Response> {
+    if !can_approve_cuti_resign(Some(&user.role)) {
+        return Ok(tracking_action_response(
+            wants_json,
+            false,
+            403,
+            "Anda tidak berwenang melakukan aksi ini.",
+        ));
+    }
+    let Some(target_user_id) = form.user_id.filter(|id| *id > 0) else {
+        return Ok(tracking_action_response(wants_json, false, 400, "User ID tidak valid."));
+    };
+    let actor_id = user.id;
+    let today = {
+        let jakarta = time::UtcOffset::from_hms(7, 0, 0).unwrap_or(time::UtcOffset::UTC);
+        format_date(time::OffsetDateTime::now_utc().to_offset(jakarta).date())
+    };
+    let connection = laravel::db::default_connection()?;
+    let result = connection
+        .transaction(async |tx| {
+            let target = laravel::db::query!(
+                tx,
+                "SELECT id, full_name, position, DATE_FORMAT(cuti_start_date, '%Y-%m-%d') AS cuti_start_date, DATE_FORMAT(cuti_end_date, '%Y-%m-%d') AS cuti_end_date, cuti_days_total, cuti_status FROM user_rh WHERE id = {target_user_id} FOR UPDATE"
+            )
+            .select_one_as::<EarlyReturnTarget>()
+            .await?;
+            let Some(target) = target else {
+                return Ok(Err(DecisionFailure::NotFound));
+            };
+            if target.cuti_status.as_deref() != Some("active") {
+                return Ok(Err(DecisionFailure::AlreadyProcessed));
+            }
+            let (Some(start_text), Some(end_text)) = (
+                target.cuti_start_date.as_deref(),
+                target.cuti_end_date.as_deref(),
+            ) else {
+                return Ok(Err(DecisionFailure::InvalidRequest));
+            };
+            let (Some(start), Some(end), Some(today_date)) =
+                (parse_date(start_text), parse_date(end_text), parse_date(&today))
+            else {
+                return Ok(Err(DecisionFailure::InvalidRequest));
+            };
+            if start > end {
+                return Ok(Err(DecisionFailure::InvalidRequest));
+            }
+            let days_used = if today_date < start {
+                0
+            } else {
+                ((std::cmp::min(today_date, end) - start).whole_days() + 1) as i32
+            };
+            let original_days = target.cuti_days_total.unwrap_or_default().max(0);
+            let days_cut = original_days.saturating_sub(days_used);
+
+            laravel::db::query!(
+                tx,
+                "UPDATE user_rh SET cuti_status = 'inactive', cuti_end_date = {today}, cuti_days_total = {days_used} WHERE id = {target_user_id} AND cuti_status = 'active'"
+            )
+            .update()
+            .await?;
+
+            if tracking_column_exists(tx, "user_rh", "cuti_original_days").await? {
+                laravel::db::query!(tx, "UPDATE user_rh SET cuti_original_days = {original_days} WHERE id = {target_user_id}")
+                    .update()
+                    .await?;
+            }
+            if tracking_column_exists(tx, "user_rh", "cuti_ended_at").await? {
+                laravel::db::query!(tx, "UPDATE user_rh SET cuti_ended_at = NOW() WHERE id = {target_user_id}")
+                    .update()
+                    .await?;
+            }
+            if tracking_column_exists(tx, "user_rh", "cuti_ended_by").await? {
+                laravel::db::query!(tx, "UPDATE user_rh SET cuti_ended_by = {actor_id} WHERE id = {target_user_id}")
+                    .update()
+                    .await?;
+            }
+
+            let has_request = tracking_column_exists(tx, "cuti_requests", "actual_end_date").await?
+                || tracking_column_exists(tx, "cuti_requests", "returned_to_work_at").await?
+                || tracking_column_exists(tx, "cuti_requests", "returned_to_work_by").await?
+                || tracking_column_exists(tx, "cuti_requests", "actual_days_used").await?;
+            if has_request {
+                let start_text = start_text.to_owned();
+                let end_text = end_text.to_owned();
+                if tracking_column_exists(tx, "cuti_requests", "actual_end_date").await? {
+                    laravel::db::query!(tx, "UPDATE cuti_requests SET actual_end_date = {today} WHERE user_id = {target_user_id} AND start_date = {start_text} AND end_date = {end_text} AND status = 'approved' ORDER BY approved_at DESC, id DESC LIMIT 1")
+                        .update().await?;
+                }
+                if tracking_column_exists(tx, "cuti_requests", "returned_to_work_at").await? {
+                    laravel::db::query!(tx, "UPDATE cuti_requests SET returned_to_work_at = NOW() WHERE user_id = {target_user_id} AND start_date = {start_text} AND end_date = {end_text} AND status = 'approved' ORDER BY approved_at DESC, id DESC LIMIT 1")
+                        .update().await?;
+                }
+                if tracking_column_exists(tx, "cuti_requests", "returned_to_work_by").await? {
+                    laravel::db::query!(tx, "UPDATE cuti_requests SET returned_to_work_by = {actor_id} WHERE user_id = {target_user_id} AND start_date = {start_text} AND end_date = {end_text} AND status = 'approved' ORDER BY approved_at DESC, id DESC LIMIT 1")
+                        .update().await?;
+                }
+                if tracking_column_exists(tx, "cuti_requests", "actual_days_used").await? {
+                    laravel::db::query!(tx, "UPDATE cuti_requests SET actual_days_used = {days_used} WHERE user_id = {target_user_id} AND start_date = {start_text} AND end_date = {end_text} AND status = 'approved' ORDER BY approved_at DESC, id DESC LIMIT 1")
+                        .update().await?;
+                }
+            }
+
+            write_account_log(tx, &target.full_name, target.position.as_deref(), target.id).await?;
+            Ok(Ok(format!(
+                "{} kembali bekerja. Cuti tercatat {} dari {} hari ({} hari dipotong).",
+                target.full_name, days_used, original_days, days_cut
+            )))
+        })
+        .await?;
+    match result {
+        Ok(message) => Ok(tracking_action_response(wants_json, true, 200, &message)),
+        Err(failure) => {
+            let (status, message) = match failure {
+                DecisionFailure::InvalidRequest => (422, "Data periode cuti tidak valid."),
+                DecisionFailure::NotFound => (404, "Data pegawai tidak ditemukan."),
+                DecisionFailure::AlreadyProcessed => (409, "Pegawai tidak sedang dalam status cuti aktif."),
+            };
+            Ok(tracking_action_response(wants_json, false, status, message))
+        }
+    }
+}
+
+async fn tracking_column_exists(
+    tx: &mut laravel::db::AnyTransaction<'_>,
+    table: &str,
+    column: &str,
+) -> laravel::Result<bool> {
+    let count: i64 = laravel::db::query!(
+        tx,
+        "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = {table} AND COLUMN_NAME = {column}"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    Ok(count > 0)
+}
+
+fn tracking_action_response(wants_json: bool, success: bool, status: u16, message: &str) -> Response {
+    if wants_json {
+        return Json(serde_json::json!({"success": success, "message": message}))
+            .into_response()
+            .with_status(status)
+            .with_header("cache-control", "no-store");
+    }
+    let key = if success { "success" } else { "error" };
+    Redirect::to("/hr/leave-tracking").with(key, message).into_response()
 }
 
 async fn write_account_log(
