@@ -11,8 +11,10 @@ pub fn routes(route: &mut Router) {
     // /dioxus/assets, while direct entry and refresh resolve through /login or
     // the corresponding registered page handler.
     route.redirect("/", "/login");
-    route.get("/dioxus", auth::show_login);
-    route.get("/dioxus/dioxus", auth::show_login);
+    // Historical entry URLs resolve to the clean Rust login route. Dioxus
+    // assets remain under /dioxus/assets without exposing its mount path.
+    route.redirect("/dioxus", "/login");
+    route.redirect("/dioxus/dioxus", "/login");
     // Clean Rust/Dioxus page URLs are primary; legacy .php paths below remain
     // as compatibility aliases for bookmarks and integrations.
     // Register the framework's canonical auth page at the clean Rust route so

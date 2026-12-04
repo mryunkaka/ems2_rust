@@ -29,29 +29,19 @@ fn page_message(id: &str) -> Option<String> {
         .and_then(|element| element.get_attribute("content"))
 }
 
-fn numeric_pin(value: &str) -> String {
-    value.chars().filter(char::is_ascii_digit).take(32).collect()
-}
-
 fn four_digit_pin(value: &str) -> String {
     value.chars().filter(char::is_ascii_digit).take(4).collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{four_digit_pin, numeric_pin};
+    use super::four_digit_pin;
 
     #[test]
-    fn pin_input_keeps_ascii_digits_and_preserves_leading_zeroes() {
-        assert_eq!(numeric_pin("0a1-23"), "0123");
-        assert_eq!(numeric_pin("123456"), "123456");
-        assert_eq!(numeric_pin("00"), "00");
-    }
-
-    #[test]
-    fn change_pin_input_filters_to_four_ascii_digits() {
+    fn pin_input_filters_to_four_ascii_digits_and_preserves_zero_prefixes() {
         assert_eq!(four_digit_pin("0a1-2345"), "0123");
         assert_eq!(four_digit_pin("００42"), "42");
+        assert_eq!(four_digit_pin("0007"), "0007");
     }
 }
 
@@ -160,17 +150,18 @@ fn LoginPage() -> Element {
                             r#type: "password",
                             placeholder: "PIN angka",
                             inputmode: "numeric",
-                            pattern: "[0-9]+",
+                            pattern: "[0-9]{4}",
+                            minlength: "4",
                             autocapitalize: "off",
                             autocorrect: "off",
                             // This is a numeric PIN, not a saved account password. Avoid
                             // browser password-manager autofill replacing it with text.
                             autocomplete: "off",
                             required: true,
-                            maxlength: "32",
+                            maxlength: "4",
                             value: "{pin.read()}",
                             oninput: move |event| {
-                                pin.set(numeric_pin(&event.value()));
+                                pin.set(four_digit_pin(&event.value()));
                             }
                         }
                     }
@@ -233,7 +224,7 @@ fn RegistrationPage() -> Element {
                                 autocomplete: "off",
                                 value: "{pin.read()}",
                                 oninput: move |event| {
-                                    pin.set(numeric_pin(&event.value()));
+                                    pin.set(four_digit_pin(&event.value()));
                                 }
                             }
                         }

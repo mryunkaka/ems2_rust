@@ -403,7 +403,7 @@ fn sha256(value: &str) -> String {
 
 fn valid_login_pin(pin: &str) -> bool {
     let pin = pin.trim();
-    !pin.is_empty() && pin.len() <= 32 && pin.bytes().all(|byte| byte.is_ascii_digit())
+    pin.len() == 4 && pin.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 #[cfg(test)]
@@ -424,10 +424,10 @@ mod tests {
     }
 
     #[test]
-    fn accepts_numeric_legacy_pin_lengths_and_preserves_leading_zeroes() {
+    fn requires_four_ascii_digits_and_preserves_leading_zeroes() {
         assert!(valid_login_pin(" 0420 "));
-        assert!(valid_login_pin("420"));
-        assert!(valid_login_pin("123456"));
+        assert!(!valid_login_pin("420"));
+        assert!(!valid_login_pin("123456"));
         assert!(!valid_login_pin("12a4"));
         assert!(!valid_login_pin("１２３４"));
         assert!(!valid_login_pin(""));
