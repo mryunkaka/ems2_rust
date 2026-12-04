@@ -1,6 +1,7 @@
 use laravel::db;
 
 pub mod export;
+pub mod online_check;
 pub mod quiz;
 
 #[derive(laravel::db::FromRow)]

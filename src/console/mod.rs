@@ -1,3 +1,4 @@
+mod check_farmasi_online;
 mod cleanup_farmasi;
 mod cleanup_identity_temp;
 mod expire_leave;
@@ -15,6 +16,10 @@ fn schedule(schedule: &mut Schedule) {
         .command("identity:cleanup-temp")
         .daily_at("17:00")
         .without_overlapping_for(2.hours());
+    schedule
+        .command("farmasi:check-online")
+        .every_five_minutes()
+        .without_overlapping_for(10.minutes());
     schedule
         .command("farmasi:cleanup")
         .daily_at("17:10")

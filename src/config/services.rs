@@ -21,3 +21,13 @@ pub struct MedicalCenterApi {
     #[env("MEDICAL_CENTER_API_MAX_PAGES", default = 100)]
     pub max_pages: u32,
 }
+
+#[derive(Debug, Clone, Section)]
+pub struct WebPush {
+    #[env("WEB_PUSH_SUBJECT")]
+    pub subject: Option<String>,
+    #[env("WEB_PUSH_PUBLIC_KEY")]
+    pub public_key: Option<String>,
+    #[env("WEB_PUSH_PRIVATE_KEY")]
+    pub private_key: Option<String>,
+}

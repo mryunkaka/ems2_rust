@@ -4,17 +4,15 @@ use laravel::db;
 use laravel::prelude::ToSpan;
 
 #[derive(Default)]
-struct CleanupReport {
-    activities_deleted: u64,
-    quiz_questions_deleted: u64,
+pub(crate) struct CleanupReport {
+    pub(crate) activities_deleted: u64,
+    pub(crate) quiz_questions_deleted: u64,
 }
 
 /// Remove old pharmacy activity and completed quiz question rows.
 #[command("farmasi:cleanup")]
 async fn cleanup_farmasi(console: &mut Console) -> laravel::Result<()> {
-    let outcome = cache::lock("ems2:farmasi-cleanup", 2.hours())?
-        .get(async || cleanup_tables().await)
-        .await;
+    let outcome = run_cleanup().await;
     match outcome {
         Ok(Some(report)) => console.line(format!(
             "Farmasi cleanup: activities_deleted={}, quiz_questions_deleted={}",
@@ -30,6 +28,12 @@ async fn cleanup_farmasi(console: &mut Console) -> laravel::Result<()> {
         }
     }
     Ok(())
+}
+
+pub(crate) async fn run_cleanup() -> laravel::Result<Option<CleanupReport>> {
+    cache::lock("ems2:farmasi-cleanup", 2.hours())?
+        .get(async || cleanup_tables().await)
+        .await
 }
 
 async fn cleanup_tables() -> laravel::Result<CleanupReport> {
