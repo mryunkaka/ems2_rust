@@ -29,10 +29,12 @@ pub fn routes(route: &mut Router) {
     route.post("/actions/set_farmasi_offline.php", frontend::set_farmasi_offline);
     route.post("/actions/auto_offline_farmasi.php", frontend::auto_offline_farmasi);
     route.post("/actions/delete_pharmacy_sales.php", pharmacy_sales::destroy);
+    route.post("/actions/store_pharmacy_sale.php", pharmacy_sales::store);
     route.post("/auth/login_process.php", auth::login);
     route.post("/auth/register_process.php", registration::store);
     route.get("/api/ui/dashboard", frontend::dashboard_data);
     route.get("/api/ui/pharmacy-sales", frontend::pharmacy_sales);
+    route.get("/api/ui/pharmacy-sales-form", pharmacy_sales::create_form);
     route.get("/api/ui/medical-center-monitor", frontend::medical_center_monitor_data);
     route.get("/dashboard/index.php", frontend::dashboard);
     route.get("/dashboard/rekap_farmasi.php", frontend::pharmacy_recap);

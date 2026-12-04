@@ -408,6 +408,25 @@ struct PharmacySalesData {
 }
 
 #[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct PharmacySalesFormData {
+    packages: Vec<PharmacyPackage>,
+    profile_complete: bool,
+    tx_token: String,
+    unit: String,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct PharmacyPackage {
+    id: i64,
+    name: String,
+    price: i64,
+    bandage_qty: i32,
+    ifaks_qty: i32,
+    painkiller_qty: i32,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
 struct PharmacySale {
     id: i64,
     created_at: String,
@@ -453,6 +472,7 @@ mod pharmacy_ui_tests {
 fn PharmacyRecapPage() -> Element {
     let online = use_resource(|| load_json::<Vec<OnlineMedic>>("/actions/get_online_medics.php"));
     let sales = use_resource(load_pharmacy_sales);
+    let transaction_form = use_resource(|| load_json::<PharmacySalesFormData>("/api/ui/pharmacy-sales-form"));
     let csrf_token = use_resource(|| async {
         Request::get("/auth/csrf-token")
             .send()
@@ -482,6 +502,24 @@ fn PharmacyRecapPage() -> Element {
                 }
                 if let Some(message) = &status {
                     p { class: "notice notice--success", role: "status", "{message}" }
+                }
+                section { class: "pharmacy-sales-entry",
+                    div { class: "content-header",
+                        h2 { "Input transaksi" }
+                        p { class: "content-copy", "Citizen ID dan paket diverifikasi kembali oleh server sebelum transaksi dicatat." }
+                    }
+                    if transaction_form.read().is_none() {
+                        p { "Memuat paket…" }
+                    }
+                    if let Some(Err(_)) = transaction_form.read().as_ref() {
+                        p { class: "notice notice--error", role: "alert", "Paket transaksi belum dapat dimuat." }
+                    }
+                    if let Some(Ok(data)) = transaction_form.read().as_ref() {
+                        PharmacySalesEntry {
+                            data: data.clone(),
+                            csrf_token: csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default(),
+                        }
+                    }
                 }
                 section { class: "pharmacy-export",
                     h2 { "Unduh laporan" }
@@ -641,6 +679,44 @@ fn PharmacySalesList(data: PharmacySalesData, csrf_token: String) -> Element {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+#[component]
+fn PharmacySalesEntry(data: PharmacySalesFormData, csrf_token: String) -> Element {
+    rsx! {
+        if !data.profile_complete {
+            p { class: "notice notice--warning", role: "status", "Lengkapi tanggal masuk, Citizen ID, dan batch profil sebelum mencatat transaksi." }
+        } else if data.packages.is_empty() {
+            p { class: "notice notice--warning", role: "status", "Belum ada paket farmasi untuk unit {data.unit}." }
+        } else {
+            form { method: "post", action: "/actions/store_pharmacy_sale.php",
+                input { name: "_token", r#type: "hidden", value: "{csrf_token}" }
+                input { name: "tx_token", r#type: "hidden", value: "{data.tx_token}" }
+                label { class: "field", "Citizen ID konsumen"
+                    input { name: "consumer_name", required: true, minlength: "6", maxlength: "20", autocomplete: "off", autocapitalize: "characters", pattern: "[A-Za-z0-9]+", placeholder: "Huruf/angka, bukan angka saja" }
+                }
+                fieldset { class: "pharmacy-package-options",
+                    legend { "Pilih maksimal empat paket" }
+                    for package in &data.packages {
+                        label { class: "pharmacy-package-option", key: "{package.id}",
+                            input { name: "package_ids[]", r#type: "checkbox", value: "{package.id}" }
+                            span { "{package.name} · {rupiah(package.price)} · BD/IF/PK {package.bandage_qty}/{package.ifaks_qty}/{package.painkiller_qty}" }
+                        }
+                    }
+                }
+                label { class: "field field--inline",
+                    input { name: "custom_package", r#type: "checkbox", value: "1" }
+                    span { "Gabungkan paket terpilih menjadi satu transaksi custom" }
+                }
+                label { class: "field field--inline",
+                    input { name: "force_overlimit", r#type: "checkbox", value: "1" }
+                    span { "Izinkan jika melebihi batas harian" }
+                }
+                p { class: "content-copy", "Satu Citizen ID hanya dapat memiliki satu transaksi per hari. Batas harian: 30 bandage, 10 IFAKS, dan 10 painkiller." }
+                Button { button_type: "submit", disabled: csrf_token.is_empty(), variant: ButtonVariant::Success, "Simpan transaksi" }
             }
         }
     }
