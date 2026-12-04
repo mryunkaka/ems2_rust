@@ -7,6 +7,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::time::ToSpan;
 use laravel::validation::ValidRequest;
+use laravel::view::Html;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::time::Duration;
@@ -37,19 +38,15 @@ fn default_unit() -> String {
 }
 
 #[laravel::auth::page(login)]
-pub async fn show_login(Query(query): Query<LoginQuery>, session: Session) -> Page {
+pub async fn show_login(Query(query): Query<LoginQuery>, session: Session) -> Html {
     let confirm = query.confirm.as_deref() == Some("1");
     if !confirm {
         session.forget("pending_login_user_id");
         session.forget("pending_login_unit");
     }
-    inertia::render(
-        "Auth/Login",
-        props! {
-            unit => normalize_unit(query.unit.as_deref().unwrap_or("roxwood")),
-            confirm => confirm,
-        },
-    )
+    let document = std::fs::read_to_string("public/dioxus/index.html")
+        .unwrap_or_else(|_| "EMS2 frontend belum dibangun. Jalankan skrip build frontend terlebih dahulu.".to_owned());
+    Html::raw(document)
 }
 
 pub async fn dashboard(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {

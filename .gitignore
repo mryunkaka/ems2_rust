@@ -1,5 +1,6 @@
 # Rust
 /target
+/frontend/target
 
 # Node and Vite
 /node_modules
@@ -7,6 +8,7 @@
 
 # Vite build output and dev server hot file
 /public/build
+/public/dioxus
 /public/hot
 
 # Vite SSR bundle

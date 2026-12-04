@@ -1,0 +1,201 @@
+:root {
+    color-scheme: light;
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    background: #f8fafc;
+    color: #0f172a;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+}
+
+.login-page {
+    display: grid;
+    min-height: 100vh;
+    align-items: center;
+    justify-items: center;
+    padding: 24px;
+    background: radial-gradient(ellipse at top, #ecfdf5, #f8fafc 62%);
+}
+
+.login-card {
+    width: min(100%, 440px);
+    padding: 36px;
+    border: 1px solid #e2e8f0;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 20px 60px rgb(15 23 42 / 8%);
+}
+
+.login-eyebrow {
+    margin: 0 0 8px;
+    color: #047857;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+
+.login-title {
+    margin: 0;
+    font-size: clamp(28px, 6vw, 36px);
+    line-height: 1.15;
+}
+
+.login-copy {
+    margin: 10px 0 28px;
+    color: #475569;
+    line-height: 1.55;
+}
+
+.login-form {
+    display: grid;
+    gap: 20px;
+}
+
+.field {
+    display: grid;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 650;
+}
+
+.field input {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #fff;
+    color: #0f172a;
+    font: inherit;
+    font-weight: 400;
+}
+
+.field input:focus-visible {
+    border-color: #059669;
+    outline: 3px solid rgb(16 185 129 / 22%);
+}
+
+.ru-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+.ru-button:focus-visible {
+    outline: 3px solid rgb(5 150 105 / 35%);
+    outline-offset: 2px;
+}
+
+.ru-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.ru-button:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+.ru-button--default,
+.ru-button--success {
+    background: #047857;
+    color: white;
+}
+
+.ru-button--default:hover:not(:disabled),
+.ru-button--success:hover:not(:disabled) {
+    background: #065f46;
+}
+
+.ru-button--warning {
+    background: #d97706;
+    color: white;
+}
+
+.ru-button--warning:hover:not(:disabled) {
+    background: #b45309;
+}
+
+.ru-button--destructive {
+    background: #b91c1c;
+    color: white;
+}
+
+.ru-button--destructive:hover:not(:disabled) {
+    background: #991b1b;
+}
+
+.ru-button--outline {
+    border-color: #cbd5e1;
+    background: white;
+    color: #0f172a;
+}
+
+.ru-button--outline:hover:not(:disabled),
+.ru-button--secondary:hover:not(:disabled) {
+    background: #f1f5f9;
+}
+
+.ru-button--secondary {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+.ru-button--ghost,
+.ru-button--link {
+    background: transparent;
+    color: #0369a1;
+}
+
+.ru-button--ghost:hover:not(:disabled) {
+    background: #f1f5f9;
+}
+
+.ru-button--link:hover:not(:disabled) {
+    text-decoration: underline;
+}
+
+.ru-button--default-size {
+    min-height: 40px;
+    padding: 9px 16px;
+}
+
+.ru-button--sm {
+    min-height: 34px;
+    padding: 7px 12px;
+}
+
+.ru-button--lg {
+    min-height: 48px;
+    padding: 12px 24px;
+}
+
+.ru-button--full {
+    width: 100%;
+}
+
+@media (max-width: 480px) {
+    .login-card {
+        padding: 26px 22px;
+    }
+}

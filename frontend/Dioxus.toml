@@ -1,0 +1,17 @@
+[application]
+name = "ems2-ui"
+default_platform = "web"
+out_dir = "../public/dioxus"
+public_dir = "assets"
+
+[web.app]
+title = "EMS2"
+base_path = "dioxus"
+
+[web.resource]
+style = []
+script = []
+
+[web.resource.dev]
+style = []
+script = []
