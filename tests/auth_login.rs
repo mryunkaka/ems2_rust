@@ -253,13 +253,19 @@ async fn dashboard_shows_cuti_information_only_during_an_active_period(app: Appl
         }))
         .await;
     let dashboard = app.get("/dashboard/index.php").with_cookies_from(&login).await;
-    dashboard.assert_inertia().component("Dashboard").equals(
-        "cutiInfo",
-        serde_json::json!({
-            "onCuti": true,
-            "message": "Anda sedang dalam masa cuti. Sistem tetap dapat diakses."
-        }),
-    );
+    dashboard
+        .assert_inertia()
+        .component("Dashboard")
+        .equals("user.position", "trainee")
+        .equals("user.division", "Medis")
+        .equals("user.canViewAllUnits", false)
+        .equals(
+            "cutiInfo",
+            serde_json::json!({
+                "onCuti": true,
+                "message": "Anda sedang dalam masa cuti. Sistem tetap dapat diakses."
+            }),
+        );
 
     Ok(())
 }

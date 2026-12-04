@@ -2,7 +2,14 @@ import { router } from '@inertiajs/react';
 import { Link } from '@inertiajs/react';
 
 type Props = {
-    user: { name: string; role: string; unit: string };
+    user: {
+        name: string;
+        role: string;
+        unit: string;
+        division: string;
+        position: string;
+        canViewAllUnits: boolean;
+    };
     canViewMedicalCenterMonitor: boolean;
     cutiInfo?: { onCuti: true; message: string } | null;
 };
@@ -28,7 +35,7 @@ export default function Dashboard({ user, canViewMedicalCenterMonitor, cutiInfo 
                         {cutiInfo.message}
                     </p>
                 )}
-                <dl className="mt-8 grid gap-4 sm:grid-cols-2">
+                <dl className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div className="rounded-xl bg-slate-50 p-4">
                         <dt className="text-sm text-slate-500">Peran</dt>
                         <dd className="mt-1 font-semibold">{user.role}</dd>
@@ -36,6 +43,20 @@ export default function Dashboard({ user, canViewMedicalCenterMonitor, cutiInfo 
                     <div className="rounded-xl bg-slate-50 p-4">
                         <dt className="text-sm text-slate-500">Unit</dt>
                         <dd className="mt-1 font-semibold">{user.unit}</dd>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-4">
+                        <dt className="text-sm text-slate-500">Divisi</dt>
+                        <dd className="mt-1 font-semibold">{user.division || 'Belum ditentukan'}</dd>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-4">
+                        <dt className="text-sm text-slate-500">Posisi</dt>
+                        <dd className="mt-1 font-semibold">{user.position || 'Belum ditentukan'}</dd>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-4">
+                        <dt className="text-sm text-slate-500">Cakupan unit</dt>
+                        <dd className="mt-1 font-semibold">
+                            {user.canViewAllUnits ? 'Dapat melihat semua unit' : `Unit ${user.unit}`}
+                        </dd>
                     </div>
                 </dl>
                 {canViewMedicalCenterMonitor && (

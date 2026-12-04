@@ -53,7 +53,9 @@ pub async fn show_login(Query(query): Query<LoginQuery>, session: Session) -> Pa
 
 pub async fn dashboard(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let unit = normalize_unit(user.unit_code.as_deref().unwrap_or("roxwood"));
-    let can_view_monitor = can_view_medical_center_monitor(Some(&user.full_name), user.division.as_deref());
+    let position = normalize_position(user.position.as_deref());
+    let division = resolve_division(user.division.as_deref(), &position);
+    let can_view_monitor = can_view_medical_center_monitor(Some(&user.full_name), Some(&division));
     let on_cuti = user_is_on_cuti(user.id).await?;
     Ok(inertia::render(
         "Dashboard",
@@ -61,6 +63,9 @@ pub async fn dashboard(Authenticated(user): Authenticated<User>) -> laravel::Res
             "name": user.full_name,
             "role": user.role,
             "unit": unit,
+            "division": division,
+            "position": position,
+            "canViewAllUnits": user.can_view_all_units.unwrap_or(false),
         }), canViewMedicalCenterMonitor => can_view_monitor,
             cutiInfo => if on_cuti { Some(serde_json::json!({
                 "onCuti": true,
@@ -295,6 +300,37 @@ fn normalize_position(position: Option<&str>) -> String {
     }
 }
 
+fn resolve_division(division: Option<&str>, position: &str) -> String {
+    let raw = division.unwrap_or_default().trim();
+    let normalized = raw
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
+    let resolved = match normalized.as_str() {
+        "medis" | "medical" | "devisi medis" | "divisi medis" | "division medis" => "Medis",
+        "executive" | "devisi executive" | "divisi executive" | "division executive" => "Executive",
+        "secretary" | "sekertaris" | "sekretaris" | "division secretary" => "Secretary",
+        "human capital" | "devisi human capital" | "divisi human capital" | "division human capital" => "Human Capital",
+        "human resource" | "devisi human resource" | "divisi human resource" | "division human resource" => {
+            "Human Resource"
+        }
+        "general affair" | "devisi general affair" | "divisi general affair" | "division general affair" => {
+            "General Affair"
+        }
+        "medical affair" | "devisi medical affair" | "divisi medical affair" | "division medical affair" => {
+            "Medical Affair"
+        }
+        "forensic" | "forensik" | "devisi forensic" | "divisi forensic" | "division forensic" => "Forensic",
+        "disciplinary committee" | "discipline committee" | "division disciplinary committee" => {
+            "Disciplinary Committee"
+        }
+        _ if raw.is_empty() && position == "trainee" => "Medis",
+        _ => return raw.to_owned(),
+    };
+    resolved.to_owned()
+}
+
 fn safe_intended_event_url(candidate: &str) -> Option<&str> {
     let (path, query) = candidate.split_once('?').unwrap_or((candidate, ""));
     if path != "/dashboard/events.php"
@@ -380,12 +416,18 @@ fn sha256(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_login_name;
+    use super::{normalize_login_name, normalize_position, resolve_division};
 
     #[test]
     fn normalizes_common_medical_titles_and_suffixes() {
         assert_eq!(normalize_login_name("  dr. Michael Moore, Sp.OG "), "michael moore");
         assert_eq!(normalize_login_name("PROF. Jane Doe, Ph.D."), "jane doe");
         assert_eq!(normalize_login_name("Ir. Budi Santoso"), "budi santoso");
+    }
+
+    #[test]
+    fn resolves_legacy_division_aliases_and_trainee_default() {
+        assert_eq!(resolve_division(None, &normalize_position(Some("Training"))), "Medis");
+        assert_eq!(resolve_division(Some(" division executive "), ""), "Executive");
     }
 }
