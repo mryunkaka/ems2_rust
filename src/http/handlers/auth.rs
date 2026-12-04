@@ -435,14 +435,19 @@ fn normalize_login_name(name: &str) -> String {
 }
 
 pub async fn logout(auth: Auth<User>) -> laravel::Result<Redirect> {
-    if let Some(user) = auth.user().await? {
+    let user = auth.user().await?;
+    let unit = user
+        .as_ref()
+        .map(|user| normalize_unit(user.unit_code.as_deref().unwrap_or("roxwood")))
+        .unwrap_or("roxwood");
+    if let Some(user) = user {
         let user_id = user.id;
         laravel::db::query!("DELETE FROM remember_tokens WHERE user_id = {user_id}")
             .delete()
             .await?;
     }
     auth.logout().await?;
-    Ok(Redirect::to("/auth/login.php")
+    Ok(Redirect::to(format!("/auth/login.php?unit={unit}"))
         .with("success", "Anda berhasil logout")
         .without_cookie("remember_login"))
 }

@@ -128,7 +128,7 @@ async fn synthetic_user_can_log_in_and_open_the_protected_dashboard(app: Applica
     app.post("/auth/logout.php")
         .with_cookies_from(&login)
         .await
-        .assert_redirect_to("/auth/login.php")
+        .assert_redirect_to("/auth/login.php?unit=roxwood")
         .assert_cookie_expired("remember_login");
     let token_count = laravel::db::query!("SELECT COUNT(*) AS total FROM remember_tokens WHERE user_id = {user_id}")
         .scalar::<i64>()
@@ -136,6 +136,47 @@ async fn synthetic_user_can_log_in_and_open_the_protected_dashboard(app: Applica
         .unwrap_or_default();
     assert_eq!(token_count, 0);
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn legacy_get_logout_revokes_the_session_and_remember_token(app: Application) -> laravel::Result<()> {
+    create_auth_tables().await?;
+    let pin = laravel::hash::make("7531").await?;
+    let full_name = "Synthetic Legacy Logout Tester";
+    let role = "Staff";
+    let position = "trainee";
+    let unit_code = "alta";
+    laravel::db::query!(
+        "INSERT INTO user_rh (full_name, pin, role, position, unit_code, is_verified, is_active) VALUES ({full_name}, {pin}, {role}, {position}, {unit_code}, 1, 1)"
+    )
+    .insert()
+    .await?;
+    let login = app
+        .post("/auth/login_process.php")
+        .form(serde_json::json!({
+            "full_name": full_name,
+            "pin": "7531",
+            "login_unit": "alta"
+        }))
+        .await;
+    let user_id: i64 = laravel::db::query!("SELECT id FROM user_rh WHERE full_name = {full_name}")
+        .scalar()
+        .await?
+        .expect("akun sintetis memiliki id");
+
+    app.get("/auth/logout.php")
+        .with_cookies_from(&login)
+        .await
+        .assert_redirect_to("/auth/login.php?unit=alta")
+        .assert_cookie_expired("remember_login")
+        .assert_guest();
+    let token_count: i64 =
+        laravel::db::query!("SELECT COUNT(*) AS total FROM remember_tokens WHERE user_id = {user_id}")
+            .scalar()
+            .await?
+            .unwrap_or_default();
+    assert_eq!(token_count, 0);
     Ok(())
 }
 

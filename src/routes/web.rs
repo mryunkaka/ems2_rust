@@ -18,6 +18,7 @@ pub fn routes(route: &mut Router) {
         "/dashboard/medical_center_records_monitor.php",
         medical_center_pulls::store,
     );
+    route.get("/auth/logout.php", auth::logout);
     route.post("/auth/logout.php", auth::logout);
 
     route
