@@ -222,7 +222,22 @@ pub async fn login(auth: Auth<User>, session: Session, input: ValidRequest<Login
     .insert()
     .await?;
 
-    Ok(Redirect::to("/dashboard/index.php").with_cookie(
+    let intended_url: Option<String> = session.get("auth_intended_url");
+    let target = intended_url
+        .as_deref()
+        .and_then(safe_intended_event_url)
+        .map(str::to_owned)
+        .unwrap_or_else(|| {
+            session.forget("auth_intended_url");
+            if normalize_position(user.position.as_deref()) == "trainee" {
+                "/dashboard/index.php".to_owned()
+            } else {
+                "/dashboard/rekap_farmasi.php".to_owned()
+            }
+        });
+    session.forget("auth_intended_url");
+
+    Ok(Redirect::to(target).with_cookie(
         Cookie::new("remember_login", format!("{user_id}:{token}"))
             .max_age(365.days())
             .path("/")
@@ -237,6 +252,34 @@ fn normalize_unit(unit: &str) -> &'static str {
         "alta" | "rs_alta" | "rumah_sakit_alta" | "hospital_alta" => "alta",
         _ => "roxwood",
     }
+}
+
+fn normalize_position(position: Option<&str>) -> String {
+    let normalized = position.unwrap_or_default().trim().to_ascii_lowercase();
+    let normalized = normalized.split_whitespace().collect::<Vec<_>>().join(" ");
+    match normalized.as_str() {
+        "trainee" | "training" => "trainee".to_owned(),
+        "paramedic" => "paramedic".to_owned(),
+        "dokter umum" | "dr umum" | "general practitioner" | "gp" => "general_practitioner".to_owned(),
+        "dokter spesialis" | "dr spesialis" | "specialist" | "specialist doctor" => "specialist".to_owned(),
+        "(co.ast)" | "(co. ast)" | "co.ast" | "co. ast" | "co asst" | "co. asst" | "co-ass" | "co_asst" | "coasst" => {
+            "co_asst".to_owned()
+        }
+        _ => normalized.replace(' ', "_"),
+    }
+}
+
+fn safe_intended_event_url(candidate: &str) -> Option<&str> {
+    let (path, query) = candidate.split_once('?').unwrap_or((candidate, ""));
+    if path != "/dashboard/events.php"
+        || (!query.is_empty()
+            && !query.strip_prefix("id=").is_some_and(|id| {
+                !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()) && !id.starts_with('0')
+            }))
+    {
+        return None;
+    }
+    Some(candidate)
 }
 
 fn normalize_login_name(name: &str) -> String {

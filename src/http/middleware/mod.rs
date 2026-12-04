@@ -2,7 +2,7 @@ mod handle_inertia_requests;
 
 use laravel::auth::Auth;
 use laravel::hash::{self, PasswordHash};
-use laravel::http::{Next, middleware};
+use laravel::http::{Method, Next, middleware};
 use laravel::prelude::*;
 
 use crate::models::User;
@@ -10,7 +10,12 @@ use crate::models::User;
 pub use handle_inertia_requests::HandleInertiaRequests;
 
 #[middleware]
-pub async fn example_middleware(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
+pub async fn example_middleware(
+    auth: Auth<User>,
+    session: Session,
+    request: Request,
+    next: Next,
+) -> laravel::Result<Response> {
     let remember_cookie = request.cookie("remember_login");
     let mut stale_cookie = false;
 
@@ -44,12 +49,36 @@ pub async fn example_middleware(auth: Auth<User>, request: Request, next: Next) 
         stale_cookie = !restored;
     }
 
+    if !auth.check().await?
+        && request.method() == Method::GET
+        && request.path() == "/dashboard/events.php"
+        && let Some(path_and_query) = request.uri().path_and_query()
+    {
+        let requested = path_and_query.as_str();
+        if safe_intended_event_url(requested).is_some() {
+            session.put("auth_intended_url", requested.to_owned());
+        }
+    }
+
     let response = next.run(request).await;
     if stale_cookie {
         Ok(response.without_cookie("remember_login"))
     } else {
         Ok(response)
     }
+}
+
+fn safe_intended_event_url(candidate: &str) -> Option<&str> {
+    let (path, query) = candidate.split_once('?').unwrap_or((candidate, ""));
+    if path != "/dashboard/events.php"
+        || (!query.is_empty()
+            && !query.strip_prefix("id=").is_some_and(|id| {
+                !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()) && !id.starts_with('0')
+            }))
+    {
+        return None;
+    }
+    Some(candidate)
 }
 
 #[derive(laravel::db::FromRow)]

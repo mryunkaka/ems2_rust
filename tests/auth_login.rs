@@ -36,7 +36,7 @@ async fn synthetic_user_can_log_in_and_open_the_protected_dashboard(app: Applica
             "login_unit": "roxwood"
         }))
         .await;
-    login.assert_redirect_to("/dashboard/index.php");
+    login.assert_redirect_to("/dashboard/rekap_farmasi.php");
     login.assert_cookie_present("remember_login");
 
     app.get("/dashboard/index.php")
@@ -196,6 +196,36 @@ async fn legacy_remember_cookie_restores_only_a_matching_active_token(app: Appli
         .cookie("remember_login", format!("{user_id}:{token}"))
         .await
         .assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn login_redirects_to_only_a_safe_intended_event_url(app: Application) -> laravel::Result<()> {
+    create_auth_tables().await?;
+    let pin = laravel::hash::make("9753").await?;
+    let full_name = "Synthetic Intended Tester";
+    let role = "Staff";
+    let position = "general practitioner";
+    laravel::db::query!(
+        "INSERT INTO user_rh (full_name, pin, role, position, is_verified, is_active) VALUES ({full_name}, {pin}, {role}, {position}, 1, 1)"
+    )
+    .insert()
+    .await?;
+
+    let guest_event = app.get("/dashboard/events.php?id=42").await;
+    let intended = app
+        .post("/auth/login_process.php")
+        .with_cookies_from(&guest_event)
+        .form(serde_json::json!({
+            "full_name": full_name,
+            "pin": "9753",
+            "login_unit": "roxwood"
+        }))
+        .await;
+    intended
+        .assert_redirect_to("/dashboard/events.php?id=42")
+        .assert_session_missing("auth_intended_url");
 
     Ok(())
 }

@@ -60,9 +60,8 @@ impl UserProvider for EmsUsers {
     }
 
     async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
-        // EMS2 stores device tokens in `remember_tokens`, with hashed values and expiry. The
-        // framework's single-token remember flow stays disabled until that contract is ported.
-        // Session logout still succeeds; it does not issue or persist a remember cookie.
+        // Handler EMS2 mengelola token `remember_tokens` agar hash, expiry, dan cookie tetap cocok
+        // dengan sesi PHP. Jalur remember-token bawaan framework tidak digunakan.
         Ok(())
     }
 }
