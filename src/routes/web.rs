@@ -3,8 +3,8 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_pin, account_profile, auth, frontend, heartbeat, inbox, leave_requests, medical_center_pulls,
-    pharmacy_quiz, pharmacy_sales, profile_documents, push_subscriptions, registration,
+    account_pin, account_profile, auth, deployment_status, frontend, heartbeat, inbox, leave_requests,
+    medical_center_pulls, pharmacy_quiz, pharmacy_sales, profile_documents, push_subscriptions, registration,
 };
 
 pub fn routes(route: &mut Router) {
@@ -111,6 +111,7 @@ pub fn routes(route: &mut Router) {
     route.get("/auth/register.php", frontend::registration);
     route.get("/auth/csrf-token", frontend::csrf_token);
     route.get("/auth/check_session.php", auth::check_session);
+    route.get("/ajax/deployment_status.php", deployment_status::show);
     route
         .get("/actions/heartbeat.php", heartbeat::show)
         .middleware(Throttle::per_minute(120).bucket("pharmacy-heartbeat"));

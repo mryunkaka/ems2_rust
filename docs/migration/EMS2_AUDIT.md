@@ -107,6 +107,10 @@ For every entrypoint and shared helper, add one row with: legacy file and URL/ac
 
 `POST /actions/save_push_subscription.php` now stores the authenticated browser subscription in Rust. It validates the HTTPS provider endpoint and decoded key lengths, upserts only under the caller’s user ID, and uses session CSRF protection. Synthetic MySQL HTTP coverage verifies insert/update, user scoping, rejected endpoints and keys, authentication, and cross-site CSRF. The Dioxus enrollment UI and an actual external provider delivery are still pending.
 
+## Deployment status endpoint slice
+
+`GET /ajax/deployment_status.php` is ported to Rust and returns only the branch and validated commit hash with no-cache headers. It reads loose refs, packed refs, and worktree `.git` pointer files. Three unit tests cover normal, worktree, and malformed/missing metadata; a route test verifies the HTTP payload, cache headers, and absence of repository path disclosure. The route and unit tests, formatting, Clippy, and diff checks passed on 2026-12-04. The updated release binary served the endpoint with HTTP 200 and returned branch `main`, the current commit, and no-cache headers; `/up` also returned 200. The endpoint's behavior in the deployed hosting checkout remains part of environment QA.
+
 ## Inbox deletion slice
 
 `POST /actions/delete_inbox.php` is now a Rust handler behind session authentication and the web CSRF middleware. It scopes personal row deletion to the caller, preserves optional schema behavior for shared inbox items, applies all-division/management/division visibility for bulk hide, and returns aggregate JSON only. Synthetic MySQL HTTP coverage verifies caller scoping, visible-item bulk hide, unauthenticated access, invalid source types, and cross-site CSRF rejection.
