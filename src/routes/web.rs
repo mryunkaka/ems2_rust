@@ -4,7 +4,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     account_pin, account_profile, auth, frontend, heartbeat, inbox, leave_requests, medical_center_pulls,
-    pharmacy_quiz, pharmacy_sales, profile_documents, registration,
+    pharmacy_quiz, pharmacy_sales, profile_documents, push_subscriptions, registration,
 };
 
 pub fn routes(route: &mut Router) {
@@ -55,6 +55,9 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .post("/actions/delete_inbox.php", inbox::delete)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post("/actions/save_push_subscription.php", push_subscriptions::store)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/dashboard/pengajuan_cuti_resign.php", leave_requests::page)

@@ -408,7 +408,7 @@ async fn send_subscription(
     client.send(message).await.map_err(|_| ())
 }
 
-fn allowed_push_endpoint(endpoint: &str) -> bool {
+pub(crate) fn allowed_push_endpoint(endpoint: &str) -> bool {
     let Ok(url) = url::Url::parse(endpoint) else {
         return false;
     };

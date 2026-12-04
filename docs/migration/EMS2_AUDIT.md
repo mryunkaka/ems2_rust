@@ -91,7 +91,7 @@ The scaffold's unrelated `users` table and generic account seeder have been remo
 
 - `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: passed on the current working tree.
 - `cargo clippy --all-targets -- -D warnings`: passed.
-- `DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_general_test FARMASI_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_farmasi_test FARMASI_ONLINE_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_farmasi_online_test EMS2_LEAVE_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_leave_test EMS2_PROFILE_DOCS_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_profile_docs_test EMS2_INBOX_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_inbox_test cargo test -- --test-threads=1`: passed on 2026-12-04 (117 tests across unit, account PIN/profile, auth/registration, pharmacy cron and workflows, cleanup, HR, private documents, Medical Center integration/import/authorization, and route coverage; all database fixtures are synthetic).
+- `DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_general_test FARMASI_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_farmasi_test FARMASI_ONLINE_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_farmasi_online_test EMS2_LEAVE_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_leave_test EMS2_PROFILE_DOCS_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_profile_docs_test EMS2_INBOX_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_inbox_test EMS2_PUSH_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_push_sub_test cargo test -- --test-threads=1`: passed on 2026-12-04 (118 tests across unit, account PIN/profile, auth/registration, pharmacy cron and workflows, cleanup, HR, private documents, Medical Center integration/import/authorization, and route coverage; all database fixtures are synthetic).
 - Rust frontend checks passed: `cd frontend && cargo test --locked`, `cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings`, and `dx build --platform web --release` using Dioxus CLI 0.7.10.
 - Current release build: `CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_CODEGEN_UNITS=8 cargo build --release --locked` passed on local x86_64 Linux. The matching binary's CLI listed `farmasi:check-online`.
 - Release smoke with an isolated synthetic MySQL database: `/up` and `/login` returned HTTP 200; `/` redirected to `/login`; graceful shutdown completed. Push-provider delivery was intentionally skipped because no VAPID secrets were configured. The browser and Cloudflare preview checks recorded below were run on the earlier preview bundle, not this new binary.
@@ -102,6 +102,10 @@ These checks validate only the implemented slices. They do not establish complet
 ## Required per-feature matrix
 
 For every entrypoint and shared helper, add one row with: legacy file and URL/action; roles and guard; tables/columns and query/write behavior; business invariants and side effects; screen; request inputs and response/output; sensitivity class; Rust route/handler/model/job; and parity tests. An entry remains pending until the database and authorization behavior is verified with synthetic fixtures or isolated staging data.
+
+## Web Push subscription persistence slice
+
+`POST /actions/save_push_subscription.php` now stores the authenticated browser subscription in Rust. It validates the HTTPS provider endpoint and decoded key lengths, upserts only under the caller’s user ID, and uses session CSRF protection. Synthetic MySQL HTTP coverage verifies insert/update, user scoping, rejected endpoints and keys, authentication, and cross-site CSRF. The Dioxus enrollment UI and an actual external provider delivery are still pending.
 
 ## Inbox deletion slice
 
