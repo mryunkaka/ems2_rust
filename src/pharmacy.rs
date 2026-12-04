@@ -242,3 +242,114 @@ pub async fn toggle_status(user_id: i64, status: &str) -> laravel::Result<Option
 
     Ok(result)
 }
+
+pub async fn force_offline(
+    forced_by_user_id: i64,
+    forced_by_name: &str,
+    forced_by_role: &str,
+    forced_by_position: Option<&str>,
+    target_user_id: i64,
+    reason: &str,
+) -> laravel::Result<()> {
+    let connection = db::default_connection()?;
+    connection
+        .transaction(async |tx| {
+            db::query!(
+                tx,
+                "UPDATE user_farmasi_status SET status = 'offline', auto_offline_at = NOW(), current_session_number = 0, updated_at = NOW() WHERE user_id = {target_user_id}"
+            )
+            .update()
+            .await?;
+            db::query!(
+                tx,
+                "UPDATE user_farmasi_sessions SET session_end = NOW(), duration_seconds = TIMESTAMPDIFF(SECOND, session_start, NOW()), end_reason = 'force_offline', ended_by_user_id = {forced_by_user_id} WHERE user_id = {target_user_id} AND session_end IS NULL ORDER BY session_start DESC LIMIT 1"
+            )
+            .update()
+            .await?;
+            db::query!(
+                tx,
+                "INSERT INTO user_farmasi_force_logs (target_user_id, forced_by_user_id, reason, forced_at) VALUES ({target_user_id}, {forced_by_user_id}, {reason}, NOW())"
+            )
+            .insert()
+            .await?;
+
+            let name = if forced_by_name.trim().is_empty() {
+                "Sistem"
+            } else {
+                forced_by_name.trim()
+            };
+            let position = forced_by_position
+                .unwrap_or("staff")
+                .trim()
+                .to_lowercase();
+            let role = forced_by_role.trim().to_lowercase();
+            let actor_identity = if position != "staff" && !role.is_empty() {
+                format!(
+                    "<strong>{}</strong> ({} / {})",
+                    escape_html(name),
+                    capitalize(&position),
+                    capitalize(&role)
+                )
+            } else {
+                format!("<strong>{}</strong> ({})", escape_html(name), capitalize(&position))
+            };
+            let message = format!(
+                "Anda telah di force offline oleh {actor_identity}.<br><br><strong>Alasan:</strong><br>{}",
+                escape_html(reason)
+                    .replace("\r\n", "\n")
+                    .replace(['\r', '\n'], "<br>")
+            );
+            let title = "Force Offline";
+            let inbox_type = "force_offline";
+            db::query!(
+                tx,
+                "INSERT INTO user_inbox (user_id, title, message, type) VALUES ({target_user_id}, {title}, {message}, {inbox_type})"
+            )
+            .insert()
+            .await?;
+            Ok(())
+        })
+        .await?;
+
+    let target_name: Option<String> = db::query!("SELECT full_name FROM user_rh WHERE id = {target_user_id} LIMIT 1")
+        .scalar()
+        .await
+        .unwrap_or_default();
+    let target_name = target_name.unwrap_or_else(|| "Medis".to_owned());
+    let actor_name = if forced_by_name.trim().is_empty() {
+        "Admin"
+    } else {
+        forced_by_name.trim()
+    };
+    let reason_summary: String = reason.chars().take(50).collect();
+    let description = format!("Di-force offline oleh {actor_name} - Alasan: {reason_summary}");
+    let activity_type = "force_offline";
+    if db::query!(
+        "INSERT INTO farmasi_activities (activity_type, medic_user_id, medic_name, description) VALUES ({activity_type}, {target_user_id}, {target_name}, {description})"
+    )
+    .insert()
+    .await
+    .is_err()
+    {
+        tracing::error!("Farmasi force-offline activity logging failed; details redacted.");
+    }
+
+    Ok(())
+}
+
+fn escape_html(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+fn capitalize(value: &str) -> String {
+    let mut characters = value.chars();
+    let Some(first) = characters.next() else {
+        return String::new();
+    };
+    first.to_uppercase().collect::<String>() + characters.as_str()
+}

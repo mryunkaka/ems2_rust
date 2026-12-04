@@ -320,6 +320,44 @@ pub async fn toggle_farmasi_status(
     }
 }
 
+pub async fn force_offline_medic(
+    Authenticated(user): Authenticated<User>,
+    Json(body): Json<serde_json::Value>,
+) -> Json<serde_json::Value> {
+    let target_user_id = body
+        .get("target_user_id")
+        .and_then(|value| value.as_i64().or_else(|| value.as_str()?.parse().ok()))
+        .unwrap_or_default();
+    let reason = body
+        .get("reason")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .trim();
+    if target_user_id <= 0 || reason.len() < 5 {
+        return Json(serde_json::json!({ "success": false, "message": "Data tidak valid" }));
+    }
+
+    match crate::pharmacy::force_offline(
+        user.id,
+        &user.full_name,
+        &user.role,
+        user.position.as_deref(),
+        target_user_id,
+        reason,
+    )
+    .await
+    {
+        Ok(()) => Json(serde_json::json!({ "success": true })),
+        Err(_) => {
+            tracing::error!("Farmasi force-offline failed; details redacted.");
+            Json(serde_json::json!({
+                "success": false,
+                "message": "Gagal force offline (server error)"
+            }))
+        }
+    }
+}
+
 pub async fn online_medics(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<OnlineMedicsQuery>,

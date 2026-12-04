@@ -45,7 +45,7 @@ fn user() -> app::models::User {
 }
 
 async fn create_fixtures() -> laravel::Result<()> {
-    laravel::db::query!("DROP TABLE IF EXISTS farmasi_activities, user_farmasi_sessions, user_farmasi_status, farmasi_online_settings, sales, user_rh")
+    laravel::db::query!("DROP TABLE IF EXISTS user_inbox, user_farmasi_force_logs, farmasi_activities, user_farmasi_sessions, user_farmasi_status, farmasi_online_settings, sales, user_rh")
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE user_rh (id INT NOT NULL PRIMARY KEY, full_name VARCHAR(100) NOT NULL, role VARCHAR(100) NOT NULL, division VARCHAR(150) NULL, unit_code VARCHAR(20) NULL, can_view_all_units TINYINT(1) NULL, position VARCHAR(100) NULL, batch INT NULL, tanggal_masuk DATE NULL)")
@@ -67,6 +67,12 @@ async fn create_fixtures() -> laravel::Result<()> {
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE farmasi_activities (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, activity_type VARCHAR(50) NOT NULL, medic_user_id INT UNSIGNED NULL, medic_name VARCHAR(255) NOT NULL, description TEXT NOT NULL, created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP)")
+        .update()
+        .await?;
+    laravel::db::query!("CREATE TABLE user_farmasi_force_logs (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, target_user_id INT NOT NULL, forced_by_user_id INT NOT NULL, reason TEXT NOT NULL, forced_at DATETIME NOT NULL, created_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP)")
+        .update()
+        .await?;
+    laravel::db::query!("CREATE TABLE user_inbox (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, title VARCHAR(150) NOT NULL, message MEDIUMTEXT NOT NULL, type VARCHAR(50) NULL, is_read TINYINT(1) NULL DEFAULT 0, created_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP)")
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE sales (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, medic_user_id INT NULL, medic_name VARCHAR(100) NOT NULL, unit_code VARCHAR(20) NULL, price INT NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)")
@@ -259,6 +265,61 @@ async fn status_auto_offlines_expired_shift_and_records_one_activity(app: Applic
     .await?
     .unwrap_or_default();
     assert_eq!(session_count, 1);
+
+    let invalid_force = app
+        .post("/actions/force_offline_medis.php")
+        .acting_as(&user())
+        .json(serde_json::json!({ "target_user_id": 0, "reason": "abc" }))
+        .await;
+    assert_eq!(
+        invalid_force.json(),
+        serde_json::json!({ "success": false, "message": "Data tidak valid" })
+    );
+    laravel::db::query!("UPDATE user_farmasi_status SET status = 'online' WHERE user_id = 43")
+        .update()
+        .await?;
+    let force_reason = "Tes <script>\nlanjut";
+    let forced = app
+        .post("/actions/force_offline_medis.php")
+        .acting_as(&user())
+        .json(serde_json::json!({ "target_user_id": 43, "reason": force_reason }))
+        .await;
+    forced.assert_ok();
+    assert_eq!(forced.json(), serde_json::json!({ "success": true }));
+    let target_status: (String, i64) =
+        laravel::db::query!("SELECT status, current_session_number FROM user_farmasi_status WHERE user_id = 43")
+            .select_one_as()
+            .await?
+            .expect("target status row is updated");
+    assert_eq!(target_status, ("offline".to_owned(), 0));
+    let force_metadata: (String, i64) = laravel::db::query!(
+        "SELECT end_reason, ended_by_user_id FROM user_farmasi_sessions WHERE user_id = 43 AND session_end IS NOT NULL ORDER BY session_start DESC LIMIT 1"
+    )
+    .select_one_as()
+    .await?
+    .expect("latest target session is closed");
+    assert_eq!(force_metadata, ("force_offline".to_owned(), 42));
+    let force_log: (i64, i64, String) = laravel::db::query!(
+        "SELECT target_user_id, forced_by_user_id, reason FROM user_farmasi_force_logs ORDER BY id DESC LIMIT 1"
+    )
+    .select_one_as()
+    .await?
+    .expect("force action is recorded");
+    assert_eq!(force_log, (43, 42, force_reason.to_owned()));
+    let inbox_message: String = laravel::db::query!(
+        "SELECT message FROM user_inbox WHERE user_id = 43 AND type = 'force_offline' ORDER BY id DESC LIMIT 1"
+    )
+    .scalar()
+    .await?
+    .expect("target receives an inbox notification");
+    assert!(inbox_message.contains("&lt;script&gt;<br>lanjut"));
+    let activity_count: i64 = laravel::db::query!(
+        "SELECT COUNT(*) AS total FROM farmasi_activities WHERE activity_type = 'force_offline' AND medic_user_id = 43"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(activity_count, 1);
     Ok(())
 }
 
@@ -272,6 +333,10 @@ async fn status_requires_an_authenticated_session(app: Application) {
         .assert_redirect_contains("/auth/login.php");
     app.post("/actions/toggle_farmasi_status.php")
         .json(serde_json::json!({ "status": "online" }))
+        .await
+        .assert_status(401);
+    app.post("/actions/force_offline_medis.php")
+        .json(serde_json::json!({ "target_user_id": 42, "reason": "test reason" }))
         .await
         .assert_status(401);
 }
