@@ -1,12 +1,22 @@
 use laravel::testing::prelude::*;
 
-#[laravel::test]
-async fn synthetic_user_can_log_in_and_open_the_protected_dashboard(app: Application) -> laravel::Result<()> {
+async fn create_auth_tables() -> laravel::Result<()> {
     laravel::db::query!(
         "CREATE TABLE user_rh (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, full_name VARCHAR(100) NOT NULL UNIQUE, pin VARCHAR(255) NOT NULL, role VARCHAR(50) NOT NULL, division VARCHAR(150) NULL, unit_code VARCHAR(20) NULL, can_view_all_units TINYINT(1) NULL, position VARCHAR(100) NULL, is_verified TINYINT(1) NOT NULL DEFAULT 0, is_active TINYINT(1) NOT NULL DEFAULT 1)"
     )
     .update()
     .await?;
+    laravel::db::query!(
+        "CREATE TABLE remember_tokens (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, token_hash VARCHAR(255) NOT NULL, expired_at DATETIME NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX (user_id))"
+    )
+    .update()
+    .await?;
+    Ok(())
+}
+
+#[laravel::test]
+async fn synthetic_user_can_log_in_and_open_the_protected_dashboard(app: Application) -> laravel::Result<()> {
+    create_auth_tables().await?;
 
     let pin = laravel::hash::make("1234").await?;
     let full_name = "dr. Synthetic Tester, Sp.OG";
@@ -27,22 +37,34 @@ async fn synthetic_user_can_log_in_and_open_the_protected_dashboard(app: Applica
         }))
         .await;
     login.assert_redirect_to("/dashboard/index.php");
+    login.assert_cookie_present("remember_login");
 
     app.get("/dashboard/index.php")
         .with_cookies_from(&login)
         .await
         .assert_ok();
 
+    let user_id: i64 = laravel::db::query!("SELECT id FROM user_rh WHERE full_name = {full_name}")
+        .scalar()
+        .await?
+        .expect("akun sintetis memiliki id");
+    app.post("/auth/logout.php")
+        .with_cookies_from(&login)
+        .await
+        .assert_redirect_to("/auth/login.php")
+        .assert_cookie_expired("remember_login");
+    let token_count = laravel::db::query!("SELECT COUNT(*) AS total FROM remember_tokens WHERE user_id = {user_id}")
+        .scalar::<i64>()
+        .await?
+        .unwrap_or_default();
+    assert_eq!(token_count, 0);
+
     Ok(())
 }
 
 #[laravel::test]
 async fn incorrect_pin_does_not_create_an_authenticated_session(app: Application) -> laravel::Result<()> {
-    laravel::db::query!(
-        "CREATE TABLE user_rh (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, full_name VARCHAR(100) NOT NULL UNIQUE, pin VARCHAR(255) NOT NULL, role VARCHAR(50) NOT NULL, division VARCHAR(150) NULL, unit_code VARCHAR(20) NULL, can_view_all_units TINYINT(1) NULL, position VARCHAR(100) NULL, is_verified TINYINT(1) NOT NULL DEFAULT 0, is_active TINYINT(1) NOT NULL DEFAULT 1)"
-    )
-    .update()
-    .await?;
+    create_auth_tables().await?;
 
     let pin = laravel::hash::make("1234").await?;
     let full_name = "Synthetic Tester";
@@ -73,6 +95,107 @@ async fn incorrect_pin_does_not_create_an_authenticated_session(app: Application
         }))
         .await
         .assert_too_many_requests();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn active_device_token_requires_confirmation_and_force_login_replaces_it(
+    app: Application,
+) -> laravel::Result<()> {
+    create_auth_tables().await?;
+    let pin = laravel::hash::make("2468").await?;
+    let full_name = "Synthetic Device Tester";
+    let role = "Staff";
+    let position = "trainee";
+    laravel::db::query!(
+        "INSERT INTO user_rh (full_name, pin, role, position, is_verified, is_active) VALUES ({full_name}, {pin}, {role}, {position}, 1, 1)"
+    )
+    .insert()
+    .await?;
+    let user_id: i64 = laravel::db::query!("SELECT id FROM user_rh WHERE full_name = {full_name}")
+        .scalar()
+        .await?
+        .expect("akun sintetis memiliki id");
+    let old_hash = laravel::hash::make("synthetic-active-device-token").await?;
+    laravel::db::query!(
+        "INSERT INTO remember_tokens (user_id, token_hash, expired_at) VALUES ({user_id}, {old_hash}, DATE_ADD(NOW(), INTERVAL 30 DAY))"
+    )
+    .insert()
+    .await?;
+
+    let pending = app
+        .post("/auth/login_process.php")
+        .form(serde_json::json!({
+            "full_name": full_name,
+            "pin": "2468",
+            "login_unit": "roxwood"
+        }))
+        .await;
+    pending
+        .assert_redirect_to("/auth/login.php?confirm=1&unit=roxwood")
+        .assert_session_has("pending_login_user_id", user_id)
+        .assert_guest();
+
+    app.get("/auth/login.php?confirm=1&unit=roxwood")
+        .with_cookies_from(&pending)
+        .await
+        .assert_inertia()
+        .component("Auth/Login")
+        .equals("confirm", true);
+
+    let forced = app
+        .post("/auth/login_process.php")
+        .with_cookies_from(&pending)
+        .form(serde_json::json!({"force_login": "1", "login_unit": "roxwood"}))
+        .await;
+    forced
+        .assert_redirect_to("/dashboard/index.php")
+        .assert_cookie_present("remember_login");
+
+    let active_count = laravel::db::query!(
+        "SELECT COUNT(*) AS total FROM remember_tokens WHERE user_id = {user_id} AND expired_at > NOW()"
+    )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(active_count, 1);
+    app.get("/dashboard/index.php")
+        .with_cookies_from(&forced)
+        .await
+        .assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn legacy_remember_cookie_restores_only_a_matching_active_token(app: Application) -> laravel::Result<()> {
+    create_auth_tables().await?;
+    let pin = laravel::hash::make("1357").await?;
+    let full_name = "Synthetic Remember Tester";
+    let role = "Staff";
+    let position = "trainee";
+    laravel::db::query!(
+        "INSERT INTO user_rh (full_name, pin, role, position, is_verified, is_active) VALUES ({full_name}, {pin}, {role}, {position}, 1, 1)"
+    )
+    .insert()
+    .await?;
+    let user_id: i64 = laravel::db::query!("SELECT id FROM user_rh WHERE full_name = {full_name}")
+        .scalar()
+        .await?
+        .expect("akun sintetis memiliki id");
+    let token = "synthetic-remember-token";
+    let token_hash = laravel::hash::make(token).await?;
+    laravel::db::query!(
+        "INSERT INTO remember_tokens (user_id, token_hash, expired_at) VALUES ({user_id}, {token_hash}, DATE_ADD(NOW(), INTERVAL 30 DAY))"
+    )
+    .insert()
+    .await?;
+
+    app.get("/dashboard/index.php")
+        .cookie("remember_login", format!("{user_id}:{token}"))
+        .await
+        .assert_ok();
 
     Ok(())
 }

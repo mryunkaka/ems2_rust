@@ -2,7 +2,7 @@
 
 ## Readiness
 
-This is a deployment preparation guide, not a production approval. The target now includes login/session foundations, staff registration with private identity-document uploads, a read-only Medical Center monitor, a fixed-host upstream client, normalized records, a transactional snapshot importer, and the `medical-center:pull` command scheduled every five minutes. Feature parity, application-wide authorization, remaining dashboards/jobs, host package compatibility, and cutover gates remain incomplete. Do not point production traffic at this application or run its migrations against production.
+This is a deployment preparation guide, not a production approval. The target now includes login/session foundations with remember-device restoration, staff registration with private identity-document uploads, a read-only Medical Center monitor, a fixed-host upstream client, normalized records, a transactional snapshot importer, and the `medical-center:pull` command scheduled every five minutes. Feature parity, application-wide authorization, remaining dashboards/jobs, host package compatibility, and cutover gates remain incomplete. Do not point production traffic at this application or run its migrations against production.
 
 ## Current host evidence
 

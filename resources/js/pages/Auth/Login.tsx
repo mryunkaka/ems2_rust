@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
@@ -27,10 +27,12 @@ type RegistrationFields = {
 };
 
 export default function Login({
+    confirm = false,
     error,
     success,
     unit,
 }: {
+    confirm?: boolean;
     error?: string | null;
     success?: string | null;
     unit: string;
@@ -101,6 +103,39 @@ export default function Login({
                     <p role="alert" className="mb-5 rounded-xl bg-red-50 p-3 text-sm text-red-800">
                         {error || form.errors.full_name || form.errors.pin}
                     </p>
+                )}
+                {confirm && (
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="device-confirm-title"
+                        className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-5"
+                    >
+                        <h2 id="device-confirm-title" className="font-bold text-amber-950">
+                            Perangkat lain terdeteksi
+                        </h2>
+                        <p className="mt-2 text-sm text-amber-900">
+                            Akun ini masih aktif di perangkat lain. Jika dilanjutkan, sesi di perangkat sebelumnya akan
+                            keluar.
+                        </p>
+                        <div className="mt-4 flex flex-wrap justify-end gap-3">
+                            <a
+                                href={`/auth/login.php?unit=${encodeURIComponent(unit)}`}
+                                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold"
+                            >
+                                Batal
+                            </a>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    router.post('/auth/login_process.php', { force_login: '1', login_unit: unit })
+                                }
+                                className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-bold text-white"
+                            >
+                                Lanjutkan di perangkat ini
+                            </button>
+                        </div>
+                    </div>
                 )}
                 <form onSubmit={submit} className="space-y-5">
                     <input type="hidden" name="login_unit" value={form.data.login_unit} />

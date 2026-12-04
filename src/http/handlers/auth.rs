@@ -1,9 +1,11 @@
 use laravel::auth::Auth;
 use laravel::auth::Authenticated;
+use laravel::cookie::{Cookie, SameSite};
 use laravel::hash::{self, Password};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
+use laravel::time::ToSpan;
 use laravel::validation::ValidRequest;
 use sha2::{Digest, Sha256};
 use std::time::Duration;
@@ -14,18 +16,19 @@ use crate::models::User;
 #[laravel::input]
 #[validate(anyone)]
 pub struct LoginInput {
-    #[validate(required, max_length(100))]
-    full_name: String,
-    #[validate(required)]
-    pin: Password,
+    #[validate(max_length(100))]
+    full_name: Option<String>,
+    pin: Option<Password>,
     #[validate(max_length(20))]
     #[serde(default = "default_unit")]
     login_unit: String,
+    force_login: Option<String>,
 }
 
 #[laravel::query]
 pub struct LoginQuery {
     unit: Option<String>,
+    confirm: Option<String>,
 }
 
 fn default_unit() -> String {
@@ -33,10 +36,18 @@ fn default_unit() -> String {
 }
 
 #[laravel::auth::page(login)]
-pub async fn show_login(Query(query): Query<LoginQuery>) -> Page {
+pub async fn show_login(Query(query): Query<LoginQuery>, session: Session) -> Page {
+    let confirm = query.confirm.as_deref() == Some("1");
+    if !confirm {
+        session.forget("pending_login_user_id");
+        session.forget("pending_login_unit");
+    }
     inertia::render(
         "Auth/Login",
-        props! { unit => normalize_unit(query.unit.as_deref().unwrap_or("roxwood")) },
+        props! {
+            unit => normalize_unit(query.unit.as_deref().unwrap_or("roxwood")),
+            confirm => confirm,
+        },
     )
 }
 
@@ -104,51 +115,75 @@ pub async fn medical_center_monitor(Authenticated(user): Authenticated<User>) ->
     ))
 }
 
-pub async fn login(auth: Auth<User>, input: ValidRequest<LoginInput>) -> laravel::Result<Redirect> {
+pub async fn login(auth: Auth<User>, session: Session, input: ValidRequest<LoginInput>) -> laravel::Result<Redirect> {
     let (form, request) = input.into_parts();
     let login_url = format!("/auth/login.php?unit={}", normalize_unit(&form.login_unit));
-    let pin = form.pin.as_str();
-    if pin.len() != 4 || !pin.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Ok(Redirect::to(login_url).with("error", "Nama atau PIN salah"));
-    }
-
-    let name_key = normalize_login_name(&form.full_name);
-    if name_key.is_empty() {
-        return Ok(Redirect::to(login_url).with("error", "Nama atau PIN salah"));
-    }
-    let ip = request.ip().to_string();
-    let limit = Limit::per(5, Duration::from_secs(15 * 60));
-    let ip_key = format!("ems2:login:ip:{ip}");
-    let name_ip_key = format!("ems2:login:name-ip:{ip}:{}", sha256(&name_key));
-    rate_limit::check(&ip_key, limit).await??;
-    rate_limit::check(&name_ip_key, limit).await??;
-
-    let pattern = format!("%{}%", name_key.replace('%', "\\%").replace('_', "\\_"));
-    let submitted_name = form.full_name.trim();
-    let candidates = laravel::db::query!(
-        "SELECT id, full_name, pin, role, division, unit_code, can_view_all_units, position, is_verified, is_active, NULL AS remember_token FROM user_rh WHERE full_name = {submitted_name} OR LOWER(full_name) LIKE {pattern}"
-    )
-    .select_as::<User>()
-    .await?;
-
-    let mut matches = Vec::new();
-    for candidate in candidates {
-        if normalize_login_name(&candidate.full_name) == name_key && hash::check(pin, &candidate.pin).await {
-            matches.push(candidate);
+    let forcing = form.force_login.as_deref() == Some("1");
+    let user = if forcing {
+        let pending_user_id: Option<i64> = session.get("pending_login_user_id");
+        let pending_unit: Option<String> = session.get("pending_login_unit");
+        session.forget("pending_login_user_id");
+        session.forget("pending_login_unit");
+        let Some(user_id) = pending_user_id else {
+            return Ok(Redirect::to(login_url).with("error", "Sesi konfirmasi login sudah berakhir."));
+        };
+        let user: Option<User> = laravel::db::query!(
+            "SELECT id, full_name, pin, role, division, unit_code, can_view_all_units, position, is_verified, is_active, NULL AS remember_token FROM user_rh WHERE id = {user_id} AND is_verified = 1 AND is_active = 1"
+        )
+        .select_one_as()
+        .await?;
+        let Some(user) = user else {
+            return Ok(Redirect::to(format!(
+                "/auth/login.php?unit={}",
+                pending_unit.as_deref().unwrap_or("roxwood")
+            ))
+            .with("error", "Akun tidak lagi aktif."));
+        };
+        user
+    } else {
+        let Some(pin) = form.pin.as_ref().map(Password::as_str) else {
+            return Ok(Redirect::to(login_url).with("error", "Nama atau PIN salah"));
+        };
+        let full_name = form.full_name.as_deref().unwrap_or_default().trim();
+        if pin.len() != 4 || !pin.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Ok(Redirect::to(login_url).with("error", "Nama atau PIN salah"));
         }
-    }
+        let name_key = normalize_login_name(full_name);
+        if name_key.is_empty() {
+            return Ok(Redirect::to(login_url).with("error", "Nama atau PIN salah"));
+        }
+        let ip = request.ip().to_string();
+        let limit = Limit::per(5, Duration::from_secs(15 * 60));
+        let ip_key = format!("ems2:login:ip:{ip}");
+        let name_ip_key = format!("ems2:login:name-ip:{ip}:{}", sha256(&name_key));
+        rate_limit::check(&ip_key, limit).await??;
+        rate_limit::check(&name_ip_key, limit).await??;
 
-    if matches.len() != 1 {
-        rate_limit::hit(&ip_key, limit).await?;
-        rate_limit::hit(&name_ip_key, limit).await?;
-        return Ok(Redirect::to(login_url).with("error", "Nama atau PIN salah"));
-    }
+        let pattern = format!("%{}%", name_key.replace('%', "\\%").replace('_', "\\_"));
+        let candidates = laravel::db::query!(
+            "SELECT id, full_name, pin, role, division, unit_code, can_view_all_units, position, is_verified, is_active, NULL AS remember_token FROM user_rh WHERE full_name = {full_name} OR LOWER(full_name) LIKE {pattern}"
+        )
+        .select_as::<User>()
+        .await?;
 
-    let user = matches.remove(0);
+        let mut matches = Vec::new();
+        for candidate in candidates {
+            if normalize_login_name(&candidate.full_name) == name_key && hash::check(pin, &candidate.pin).await {
+                matches.push(candidate);
+            }
+        }
+        if matches.len() != 1 {
+            rate_limit::hit(&ip_key, limit).await?;
+            rate_limit::hit(&name_ip_key, limit).await?;
+            return Ok(Redirect::to(login_url).with("error", "Nama atau PIN salah"));
+        }
+        rate_limit::clear(&ip_key).await?;
+        rate_limit::clear(&name_ip_key).await?;
+        matches.remove(0)
+    };
+
     let account_unit = normalize_unit(user.unit_code.as_deref().unwrap_or(&form.login_unit));
     let account_login_url = format!("/auth/login.php?unit={account_unit}");
-    rate_limit::clear(&ip_key).await?;
-    rate_limit::clear(&name_ip_key).await?;
 
     if !user.is_verified {
         return Ok(Redirect::to(account_login_url).with("error", "Akun belum diverifikasi"));
@@ -159,9 +194,42 @@ pub async fn login(auth: Auth<User>, input: ValidRequest<LoginInput>) -> laravel
         );
     }
 
+    let user_id = user.id;
+    let active_tokens: i64 = laravel::db::query!(
+        "SELECT COUNT(*) AS total FROM remember_tokens WHERE user_id = {user_id} AND expired_at > NOW()"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    if active_tokens > 0 && !forcing {
+        session.put("pending_login_user_id", user.id);
+        session.put("pending_login_unit", account_unit);
+        return Ok(Redirect::to(format!("/auth/login.php?confirm=1&unit={account_unit}")));
+    }
+
+    laravel::db::query!("DELETE FROM remember_tokens WHERE user_id = {user_id}")
+        .delete()
+        .await?;
     auth.login(&user).await?;
 
-    Ok(Redirect::to("/dashboard/index.php"))
+    let mut token_bytes = [0_u8; 32];
+    getrandom::fill(&mut token_bytes).map_err(|_| laravel::Error::msg("gagal membuat token login"))?;
+    let token = hex_encode(&token_bytes);
+    let token_hash = hash::make(&token).await?;
+    laravel::db::query!(
+        "INSERT INTO remember_tokens (user_id, token_hash, expired_at) VALUES ({user_id}, {token_hash}, DATE_ADD(NOW(), INTERVAL 365 DAY))"
+    )
+    .insert()
+    .await?;
+
+    Ok(Redirect::to("/dashboard/index.php").with_cookie(
+        Cookie::new("remember_login", format!("{user_id}:{token}"))
+            .max_age(365.days())
+            .path("/")
+            .http_only(true)
+            .same_site(SameSite::Lax)
+            .secure(request.is_secure()),
+    ))
 }
 
 fn normalize_unit(unit: &str) -> &'static str {
@@ -210,8 +278,25 @@ fn normalize_login_name(name: &str) -> String {
 }
 
 pub async fn logout(auth: Auth<User>) -> laravel::Result<Redirect> {
+    if let Some(user) = auth.user().await? {
+        let user_id = user.id;
+        laravel::db::query!("DELETE FROM remember_tokens WHERE user_id = {user_id}")
+            .delete()
+            .await?;
+    }
     auth.logout().await?;
-    Ok(Redirect::to("/auth/login.php"))
+    Ok(Redirect::to("/auth/login.php")
+        .with("success", "Anda berhasil logout")
+        .without_cookie("remember_login"))
+}
+
+fn hex_encode(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut output = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(output, "{byte:02x}");
+    }
+    output
 }
 
 fn sha256(value: &str) -> String {
