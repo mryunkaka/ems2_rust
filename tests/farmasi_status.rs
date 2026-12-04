@@ -54,7 +54,7 @@ async fn create_fixtures() -> laravel::Result<()> {
     laravel::db::query!("INSERT INTO user_rh (id, full_name, role, division, unit_code, can_view_all_units, position, batch, tanggal_masuk) VALUES (42, 'Synthetic Pharmacy Status Tester', 'Staff', 'Medis', 'roxwood', 0, 'trainee', 3, '2020-01-01'), (43, 'Synthetic Alta Tester', 'Interviewer & Trainer', 'Medical', 'alta', 0, 'paramedic', 4, '2021-02-03')")
         .insert()
         .await?;
-    laravel::db::query!("CREATE TABLE farmasi_online_settings (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, max_duty_minutes INT NULL DEFAULT 0, max_online_medics INT NULL DEFAULT 0, cooldown_minutes INT NULL DEFAULT 0)")
+    laravel::db::query!("CREATE TABLE farmasi_online_settings (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, max_duty_minutes INT NULL DEFAULT 0, max_online_medics INT NULL DEFAULT 0, cooldown_minutes INT NULL DEFAULT 0, updated_by INT NULL, updated_at DATETIME NULL)")
         .update()
         .await?;
     laravel::db::query!("INSERT INTO farmasi_online_settings (max_duty_minutes) VALUES (1)")
@@ -320,6 +320,63 @@ async fn status_auto_offlines_expired_shift_and_records_one_activity(app: Applic
     .await?
     .unwrap_or_default();
     assert_eq!(activity_count, 1);
+
+    let denied_settings = app
+        .post("/actions/save_farmasi_settings.php")
+        .acting_as(&user())
+        .json(serde_json::json!({ "max_online_medics": 2, "max_duty_duration": "01:00:00", "cooldown_minutes": 5 }))
+        .await;
+    assert_eq!(
+        denied_settings.json(),
+        serde_json::json!({ "success": false, "message": "Akses ditolak" })
+    );
+    let mut settings_manager = user();
+    settings_manager.division = Some("General Affair".to_owned());
+    let invalid_duration = app
+        .post("/actions/save_farmasi_settings.php")
+        .acting_as(&settings_manager)
+        .json(serde_json::json!({ "max_online_medics": 2, "max_duty_duration": "1:60:00", "cooldown_minutes": 5 }))
+        .await;
+    assert_eq!(
+        invalid_duration.json(),
+        serde_json::json!({
+            "success": false,
+            "message": "Format maksimal waktu jaga harus HH:MM:SS atau H:MM:SS"
+        })
+    );
+    let saved_settings = app
+        .post("/actions/save_farmasi_settings.php")
+        .acting_as(&settings_manager)
+        .json(serde_json::json!({
+            "max_online_medics": -4,
+            "max_duty_duration": "1:02:30",
+            "max_duty_minutes": 9,
+            "cooldown_minutes": "7"
+        }))
+        .await;
+    saved_settings.assert_ok();
+    assert_eq!(
+        saved_settings.json(),
+        serde_json::json!({
+            "success": true,
+            "message": "Settings berhasil disimpan",
+            "settings": { "max_online_medics": 0, "max_duty_minutes": 63, "cooldown_minutes": 7 }
+        })
+    );
+    let saved_row: (i32, i32, i32, i64) = laravel::db::query!(
+        "SELECT max_online_medics, max_duty_minutes, cooldown_minutes, updated_by FROM farmasi_online_settings WHERE id = 1"
+    )
+    .select_one_as()
+    .await?
+    .expect("authorized settings save upserts row 1");
+    assert_eq!(saved_row, (0, 63, 7, 42));
+    let settings_activity: i64 = laravel::db::query!(
+        "SELECT COUNT(*) AS total FROM farmasi_activities WHERE activity_type = 'settings_update' AND medic_user_id = 42"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(settings_activity, 1);
     Ok(())
 }
 
@@ -337,6 +394,10 @@ async fn status_requires_an_authenticated_session(app: Application) {
         .assert_status(401);
     app.post("/actions/force_offline_medis.php")
         .json(serde_json::json!({ "target_user_id": 42, "reason": "test reason" }))
+        .await
+        .assert_status(401);
+    app.post("/actions/save_farmasi_settings.php")
+        .json(serde_json::json!({ "max_online_medics": 1 }))
         .await
         .assert_status(401);
 }

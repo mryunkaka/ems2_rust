@@ -337,6 +337,71 @@ pub async fn force_offline(
     Ok(())
 }
 
+pub fn parse_duty_duration(value: &str) -> Option<i32> {
+    let parts: Vec<&str> = value.split(':').collect();
+    let (hours, minutes, seconds) = match parts.as_slice() {
+        [minutes, seconds] => (
+            0_u128,
+            parse_duration_component(minutes)?,
+            parse_duration_component(seconds)?,
+        ),
+        [hours, minutes, seconds] => (
+            hours.parse::<u128>().ok()?,
+            parse_duration_component(minutes)?,
+            parse_duration_component(seconds)?,
+        ),
+        _ => return None,
+    };
+    let total_minutes = hours
+        .checked_mul(60)?
+        .checked_add(minutes)?
+        .checked_add(u128::from(seconds > 0))?;
+    Some(total_minutes.min(i32::MAX as u128) as i32)
+}
+
+fn parse_duration_component(value: &str) -> Option<u128> {
+    if value.is_empty() || value.len() > 2 || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let parsed = value.parse::<u128>().ok()?;
+    (parsed <= 59).then_some(parsed)
+}
+
+pub async fn save_settings(
+    user_id: i64,
+    user_name: &str,
+    max_online_medics: i32,
+    max_duty_minutes: i32,
+    cooldown_minutes: i32,
+) -> laravel::Result<()> {
+    db::query!(
+        "INSERT INTO farmasi_online_settings (id, max_online_medics, max_duty_minutes, cooldown_minutes, updated_by) VALUES (1, {max_online_medics}, {max_duty_minutes}, {cooldown_minutes}, {user_id}) ON DUPLICATE KEY UPDATE max_online_medics = VALUES(max_online_medics), max_duty_minutes = VALUES(max_duty_minutes), cooldown_minutes = VALUES(cooldown_minutes), updated_by = VALUES(updated_by), updated_at = NOW()"
+    )
+    .insert()
+    .await?;
+
+    let actor_name = if user_name.trim().is_empty() {
+        "Admin"
+    } else {
+        user_name.trim()
+    };
+    let description = format!(
+        "Update setting Medis Online - Max Medis: {max_online_medics}, Max Waktu: {max_duty_minutes} menit, Cooldown: {cooldown_minutes} menit"
+    );
+    let activity_type = "settings_update";
+    if db::query!(
+        "INSERT INTO farmasi_activities (activity_type, medic_user_id, medic_name, description) VALUES ({activity_type}, {user_id}, {actor_name}, {description})"
+    )
+    .insert()
+    .await
+    .is_err()
+    {
+        tracing::error!("Farmasi settings activity logging failed; details redacted.");
+    }
+
+    Ok(())
+}
+
 fn escape_html(value: &str) -> String {
     value
         .replace('&', "&amp;")
@@ -352,4 +417,23 @@ fn capitalize(value: &str) -> String {
         return String::new();
     };
     first.to_uppercase().collect::<String>() + characters.as_str()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_duty_duration;
+
+    #[test]
+    fn duration_parser_accepts_legacy_formats_and_rounds_seconds_up() {
+        assert_eq!(parse_duty_duration("1:02:30"), Some(63));
+        assert_eq!(parse_duty_duration("02:00:00"), Some(120));
+        assert_eq!(parse_duty_duration("0:00:01"), Some(1));
+    }
+
+    #[test]
+    fn duration_parser_rejects_invalid_minute_and_second_fields() {
+        assert_eq!(parse_duty_duration("1:60:00"), None);
+        assert_eq!(parse_duty_duration("01:00:61"), None);
+        assert_eq!(parse_duty_duration("one hour"), None);
+    }
 }

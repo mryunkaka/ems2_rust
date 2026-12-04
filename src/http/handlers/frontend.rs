@@ -358,6 +358,68 @@ pub async fn force_offline_medic(
     }
 }
 
+pub async fn save_farmasi_settings(
+    Authenticated(user): Authenticated<User>,
+    Json(body): Json<serde_json::Value>,
+) -> Json<serde_json::Value> {
+    if !can_access_farmasi_settings(user.division.as_deref().unwrap_or_default()) {
+        return Json(serde_json::json!({ "success": false, "message": "Akses ditolak" }));
+    }
+
+    let max_online_medics = legacy_nonnegative_integer(body.get("max_online_medics"));
+    let cooldown_minutes = legacy_nonnegative_integer(body.get("cooldown_minutes"));
+    let raw_duration = body
+        .get("max_duty_duration")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .trim();
+    let max_duty_minutes = if raw_duration.is_empty() || raw_duration == "0" {
+        legacy_nonnegative_integer(body.get("max_duty_minutes"))
+    } else if let Some(minutes) = crate::pharmacy::parse_duty_duration(raw_duration) {
+        minutes
+    } else {
+        return Json(serde_json::json!({
+            "success": false,
+            "message": "Format maksimal waktu jaga harus HH:MM:SS atau H:MM:SS"
+        }));
+    };
+
+    match crate::pharmacy::save_settings(
+        user.id,
+        &user.full_name,
+        max_online_medics,
+        max_duty_minutes,
+        cooldown_minutes,
+    )
+    .await
+    {
+        Ok(()) => Json(serde_json::json!({
+            "success": true,
+            "message": "Settings berhasil disimpan",
+            "settings": {
+                "max_online_medics": max_online_medics,
+                "max_duty_minutes": max_duty_minutes,
+                "cooldown_minutes": cooldown_minutes,
+            }
+        })),
+        Err(_) => {
+            tracing::error!("Farmasi settings save failed; details redacted.");
+            Json(serde_json::json!({ "success": false, "message": "Gagal menyimpan settings" }))
+        }
+    }
+}
+
+fn legacy_nonnegative_integer(value: Option<&serde_json::Value>) -> i32 {
+    let parsed = value.and_then(|value| {
+        value
+            .as_i64()
+            .or_else(|| value.as_u64().map(|number| number.min(i64::MAX as u64) as i64))
+            .or_else(|| value.as_f64().map(|number| number as i64))
+            .or_else(|| value.as_str().and_then(|number| number.trim().parse::<i64>().ok()))
+    });
+    parsed.unwrap_or_default().clamp(0, i64::from(i32::MAX)) as i32
+}
+
 pub async fn online_medics(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<OnlineMedicsQuery>,
