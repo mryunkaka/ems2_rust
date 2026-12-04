@@ -10,6 +10,7 @@ pub fn routes(route: &mut Router) {
     route.get("/auth/csrf-token", frontend::csrf_token);
     route.get("/auth/check_session.php", auth::check_session);
     route.get("/actions/get_farmasi_deadline.php", frontend::farmasi_deadline);
+    route.get("/actions/get_farmasi_status.php", frontend::farmasi_status);
     route.get("/actions/get_fairness_status.php", frontend::farmasi_fairness);
     route.get("/actions/get_farmasi_settings.php", frontend::farmasi_settings);
     route.get("/actions/get_global_cooldown.php", frontend::global_cooldown);

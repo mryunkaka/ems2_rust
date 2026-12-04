@@ -1,0 +1,116 @@
+use laravel::hash::PasswordHash;
+use laravel::testing::prelude::*;
+
+fn farmasi_test_app() -> Application {
+    let database_url = std::env::var("FARMASI_TEST_DATABASE_URL")
+        .expect("FARMASI_TEST_DATABASE_URL must point to the isolated synthetic farmasi test database");
+    assert!(
+        database_url.starts_with("mysql://")
+            && (database_url.contains("@127.0.0.1:") || database_url.contains("@localhost:"))
+            && database_url.ends_with("/ems2_farmasi_test"),
+        "farmasi fixtures may only use the loopback ems2_farmasi_test database"
+    );
+
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", "testing".to_owned()),
+            ("APP_DEBUG", "true".to_owned()),
+            ("BCRYPT_ROUNDS", "4".to_owned()),
+            ("CACHE_STORE", "memory".to_owned()),
+            ("FEATURE_STORE", "memory".to_owned()),
+            ("QUEUE_CONNECTION", "sync".to_owned()),
+            ("SESSION_DRIVER", "memory".to_owned()),
+            ("WORKFLOW_STORE", "memory".to_owned()),
+            ("DB_CONNECTION", "mysql".to_owned()),
+            ("DATABASE_URL", database_url),
+        ])
+        .create()
+}
+
+fn user() -> app::models::User {
+    app::models::User {
+        id: 42,
+        full_name: "Synthetic Pharmacy Status Tester".to_owned(),
+        pin: PasswordHash::from("synthetic-hash"),
+        role: "Staff".to_owned(),
+        division: Some("Medis".to_owned()),
+        unit_code: Some("roxwood".to_owned()),
+        can_view_all_units: Some(false),
+        position: Some("trainee".to_owned()),
+        is_verified: true,
+        is_active: true,
+        remember_token: None,
+    }
+}
+
+async fn create_fixtures() -> laravel::Result<()> {
+    laravel::db::query!("DROP TABLE IF EXISTS farmasi_activities, user_farmasi_sessions, user_farmasi_status, farmasi_online_settings, user_rh")
+        .update()
+        .await?;
+    laravel::db::query!("CREATE TABLE user_rh (id INT NOT NULL PRIMARY KEY, full_name VARCHAR(100) NOT NULL)")
+        .update()
+        .await?;
+    laravel::db::query!("INSERT INTO user_rh (id, full_name) VALUES (42, 'Synthetic Pharmacy Status Tester')")
+        .insert()
+        .await?;
+    laravel::db::query!("CREATE TABLE farmasi_online_settings (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, max_duty_minutes INT NULL DEFAULT 0)")
+        .update()
+        .await?;
+    laravel::db::query!("INSERT INTO farmasi_online_settings (max_duty_minutes) VALUES (1)")
+        .insert()
+        .await?;
+    laravel::db::query!("CREATE TABLE user_farmasi_status (user_id INT NOT NULL PRIMARY KEY, status ENUM('online','offline') NOT NULL DEFAULT 'offline', auto_offline_at DATETIME NULL, current_session_number INT NULL DEFAULT 0, updated_at DATETIME NULL)")
+        .update()
+        .await?;
+    laravel::db::query!("CREATE TABLE user_farmasi_sessions (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, medic_name VARCHAR(100) NOT NULL, medic_jabatan VARCHAR(100) NULL, session_start DATETIME NOT NULL, session_end DATETIME NULL, duration_seconds INT NULL, end_reason ENUM('manual_offline','auto_offline','force_offline','system') NULL, ended_by_user_id INT NULL, session_number INT NULL)")
+        .update()
+        .await?;
+    laravel::db::query!("CREATE TABLE farmasi_activities (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, activity_type VARCHAR(50) NOT NULL, medic_user_id INT UNSIGNED NULL, medic_name VARCHAR(255) NOT NULL, description TEXT NOT NULL, created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP)")
+        .update()
+        .await?;
+    Ok(())
+}
+
+#[laravel::test(app = farmasi_test_app)]
+async fn status_auto_offlines_expired_shift_and_records_one_activity(app: Application) -> laravel::Result<()> {
+    create_fixtures().await?;
+    let user_id = 42;
+    laravel::db::query!(
+        "INSERT INTO user_farmasi_status (user_id, status, current_session_number) VALUES ({user_id}, 'online', 3)"
+    )
+    .insert()
+    .await?;
+    laravel::db::query!("INSERT INTO user_farmasi_sessions (user_id, medic_name, medic_jabatan, session_start, session_number) VALUES (42, 'Synthetic Pharmacy Status Tester', 'trainee', DATE_SUB(NOW(), INTERVAL 61 SECOND), 3)")
+        .insert()
+        .await?;
+
+    let response = app.get("/actions/get_farmasi_status.php").acting_as(&user()).await;
+    response.assert_ok();
+    assert_eq!(response.json(), serde_json::json!({ "status": "offline" }));
+    assert_eq!(
+        response.header("cache-control"),
+        Some("no-store, no-cache, must-revalidate")
+    );
+
+    let reason: String = laravel::db::query!("SELECT end_reason FROM user_farmasi_sessions WHERE user_id = 42")
+        .scalar()
+        .await?
+        .expect("expired synthetic shift is closed");
+    assert_eq!(reason, "auto_offline");
+    let activity_count: i64 = laravel::db::query!(
+        "SELECT COUNT(*) AS total FROM farmasi_activities WHERE activity_type = 'auto_offline' AND medic_user_id = 42"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(activity_count, 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn status_requires_an_authenticated_session(app: Application) {
+    app.get("/actions/get_farmasi_status.php")
+        .await
+        .assert_redirect_contains("/auth/login.php");
+}

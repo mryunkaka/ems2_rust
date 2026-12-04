@@ -85,7 +85,7 @@ The scaffold's unrelated `users` table and generic account seeder have been remo
 
 - `cargo fmt --all --check`: passed.
 - `cargo clippy --all-targets -- -D warnings`: passed.
-- `APP_ENV=testing DB_CONNECTION=mysql DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_test cargo test --locked -- --test-threads=1`: passed (61 tests across unit, auth, registration, pharmacy, cleanup, Medical Center integration/import/authorization, and route coverage; all database fixtures are synthetic).
+- `FARMASI_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_farmasi_test APP_ENV=testing DB_CONNECTION=mysql DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_test cargo test --locked -- --test-threads=1`: passed (63 tests across unit, auth, registration, pharmacy, cleanup, Medical Center integration/import/authorization, and route coverage; all database fixtures are synthetic).
 - Rust frontend checks passed: `cd frontend && cargo test --locked`, `cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings`, and `dx build --platform web --release` using Dioxus CLI 0.7.10.
 - Current release build: `cargo build --release --locked --target-dir /tmp/ems2-migration-staging/build` passed on local x86_64 Linux/glibc 2.39.
 - Release server smoke: clean startup and SIGINT shutdown; `/up`, login page, and built CSS returned HTTP 200; `/` and unauthenticated dashboard/monitor requests redirected to login. This is not a target-host test.
@@ -111,3 +111,7 @@ For every entrypoint and shared helper, add one row with: legacy file and URL/ac
 ## Pharmacy sales cooldown slice
 
 `GET /actions/get_global_cooldown.php` now reads the latest current-day sale for authenticated users and reports a 60-second cooldown only when that sale belongs to the caller and is still within the cooldown window. It suppresses cooldown during the legacy Jakarta peak windows (15:00–18:00 and 21:00–03:00), preserves `last_by`, `server_now`, and `cooldown_until` on the active response, and sends no-store headers. Database/query errors return a redacted 503 payload. Synthetic tests cover peak boundaries, ownership, expiry, empty-day state, and authentication. The sale creation/workflow and broader pharmacy parity remain pending.
+
+## Pharmacy status and automatic shift closure slice
+
+`GET /actions/get_farmasi_status.php` now reads the authenticated user's status and first closes the user's active shift when `max_duty_minutes` has elapsed. The setting and eligible shift are read before opening a transaction; no transaction is started when there is no expired shift. When a shift expires, status, session end, and the activity audit row are written atomically. Missing settings table or a zero limit disables auto-offline, and a missing status row returns `offline`. Synthetic MySQL HTTP tests use a dedicated `ems2_farmasi_test` database without the framework's wrapping test transaction, avoiding MySQL's implicit commit behavior for fixture DDL. Status toggles and cross-user online-medics listing remain pending.

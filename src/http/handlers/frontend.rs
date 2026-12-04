@@ -224,6 +224,38 @@ pub async fn farmasi_settings(Authenticated(user): Authenticated<User>) -> larav
     })))
 }
 
+pub async fn farmasi_status(Authenticated(user): Authenticated<User>) -> Response {
+    let response = if user.full_name.is_empty() {
+        Json(serde_json::json!({ "status": "offline" })).into_response()
+    } else {
+        match async {
+            crate::pharmacy::auto_offline_expired_session(user.id).await?;
+            let user_id = user.id;
+            let status: Option<String> =
+                laravel::db::query!("SELECT status FROM user_farmasi_status WHERE user_id = {user_id} LIMIT 1")
+                    .scalar()
+                    .await?;
+            Ok::<_, laravel::Error>(status.unwrap_or_else(|| "offline".to_owned()))
+        }
+        .await
+        {
+            Ok(status) => Json(serde_json::json!({ "status": status })).into_response(),
+            Err(_) => {
+                tracing::error!("Farmasi status read failed; details redacted.");
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": "Failed to load farmasi status",
+                    "status": "offline",
+                }))
+                .with_status(503)
+                .into_response()
+            }
+        }
+    };
+
+    response.with_header("cache-control", "no-store, no-cache, must-revalidate")
+}
+
 #[derive(laravel::db::FromRow)]
 struct LatestCooldownSale {
     medic_user_id: i64,
