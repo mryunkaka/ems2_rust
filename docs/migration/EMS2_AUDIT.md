@@ -33,7 +33,7 @@ The source also contains requirements and operational docs under `docs/`, includ
 
 ## Authorization invariant
 
-The source `AGENTS.md` requires Programmer Roxwood to have full dashboard access regardless of division. The identity predicate is `ems_current_user_is_programmer_roxwood()` and handles an optional `dr.` prefix. The target now has a normalized Rust identity predicate with unit tests. Server-side route/action guards and sidebar visibility tests are not implemented yet; the predicate alone does not satisfy the invariant.
+The source `AGENTS.md` requires Programmer Roxwood to have full dashboard access regardless of division. The identity predicate is `ems_current_user_is_programmer_roxwood()` and handles an optional `dr.` prefix. The target now has a normalized Rust identity predicate with unit tests. See [`EMS2_AUTHORIZATION_BASELINE.md`](EMS2_AUTHORIZATION_BASELINE.md) for the source-level role/division/position/unit rules. Server-side route/action guards and sidebar visibility tests are not implemented yet; the predicate alone does not satisfy the invariant.
 
 ## Authentication audit
 
@@ -47,12 +47,15 @@ The supplied `database/fouf9972_ems.sql` exists (113,530,142 bytes) and has MySQ
 
 Do not run target migrations against the restored baseline until the schema diff is reviewed. Do not use real patient data in test assertions or visible output. A schema-preservation and checksum report must be generated after the import is complete.
 
+The untouched scaffold currently defines extra `users` and `sessions` tables, plus the Laravel cache and queue table sets. The EMS2 baseline uses `user_rh` for accounts and has no `users` table. The scaffold `users` table is not an approved schema addition and must be removed when auth is mapped to EMS2. Keep session/cache/queue tables only if the selected production drivers require them, after their additive schema and operational impact are explicitly reviewed. None of these migrations has been run against the restored EMS2 baseline.
+
 ## Runtime and dependency baseline
 
 - Rust/Cargo `1.100.1`; package `rust-version = "1.99"`; `rust-toolchain.toml` pins the installed stable toolchain and required formatter/linter components.
 - Node `24.22.1`, npm `11.19.1`; `.nvmrc` pins Node for local setup.
 - Laravel for Rust `0.2.0`, a beta framework; keep its exact resolved lockfile and document upgrade risk.
 - Source dump format indicates MySQL/MariaDB. Framework `0.2.0` documents and supports its `database-mysql` feature; the scaffold feature and safe example configuration now select MySQL. A local MySQL `8.0.46` instance is available for isolated staging. Production engine/version still needs verification.
+- The initial scaffold enabled Redis and SQS. Neither has yet been mapped to a legacy EMS2 integration, so they are no longer enabled. Re-add a driver only when a feature-level inventory proves it is required; the legacy AI queue currently has database-backed artifacts.
 - PHP and Composer happen to be installed on the developer host, but must not be introduced as target build, test, or runtime dependencies.
 - A read-only request to the production domain returned HTTP 200 and LiteSpeed/PHP response headers. The actual hosting package is not identified. Node.js support alone does not establish persistent Rust binary, process supervision, MySQL, worker, cron, or TLS support. See [`PORTABLE_RUST_DEPLOYMENT.md`](../deployment/PORTABLE_RUST_DEPLOYMENT.md); deployment readiness is unverified.
 
@@ -62,7 +65,10 @@ Do not run target migrations against the restored baseline until the schema diff
 - `cargo clippy --all-targets -- -D warnings`: passed.
 - `cargo test`: passed (4 predicate unit tests, 1 synthetic bcrypt-compatibility feature test, and 2 scaffold HTTP feature tests) using a dedicated MySQL test database on the isolated staging instance.
 - `npm run types:check`: passed.
+- `npm run check`: passed (format, lint, and type checks).
 - `npm run build`: passed.
+- `cargo build --release --locked --target-dir /tmp/ems2-migration-staging/build`: passed on local x86_64 Linux/glibc 2.39.
+- Release smoke check: two startup/shutdown cycles passed; `/up`, `/`, and a built CSS asset returned HTTP 200 on localhost.
 
 These results validate only the current scaffold and the identity predicate. They are not EMS2 parity, authorization matrix, upload/export/job, browser, migration-compatibility, security, or production-host tests. Those gates remain pending for every feature in the matrix.
 
