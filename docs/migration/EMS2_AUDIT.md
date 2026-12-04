@@ -49,6 +49,8 @@ The Medical Center records monitor uses one shared Rust policy for server access
 
 Rust now has typed configuration and an upstream-only client for the fixed HTTPS Medical Center Roxwood endpoint. It requires the server-side API key, checks response success and JSON shape, follows pagination up to a configured cap (failing instead of accepting a truncated result), filters to Roxwood, deduplicates remote IDs, and only builds detail links from safe IDs. Synthetic HTTP tests verify pagination, key header, filtering/deduplication, cap behavior, and missing-key behavior. No live API request was made. This client does not write the local mirror or implement the cron's validation/disciplinary side effects, stale marking, sync-run audit, or delete-missing behavior. The cron remains partial; any delete-missing step must only run after a complete successful import transaction.
 
+The Rust target also has an initial pure normalizer for nested patient, operation, and team fields. Synthetic fixtures cover gender/type normalization, role-based DPJP/assistant extraction, and the legacy creator-score fallback. Local staff matching, full medical-field mapping/HTML generation, and mirror persistence remain pending. The normalized model intentionally does not implement `Debug` or serialization to reduce accidental PHI exposure.
+
 Without displaying any hashes or row values, an aggregate check against the isolated restored baseline classified all stored `user_rh.pin` hashes as bcrypt formats supported by Laravel for Rust. A synthetic PHP-style `$2y$` fixture is covered by a Rust test. This does not change existing hashes. The confirmation flow currently stores the submitted PIN in the server session; the Rust implementation must review this behavior and avoid exposing it in logs or client props, with any safer reauthentication change documented.
 
 ## Database baseline
@@ -73,7 +75,7 @@ The scaffold's unrelated `users` table and generic account seeder have been remo
 
 - `cargo fmt --check`: passed.
 - `cargo clippy --all-targets -- -D warnings`: passed.
-- `cargo test`: passed (8 unit tests, 1 API test, 2 synthetic login/session/lockout HTTP tests, 3 synthetic Medical Center API client tests, 2 Medical Center authorization/aggregate HTTP tests, 1 synthetic bcrypt-compatibility test, and 2 login-page/root-route HTTP tests) on the isolated MySQL test database.
+- `cargo test`: passed (10 unit tests, 1 API test, 2 synthetic login/session/lockout HTTP tests, 3 synthetic Medical Center API client tests, 2 Medical Center authorization/aggregate HTTP tests, 1 synthetic bcrypt-compatibility test, and 2 login-page/root-route HTTP tests) on the isolated MySQL test database.
 - `npm run types:check`: passed.
 - `npm run check`: passed (format, lint, and type checks).
 - `npm run build`: passed.

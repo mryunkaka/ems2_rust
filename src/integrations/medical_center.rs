@@ -5,6 +5,9 @@ use std::collections::HashSet;
 use std::io;
 use url::Url;
 
+mod normalize;
+pub use normalize::{NormalizedRecord, normalize_record};
+
 #[derive(Clone)]
 pub struct MedicalCenterApiConfig {
     pub url: String,
