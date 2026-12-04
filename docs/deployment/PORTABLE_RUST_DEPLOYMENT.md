@@ -2,7 +2,7 @@
 
 ## Readiness
 
-This is a deployment preparation guide, not a production approval. The target currently implements only the scaffold and the Programmer Roxwood identity predicate. Feature parity, application-specific authorization, production build checks, host package compatibility, and cutover gates remain incomplete. Do not point production traffic at this application or run its migrations against production.
+This is a deployment preparation guide, not a production approval. The target now includes login/session foundations, a read-only Medical Center monitor, a fixed-host upstream client, normalized records, a transactional snapshot importer, and the `medical-center:pull` command scheduled every five minutes. Feature parity, application-specific authorization, the remaining Medical Center cron side effects, host package compatibility, and cutover gates remain incomplete. Do not point production traffic at this application or run its migrations against production.
 
 ## Current host evidence
 
@@ -35,6 +35,8 @@ The current scaffold release build succeeded with `cargo build --release --locke
 Required environment configuration includes `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy application/session key, the production `APP_URL`, `SERVER_HOST=127.0.0.1`, a host-assigned `SERVER_PORT`, `DB_CONNECTION=mysql`, a restricted MySQL `DATABASE_URL`, secure cookie/session settings, a private upload directory, and the chosen queue/cache/mail/integration settings. Provide values through the hosting secret manager; never commit real values. Restrict file and directory permissions and keep uploads outside the public document root unless an authorized download handler streams them.
 
 Use the hosting supervisor to start the binary, restart on failure, pass SIGTERM for graceful shutdown, and keep logs in a redacted destination. If required by the selected queue driver, run the Rust queue worker under a separate supervised process. Run the scheduler through the framework's Rust scheduler entry point or the host's cron invoking the Rust binary; do not schedule PHP scripts. Configure TLS at the verified host reverse proxy and preserve the `Host` and forwarded HTTPS headers.
+
+The Medical Center integration uses `MEDICAL_CENTER_API_URL`, `MEDICAL_CENTER_API_KEY`, `MEDICAL_CENTER_API_TIMEOUT`, and `MEDICAL_CENTER_API_MAX_PAGES`. Keep the API key in the host secret manager. The command can be invoked directly as `ems2_rust medical-center:pull`; it prints aggregate counts only. The app scheduler runs it every five minutes with a two-hour overlap lock. Run the scheduler continuously with `ems2_rust schedule:work`, or use a host cron that invokes `ems2_rust schedule:run` every minute. Do not invoke the pull command against production until the feature and data-protection gates are approved.
 
 ## Schema migration, backup, and rollback gate
 

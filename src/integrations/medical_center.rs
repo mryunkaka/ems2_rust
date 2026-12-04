@@ -9,7 +9,7 @@ use url::Url;
 mod normalize;
 mod sync;
 pub use normalize::{NormalizedRecord, normalize_record};
-pub use sync::{ImportReport, import_records};
+pub use sync::{ImportReport, import_records, record_fetch_failure};
 
 #[derive(Clone, laravel::db::FromRow)]
 struct LocalStaff {

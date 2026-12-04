@@ -172,6 +172,22 @@ pub async fn import_records(pages_fetched: u32, mut records: Vec<NormalizedRecor
     Ok(report)
 }
 
+/// Record an upstream failure without attempting delete-missing. Upstream
+/// response details are intentionally excluded from the audit row.
+pub async fn record_fetch_failure(pages_fetched: u32, records_received: u32) -> laravel::Result<()> {
+    let started_at = jakarta_now();
+    mark_stale().await;
+    let report = ImportReport {
+        status: "failed".to_owned(),
+        pages_fetched,
+        records_received,
+        records_stored: 0,
+        records_skipped: 0,
+        records_deleted: 0,
+    };
+    write_sync_run(&report, Some(SAFE_FAILURE), &started_at, &jakarta_now()).await
+}
+
 async fn ensure_tables(tx: &mut laravel::db::AnyTransaction<'_>) -> laravel::Result<()> {
     let count: i64 = db::query!(
         tx,
