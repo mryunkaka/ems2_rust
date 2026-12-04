@@ -1,0 +1,55 @@
+pub fn is_programmer_roxwood(full_name: Option<&str>) -> bool {
+    let Some(full_name) = full_name else {
+        return false;
+    };
+
+    let trimmed = full_name.trim();
+    let lowered = trimmed.to_ascii_lowercase();
+    let name = if lowered.starts_with("dr.") && trimmed[3..].chars().next().is_some_and(char::is_whitespace) {
+        &trimmed[3..]
+    } else if lowered.starts_with("dr ") {
+        &trimmed[2..]
+    } else {
+        trimmed
+    };
+
+    name.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .eq_ignore_ascii_case("programmer roxwood")
+}
+
+pub fn programmer_has_full_dashboard_access(full_name: Option<&str>, _division: Option<&str>) -> bool {
+    is_programmer_roxwood(full_name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_programmer_roxwood, programmer_has_full_dashboard_access};
+
+    #[test]
+    fn recognizes_the_programmer_account_without_a_title() {
+        assert!(is_programmer_roxwood(Some("Programmer Roxwood")));
+    }
+
+    #[test]
+    fn recognizes_the_programmer_account_with_optional_doctor_prefix() {
+        assert!(is_programmer_roxwood(Some(" Dr.   Programmer Roxwood ")));
+        assert!(is_programmer_roxwood(Some("DR Programmer Roxwood")));
+    }
+
+    #[test]
+    fn rejects_other_or_missing_names() {
+        assert!(!is_programmer_roxwood(Some("Programmer Alta")));
+        assert!(!is_programmer_roxwood(None));
+    }
+
+    #[test]
+    fn programmer_dashboard_access_does_not_depend_on_division() {
+        assert!(programmer_has_full_dashboard_access(Some("Programmer Roxwood"), None));
+        assert!(programmer_has_full_dashboard_access(
+            Some("Dr. Programmer Roxwood"),
+            Some("Medical Records")
+        ));
+    }
+}

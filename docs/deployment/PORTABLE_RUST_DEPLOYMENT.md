@@ -1,0 +1,53 @@
+# Portable Laravel Rust deployment package
+
+## Readiness
+
+This is a deployment preparation guide, not a production approval. The target currently implements only the scaffold and the Programmer Roxwood identity predicate. Feature parity, application-specific authorization, production build checks, host package compatibility, and cutover gates remain incomplete. Do not point production traffic at this application or run its migrations against production.
+
+## Current host evidence
+
+On 2026-12-04 UTC, a read-only `HEAD https://roxwoodhospitalime.my.id/` returned HTTP 200 with `Server: LiteSpeed` and `X-Powered-By: PHP/8.5.13`. This describes the currently serving site only. The hosting account/package and control panel were not provided, so it does not prove that the package allows a persistent Rust binary, custom startup executable, restart supervision, reverse proxy/port binding, MySQL access, worker/cron processes, writable private storage, or TLS configuration. Node.js support alone cannot answer those questions.
+
+Obtain the hosting package name or control-panel capability page and verify each item above before deciding whether this host can run the Rust service. Until then, mark shared-host deployment unsupported/unverified. Do not change DNS or deploy externally as part of this preparation.
+
+## Portable build and runtime contract
+
+The host must provide Linux for the selected target architecture and compatible glibc, or the release must be built against a compatible target image. Pin and record the target triple and libc baseline after the hosting environment is verified. Build the Rust backend with:
+
+```sh
+cargo build --release --locked --target-dir target
+```
+
+Build only frontend assets with Node:
+
+```sh
+npm ci
+npm run types:check
+npm run build
+```
+
+The production service must execute the Rust binary directly. Do not run PHP/Composer, a Node SSR service, or a Node reverse proxy. Serve built assets from the Rust application or a static web server configured by the host. The app health route is `/up` in the current scaffold.
+
+Required environment configuration includes `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy application/session key, the production `APP_URL`, `DB_CONNECTION=mysql`, a restricted MySQL `DATABASE_URL`, secure cookie/session settings, a private upload directory, and the chosen queue/cache/mail/integration settings. Provide values through the hosting secret manager; never commit real values. Restrict file and directory permissions and keep uploads outside the public document root unless an authorized download handler streams them.
+
+Use the hosting supervisor to start the binary, restart on failure, pass SIGTERM for graceful shutdown, and keep logs in a redacted destination. If required by the selected queue driver, run the Rust queue worker under a separate supervised process. Run the scheduler through the framework's Rust scheduler entry point or the host's cron invoking the Rust binary; do not schedule PHP scripts. Configure TLS at the verified host reverse proxy and preserve the `Host` and forwarded HTTPS headers.
+
+## Schema migration, backup, and rollback gate
+
+Laravel for Rust migrations are forward-only. Before deployment, create a fresh production backup using the provider's supported consistent MySQL backup method, verify its size and checksum, restore it into an isolated staging instance of the same engine/version, and run the schema and per-table row/checksum comparison. Keep the backup encrypted with access restricted to designated operators. Record retention and deletion.
+
+Before applying any additive migration, record its exact DDL, lock/downtime implications, expected duration, compatibility window, and verification query. Snapshot the pre-migration baseline. Do not assume a database rollback command exists. The rollback plan is to stop traffic, restore the verified pre-cutover backup into a clean replacement database, point the prior application at that restored database, verify health and checksums, and resume traffic. Practice this on staging first.
+
+The staging restore performed for this audit verifies that the supplied dump can be read in an isolated MySQL 8.0.46 instance. It is not a production backup and does not satisfy the production backup/restore gate.
+
+## Cutover checklist (not yet approved)
+
+1. Close every parity/security gate in `EMS2_AUDIT.md` and run browser/end-to-end tests using synthetic accounts and records.
+2. Verify this host can run and supervise the Rust binary, connect only to the intended MySQL database, run workers/cron, serve assets, and provide TLS.
+3. Take and restore-test a fresh backup. Freeze writes only under an approved maintenance window and publish a tested restore plan.
+4. Apply only reviewed forward migrations, verify schema and row/checksum baselines, start Rust, and check `/up`, login, role guards, uploads, and critical reports.
+5. Switch traffic only after the above checks pass. Keep a named operator and the exact rollback commands available; do not use DNS changes as an untested rollback mechanism.
+
+## Same-domain alternative
+
+If shared hosting cannot supervise Rust, retain `https://roxwoodhospitalime.my.id/` as the public domain and place a Rust-capable managed VM/container service behind a reverse proxy that owns the existing origin. This requires an operator-approved provider, networking/TLS plan, database connectivity, and a controlled origin change. No provider, DNS change, or external deployment is selected or performed here.

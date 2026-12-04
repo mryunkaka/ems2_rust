@@ -1,0 +1,357 @@
+legacy_file	legacy_route_or_trigger	legacy_action	roles_and_server_guard	tables_columns_and_query_effects	business_flow_and_side_effects	screen_or_output	inputs_and_response	sensitivity	rust_target	parity_test	status
+actions/ai_custom_client.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+actions/ai_gemini_client.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+actions/ai_guard.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+actions/ai_queue_handlers.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+actions/ai_queue_worker.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+actions/ai_recruitment_service.php	verify	inspect source	pending	pending	pending	pending	pending	AI, recruitment	not implemented	pending	pending
+actions/ai_scoring_engine.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+actions/auto_offline_farmasi.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+actions/birthday_notices.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/candidate_interview_admin.php	verify	inspect source	pending	pending	pending	pending	pending	recruitment	not implemented	pending	pending
+actions/check_farmasi_duty_limits.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+actions/check_farmasi_notif.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+actions/cleanup_files.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/confirm_farmasi_online.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+actions/delete_inbox.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/download_import_sales_template.php	verify	inspect source	pending	pending	pending	pending	pending	uploads	not implemented	pending	pending
+actions/export_rekap_farmasi.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+actions/finish_farmasi_quiz_session.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+actions/force_offline_medis.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/get_activities.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/get_fairness_status.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+actions/get_farmasi_deadline.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+actions/get_farmasi_quiz_state.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+actions/get_farmasi_settings.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+actions/get_farmasi_status.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+actions/get_global_cooldown.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/get_inbox.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/get_online_medics.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/groq_client.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/heartbeat.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/import_sales_excel.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/interview_finalize.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/interview_hybrid_scoring.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/koreksi_nama_konsumen.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/ping_farmasi_activity.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+actions/push_send.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/read_inbox.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/roxy_chat_action.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+actions/roxy_correction_action.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+actions/roxy_correction_review_action.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+actions/save_farmasi_settings.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+actions/save_push_subscription.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/search_medic.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/set_farmasi_offline.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+actions/status_validator.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/submit_farmasi_quiz_answer.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+actions/submit_surat_instansi.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+actions/toggle_farmasi_status.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+actions/toggle_user_availability.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+actions/work_anniversary_notices.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+ajax/ai_queue_status.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+ajax/ai_queue_submit.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+ajax/ai_queue_work.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+ajax/ai_usage_queue_status.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+ajax/deployment_status.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+ajax/disciplinary_file_preview.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+ajax/document_search.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+ajax/ems_preview_price.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+ajax/generate_surat_code.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+ajax/get_cooperation_member_status.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+ajax/get_identity_detail.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+ajax/roxy_conversations.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+ajax/search_available_managers.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+ajax/search_dpjp.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+ajax/search_private_medical_records.php	verify	inspect source	pending	pending	pending	pending	pending	medical records	not implemented	pending	pending
+ajax/search_recruitment_user.php	verify	inspect source	pending	pending	pending	pending	pending	recruitment	not implemented	pending	pending
+ajax/search_user_rh.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+ajax/secretary_file_preview.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+ajax/secure_file.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+api/config/database.php	verify	inspect source	pending	pending	pending	pending	pending	integrations	not implemented	pending	pending
+api/middleware/auth.php	verify	inspect source	pending	pending	pending	pending	pending	authentication, integrations	not implemented	pending	pending
+api/sync_sales.php	verify	inspect source	pending	pending	pending	pending	pending	integrations	not implemented	pending	pending
+assets/design/components/data/data-table.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/data/table-toolbar.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/forms/checkbox.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/forms/date-picker.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/forms/file-upload.php	verify	inspect source	pending	pending	pending	pending	pending	uploads	not implemented	pending	pending
+assets/design/components/forms/form.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/forms/input.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/forms/select.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/forms/switch.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/forms/textarea.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/info/badge.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/interaction/button.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/interaction/modal.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/layout/container.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+assets/design/components/layout/grid.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/layout/page.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/system/empty-state.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/system/error-state.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/system/spinner.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/ui/card.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/ui/consumer-merge-notice.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/components/ui/statistic-card.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/ui/component.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+assets/design/ui/icon.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+auth/auth_guard.php	verify	inspect source	pending	pending	pending	pending	pending	authentication	not implemented	pending	pending
+auth/check_session.php	verify	inspect source	pending	pending	pending	pending	pending	authentication	not implemented	pending	pending
+auth/csrf.php	verify	inspect source	pending	pending	pending	pending	pending	authentication	not implemented	pending	pending
+auth/login.php	verify	inspect source	pending	pending	pending	pending	pending	authentication	not implemented	pending	pending
+auth/login_process.php	verify	inspect source	pending	pending	pending	pending	pending	authentication	not implemented	pending	pending
+auth/logout.php	verify	inspect source	pending	pending	pending	pending	pending	authentication	not implemented	pending	pending
+auth/position_guard.php	verify	inspect source	pending	pending	pending	pending	pending	authentication	not implemented	pending	pending
+auth/register_process.php	verify	inspect source	pending	pending	pending	pending	pending	authentication	not implemented	pending	pending
+auth/request_guard.php	verify	inspect source	pending	pending	pending	pending	pending	authentication	not implemented	pending	pending
+bin/backfill_attachment_extraction.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+bin/backfill_document_extraction.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+bin/deploy_migrations.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+bin/flush_setting_akun_cache.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+bin/import_dokumen_seed.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/ai_official_documents.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+config/ai_provider_core.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+config/ai_queue.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+config/ai_settings.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+config/announcement.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/attachment_extraction.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/auth_access.php	verify	inspect source	pending	pending	pending	pending	pending	authentication	not implemented	pending	pending
+config/birthday_helper.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/curl_ca_bundle.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/database.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/database_sql_tools.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/date_range.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/dispatcher.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/document_library.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/duty_hours_api.php	verify	inspect source	pending	pending	pending	pending	pending	integrations	not implemented	pending	pending
+config/env.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/error_logger.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/farmasi_cleanup.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+config/farmasi_quiz.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+config/forensic_private_access.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/groq_settings.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/helpers.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/inbox_helper.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/medical_records_api.php	verify	inspect source	pending	pending	pending	pending	pending	integrations, medical records	not implemented	pending	pending
+config/ocr_config.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/police_partnership.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/push.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/realtime_chat.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/recruitment_profiles.php	verify	inspect source	pending	pending	pending	pending	pending	recruitment	not implemented	pending	pending
+config/recruitment_settings.php	verify	inspect source	pending	pending	pending	pending	pending	recruitment	not implemented	pending	pending
+config/roxy_chatbot.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+config/runtime.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/secretary_access.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/spreadsheet.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/surat_code_helper.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+config/training_groups.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+cron/check_farmasi_online.php	verify	inspect source	pending	pending	pending	pending	pending	cron, pharmacy	not implemented	pending	pending
+cron/cleanup_farmasi_tables.php	verify	inspect source	pending	pending	pending	pending	pending	cron, pharmacy	not implemented	pending	pending
+cron/cron_cleanup_identity_temp.php	verify	inspect source	pending	pending	pending	pending	pending	cron	not implemented	pending	pending
+cron/finalize_farmasi_quiz_weekly.php	verify	inspect source	pending	pending	pending	pending	pending	cron, pharmacy	not implemented	pending	pending
+cron/generate_weekly_salary.php	verify	inspect source	pending	pending	pending	pending	pending	cron	not implemented	pending	pending
+cron/pull_medical_center_records.php	verify	inspect source	pending	pending	pending	pending	pending	cron	not implemented	pending	pending
+cron/send_birthday_evening_inbox.php	verify	inspect source	pending	pending	pending	pending	pending	cron	not implemented	pending	pending
+cron/test_idle_push_1menit.php	verify	inspect source	pending	pending	pending	pending	pending	cron	not implemented	pending	pending
+cron/test_push_cron.php	verify	inspect source	pending	pending	pending	pending	pending	cron	not implemented	pending	pending
+cron/update_cuti_status.php	verify	inspect source	pending	pending	pending	pending	pending	HR, cron	not implemented	pending	pending
+dashboard/absensi_ems.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/ai_assistant.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/ai_assistant_knowledge.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/ai_assistant_monitoring.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/ai_queue_wait.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/ai_settings.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/ai_settings_action.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/ai_settings_personal.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/ai_settings_personal_action.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/ai_usage_monitoring.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/announcement_manage.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/announcement_manage_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/assistant_manager_candidates.php	verify	inspect source	pending	pending	pending	pending	pending	recruitment	not implemented	pending	pending
+dashboard/blacklist_names.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/candidate_decision.php	verify	inspect source	pending	pending	pending	pending	pending	recruitment	not implemented	pending	pending
+dashboard/candidate_detail.php	verify	inspect source	pending	pending	pending	pending	pending	AI, recruitment	not implemented	pending	pending
+dashboard/candidate_interview_multi.php	verify	inspect source	pending	pending	pending	pending	pending	recruitment	not implemented	pending	pending
+dashboard/candidates.php	verify	inspect source	pending	pending	pending	pending	pending	recruitment	not implemented	pending	pending
+dashboard/candidates_export.php	verify	inspect source	pending	pending	pending	pending	pending	recruitment	not implemented	pending	pending
+dashboard/dashboard_data.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/dashboard_data_medis.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/database_tools.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/deployment_monitoring.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/disciplinary_cases.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/disciplinary_committee_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/disciplinary_indications.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/disciplinary_point_reduction_request_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/disciplinary_point_reduction_requests.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/disciplinary_point_reduction_validation.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/disciplinary_points_monitor.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/disciplinary_warning_letters.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/dispatcher.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/dispatcher_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/dispatcher_monitoring.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/document_manage.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/document_manage_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/document_view.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/dokumen.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/ems_services.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/emt_doj.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/emt_doj_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/event_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/event_delete.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/event_manage.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/event_participants.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/event_registration_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/events.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/farmasi_billing_audit.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+dashboard/forensic_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/forensic_archive.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/forensic_medical_records.php	verify	inspect source	pending	pending	pending	pending	pending	medical records	not implemented	pending	pending
+dashboard/forensic_medical_records_list.php	verify	inspect source	pending	pending	pending	pending	pending	medical records	not implemented	pending	pending
+dashboard/forensic_medical_records_view.php	verify	inspect source	pending	pending	pending	pending	pending	medical records	not implemented	pending	pending
+dashboard/forensic_medics.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/forensic_medics_export.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/forensic_private_access_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/forensic_private_access_manage.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/forensic_private_patients.php	verify	inspect source	pending	pending	pending	pending	pending	medical records	not implemented	pending	pending
+dashboard/forensic_visum_results.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/gaji.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/gaji_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/gaji_generate_manual.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/gaji_pay_process.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/general_affair_kerjasama.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/general_affair_kerjasama_action.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/general_affair_kerjasama_history.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/general_affair_kerjasama_history_export.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/general_affair_kerjasama_input.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/general_affair_kerjasama_input_action.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/general_affair_kerjasama_input_export.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/history_cuti_resign.php	verify	inspect source	pending	pending	pending	pending	pending	HR	not implemented	pending	pending
+dashboard/identity_test.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/index.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/input_dokumen_medis.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/input_dokumen_medis_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/konsumen.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/laporan_absensi.php	verify	inspect source	pending	pending	pending	pending	pending	reports	not implemented	pending	pending
+dashboard/laporan_absensi_export.php	verify	inspect source	pending	pending	pending	pending	pending	reports	not implemented	pending	pending
+dashboard/manage_users.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/manage_users_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/manage_users_export.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/medical_center_records_list.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/medical_center_records_monitor.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/medical_roster.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/ocr_api_status.php	verify	inspect source	pending	pending	pending	pending	pending	integrations	not implemented	pending	pending
+dashboard/operasi_plastik.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/operasi_plastik_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/pengajuan_cuti_resign.php	verify	inspect source	pending	pending	pending	pending	pending	HR	not implemented	pending	pending
+dashboard/pengajuan_cuti_resign_action.php	verify	inspect source	pending	pending	pending	pending	pending	HR	not implemented	pending	pending
+dashboard/pengajuan_jabatan.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/pengajuan_jabatan_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/persyaratan_jabatan.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/persyaratan_jabatan_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/police_partnership.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/police_partnership_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/police_partnership_pay_process.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/police_partnership_recap.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/police_partnership_recap_export.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/ranking.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/regulasi.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/regulasi_farmasi.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+dashboard/regulasi_medis.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/regulasi_roxwood_hospital.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/reimbursement.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/reimbursement_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/reimbursement_delete.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/reimbursement_pay.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/rekam_medis.php	verify	inspect source	pending	pending	pending	pending	pending	medical records	not implemented	pending	pending
+dashboard/rekam_medis_action.php	verify	inspect source	pending	pending	pending	pending	pending	medical records	not implemented	pending	pending
+dashboard/rekam_medis_delete.php	verify	inspect source	pending	pending	pending	pending	pending	medical records	not implemented	pending	pending
+dashboard/rekam_medis_edit.php	verify	inspect source	pending	pending	pending	pending	pending	medical records	not implemented	pending	pending
+dashboard/rekam_medis_edit_action.php	verify	inspect source	pending	pending	pending	pending	pending	medical records	not implemented	pending	pending
+dashboard/rekam_medis_list.php	verify	inspect source	pending	pending	pending	pending	pending	medical records	not implemented	pending	pending
+dashboard/rekam_medis_view.php	verify	inspect source	pending	pending	pending	pending	pending	medical records	not implemented	pending	pending
+dashboard/rekap_delete_bulk.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/rekap_farmasi.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+dashboard/rekap_farmasi_v2.php	verify	inspect source	pending	pending	pending	pending	pending	pharmacy	not implemented	pending	pending
+dashboard/rekap_gaji.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/restaurant_consumption.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/restaurant_consumption_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/restaurant_consumption_export.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/restaurant_settings.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/restaurant_settings_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/review_pengajuan_jabatan.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/review_pengajuan_jabatan_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/secretary_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/secretary_confidential_letters.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/secretary_file_registry.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/secretary_internal_coordination.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/secretary_visit_agenda.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/sertifikat_heli.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/sertifikat_heli_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/sertifikat_heli_pendaftaran.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/sertifikat_heli_update_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/setting_akun.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/setting_akun_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/setting_akun_delete_document.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/setting_akun_quick_save.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/setting_spreadsheet.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/specialist_authorizations.php	verify	inspect source	pending	pending	pending	pending	pending	authentication	not implemented	pending	pending
+dashboard/specialist_medical_authority_action.php	verify	inspect source	pending	pending	pending	pending	pending	authentication	not implemented	pending	pending
+dashboard/specialist_medics.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/specialist_medics_export.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/specialist_operation_recap.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/specialist_operation_recap_export.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/specialist_operation_records.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/specialist_operation_validation_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/specialist_promotion_assessment.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/specialist_training_recap.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/storage_audit.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/struktur_organisasi.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/surat_menyurat.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/surat_menyurat_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/surat_monitoring.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/sync_from_sheet.php	verify	inspect source	pending	pending	pending	pending	pending	integrations	not implemented	pending	pending
+dashboard/tesseract_test.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/tracking_cuti_resign.php	verify	inspect source	pending	pending	pending	pending	pending	HR	not implemented	pending	pending
+dashboard/tracking_cuti_resign_action.php	verify	inspect source	pending	pending	pending	pending	pending	HR	not implemented	pending	pending
+dashboard/training_group_generator.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/user_availability.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+dashboard/validasi.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+dashboard/validasi_action.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+deploy-cron.php	verify	inspect source	pending	pending	pending	pending	pending	cron	not implemented	pending	pending
+helpers/general_affair_cooperation_helper.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+helpers/ocr_key_manager.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+helpers/session_helper.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+helpers/user_docs_helper.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+index.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+migrations/run_cuti_early_return.php	verify	inspect source	pending	pending	pending	pending	pending	HR	not implemented	pending	pending
+migrations/run_migration.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+partials/ai_queue_screen.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+partials/footer.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+partials/header.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+partials/sidebar.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+pindah.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+public/ai_test.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+public/ai_test_submit.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+public/ga_recruitment.php	verify	inspect source	pending	pending	pending	pending	pending	recruitment	not implemented	pending	pending
+public/index.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+public/pindah.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+public/realtime_chat_embed.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+public/recruitment_closed.php	verify	inspect source	pending	pending	pending	pending	pending	recruitment	not implemented	pending	pending
+public/recruitment_done.php	verify	inspect source	pending	pending	pending	pending	pending	recruitment	not implemented	pending	pending
+public/recruitment_form.php	verify	inspect source	pending	pending	pending	pending	pending	recruitment	not implemented	pending	pending
+public/recruitment_form_assistant_manager.php	verify	inspect source	pending	pending	pending	pending	pending	recruitment	not implemented	pending	pending
+public/recruitment_gate.php	verify	inspect source	pending	pending	pending	pending	pending	recruitment	not implemented	pending	pending
+public/recruitment_submit.php	verify	inspect source	pending	pending	pending	pending	pending	recruitment	not implemented	pending	pending
+public/surat_instansi.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+tests/ai_queue/auth_access_test.php	verify	inspect source	pending	pending	pending	pending	pending	AI, authentication	not implemented	pending	pending
+tests/ai_queue/candidate_interview_admin_test.php	verify	inspect source	pending	pending	pending	pending	pending	AI, recruitment	not implemented	pending	pending
+tests/ai_queue/core_test.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+tests/ai_queue/domain_test.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+tests/ai_queue/http_test.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+tests/ai_queue/interview_test.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+tests/ai_queue/roxy_test.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+tests/ai_queue/run.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+tests/ai_queue/settings_test.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
+tests/medical_center_api_test.php	verify	inspect source	pending	pending	pending	pending	pending	integrations	not implemented	pending	pending
+tests/ocr_key_manager_test.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+tests/run_medical_record_validation_ai_dummies.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending

@@ -1,0 +1,65 @@
+# EMS2 migration audit
+
+## Scope and current state
+
+Source: `/mnt/data/projects/workspace/ems2`
+
+Target: this repository, Laravel for Rust `0.2.0` (Cargo.lock pins resolved dependencies).
+Source entrypoint inventory: 356 PHP files in the application tree, excluding vendor, node_modules, storage, logs, and upload data. The source uses PHP file-based entrypoints rather than a Laravel `routes/` and `app/` tree. Target currently contains only the unmodified Laravel for Rust welcome/API scaffold; no EMS2 feature parity is implemented yet.
+
+## Feature inventory and parity status
+
+The complete filename-level inventory is in [`EMS2_FEATURE_MATRIX.tsv`](EMS2_FEATURE_MATRIX.tsv). It contains all 356 PHP source files and explicit columns for HTTP action, authorization, database objects, business flow, screen, inputs/outputs, sensitivity, Rust implementation, and parity tests. Unverified columns are marked pending; filenames are discovery evidence, not a claim that behavior has been audited.
+
+| Source area | PHP files | Sensitive coverage | Target status |
+| --- | ---: | --- | --- |
+| `dashboard/` | 162 | Medical records, HR, recruitment, pharmacy, reports, and administration; per-page guards and sidebar visibility require review | Pending feature-by-feature audit and implementation |
+| `actions/` | 50 | Writes and business transitions; map each action to callers, permissions, and transaction boundaries | Pending |
+| `config/` | 36 | Roles, permissions, integrations, and credentials; inspect without copying secrets | Pending |
+| `assets/` | 24 | UI assets; identify runtime dependencies and avoid copying local/private media | Pending |
+| `ajax/` | 19 | Request/response contracts and authorization; enumerate endpoints | Pending |
+| `public/` | 13 | Public entrypoints and static files; classify uploads and access controls | Pending |
+| `tests/` | 12 | Existing behavioral evidence; inspect fixtures for PHI before reuse | Pending |
+| `cron/` | 10 | Scheduled business tasks and integrations | Pending |
+| `auth/` | 9 | Login/session/password behavior and hash compatibility | Pending |
+| `bin/` | 5 | CLI, maintenance, and operational tasks | Pending |
+| `helpers/` | 4 | Shared business and security behavior | Pending |
+| `partials/` | 4 | Shared screens and navigation/sidebar visibility | Pending |
+| `api/` | 3 | API routes, middleware, request/response parity | Pending |
+| repository-root PHP | 3 | Direct entrypoints and deployment helpers | Pending |
+| `migrations/` | 2 | Legacy schema changes; compare against restored baseline before porting | Pending |
+
+The source also contains requirements and operational docs under `docs/`, including medical records, recruitment, integrations, AI queues, and shared-hosting deployment. These and each row in the matrix still need behavior-level review. Counts are based on `.php` source files only; this is not a feature-complete matrix.
+
+## Authorization invariant
+
+The source `AGENTS.md` requires Programmer Roxwood to have full dashboard access regardless of division. The identity predicate is `ems_current_user_is_programmer_roxwood()` and handles an optional `dr.` prefix. The target now has a normalized Rust identity predicate with unit tests. Server-side route/action guards and sidebar visibility tests are not implemented yet; the predicate alone does not satisfy the invariant.
+
+## Database baseline
+
+The supplied `database/fouf9972_ems.sql` exists (113,530,142 bytes) and has MySQL/MariaDB-style DDL. It was successfully restored into a newly initialized, isolated local MySQL 8.0.46 staging instance, not a pre-existing or production database. The schema inventory is recorded in [`EMS2_SCHEMA_BASELINE.md`](EMS2_SCHEMA_BASELINE.md). Exact row counts and per-table SHA-256 checksums were recorded in permission-restricted local files, not the repository. Production engine/version and hosting database version are not yet verified.
+
+Do not run target migrations against the restored baseline until the schema diff is reviewed. Do not use real patient data in test assertions or visible output. A schema-preservation and checksum report must be generated after the import is complete.
+
+## Runtime and dependency baseline
+
+- Rust/Cargo `1.100.1`; package `rust-version = "1.99"`; `rust-toolchain.toml` pins the installed stable toolchain and required formatter/linter components.
+- Node `24.22.1`, npm `11.19.1`; `.nvmrc` pins Node for local setup.
+- Laravel for Rust `0.2.0`, a beta framework; keep its exact resolved lockfile and document upgrade risk.
+- Source dump format indicates MySQL/MariaDB. Framework `0.2.0` documents and supports its `database-mysql` feature; the scaffold feature and safe example configuration now select MySQL. A local MySQL `8.0.46` instance is available for isolated staging. Production engine/version still needs verification.
+- PHP and Composer happen to be installed on the developer host, but must not be introduced as target build, test, or runtime dependencies.
+- A read-only request to the production domain returned HTTP 200 and LiteSpeed/PHP response headers. The actual hosting package is not identified. Node.js support alone does not establish persistent Rust binary, process supervision, MySQL, worker, cron, or TLS support. See [`PORTABLE_RUST_DEPLOYMENT.md`](../deployment/PORTABLE_RUST_DEPLOYMENT.md); deployment readiness is unverified.
+
+## Checks run on the current scaffold
+
+- `cargo fmt --check`: passed.
+- `cargo clippy --all-targets -- -D warnings`: passed.
+- `cargo test`: passed (4 predicate unit tests and 2 scaffold HTTP feature tests) using a dedicated MySQL test database on the isolated staging instance.
+- `npm run types:check`: passed.
+- `npm run build`: passed.
+
+These results validate only the current scaffold and the identity predicate. They are not EMS2 parity, authorization matrix, upload/export/job, browser, migration-compatibility, security, or production-host tests. Those gates remain pending for every feature in the matrix.
+
+## Required per-feature matrix
+
+For every entrypoint and shared helper, add one row with: legacy file and URL/action; roles and guard; tables/columns and query/write behavior; business invariants and side effects; screen; request inputs and response/output; sensitivity class; Rust route/handler/model/job; and parity tests. An entry remains pending until the database and authorization behavior is verified with synthetic fixtures or isolated staging data.
