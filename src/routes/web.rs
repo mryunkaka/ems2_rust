@@ -2,8 +2,8 @@ use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    auth, frontend, leave_requests, medical_center_pulls, pharmacy_quiz, pharmacy_sales, profile_documents,
-    registration,
+    account_pin, auth, frontend, leave_requests, medical_center_pulls, pharmacy_quiz, pharmacy_sales,
+    profile_documents, registration,
 };
 
 pub fn routes(route: &mut Router) {
@@ -30,6 +30,7 @@ pub fn routes(route: &mut Router) {
     route.get("/hr/leave-tracking", leave_requests::page);
     route.get("/hr/leave-history", leave_requests::page);
     route.get("/account/documents", profile_documents::page);
+    route.post("/account/pin", account_pin::change);
     route.get("/dashboard/pengajuan_cuti_resign.php", leave_requests::page);
     route.get("/dashboard/tracking_cuti_resign.php", leave_requests::page);
     route.get("/dashboard/history_cuti_resign.php", leave_requests::page);

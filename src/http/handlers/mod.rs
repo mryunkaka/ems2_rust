@@ -1,3 +1,4 @@
+pub mod account_pin;
 pub mod auth;
 pub mod frontend;
 pub mod leave_requests;

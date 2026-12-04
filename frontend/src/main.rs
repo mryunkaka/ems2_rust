@@ -415,6 +415,15 @@ struct ProfileDocumentSummary {
 #[component]
 fn ProfileDocumentsPage() -> Element {
     let documents = use_resource(|| load_json::<ProfileDocumentsData>("/api/ui/profile-documents"));
+    let csrf_token = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
 
     rsx! {
         document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
@@ -424,6 +433,21 @@ fn ProfileDocumentsPage() -> Element {
                 h1 { "Dokumen akun" }
                 p { class: "content-copy", "Pratinjau dan unduh dokumen yang tersimpan pada akun Anda." }
                 a { class: "nav-link", href: "/dashboard", "Kembali ke dashboard" }
+                h2 { "Ganti PIN" }
+                p { class: "content-copy", "Masukkan PIN lama, lalu PIN baru 4 angka dan konfirmasinya." }
+                form { class: "registration-form", method: "post", action: "/account/pin",
+                    input { name: "_token", r#type: "hidden", value: "{csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default()}" }
+                    label { class: "field", "PIN lama"
+                        input { name: "current_pin", r#type: "password", inputmode: "numeric", pattern: "[0-9][0-9][0-9][0-9]", minlength: "4", maxlength: "4", autocomplete: "current-password", required: true }
+                    }
+                    label { class: "field", "PIN baru"
+                        input { name: "new_pin", r#type: "password", inputmode: "numeric", pattern: "[0-9][0-9][0-9][0-9]", minlength: "4", maxlength: "4", autocomplete: "new-password", required: true }
+                    }
+                    label { class: "field", "Konfirmasi PIN baru"
+                        input { name: "confirm_pin", r#type: "password", inputmode: "numeric", pattern: "[0-9][0-9][0-9][0-9]", minlength: "4", maxlength: "4", autocomplete: "new-password", required: true }
+                    }
+                    Button { button_type: "submit", variant: ButtonVariant::Default, "Simpan PIN" }
+                }
                 match documents.read().as_ref() {
                     None => rsx! { p { "Memuat dokumen…" } },
                     Some(Err(_)) => rsx! { p { class: "notice notice--error", role: "alert", "Dokumen belum dapat dimuat." } },
