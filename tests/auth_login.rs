@@ -353,7 +353,7 @@ async fn four_digit_pin_preserves_and_accepts_a_leading_zero(app: Application) -
 }
 
 #[laravel::test]
-async fn login_accepts_legacy_numeric_pin_longer_than_four_digits(app: Application) -> laravel::Result<()> {
+async fn login_rejects_numeric_pin_longer_than_four_digits(app: Application) -> laravel::Result<()> {
     create_auth_tables().await?;
     let pin = laravel::hash::make("123456").await?;
     let full_name = "Synthetic Six Digit PIN Tester";
@@ -372,8 +372,8 @@ async fn login_accepts_legacy_numeric_pin_longer_than_four_digits(app: Applicati
             "login_unit": "roxwood"
         }))
         .await
-        .assert_redirect_to("/dashboard")
-        .assert_cookie_present("remember_login");
+        .assert_redirect_to("/login?unit=roxwood")
+        .assert_guest();
     Ok(())
 }
 
