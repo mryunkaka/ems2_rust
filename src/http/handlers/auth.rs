@@ -44,9 +44,7 @@ pub async fn show_login(Query(query): Query<LoginQuery>, session: Session) -> Ht
         session.forget("pending_login_user_id");
         session.forget("pending_login_unit");
     }
-    let document = std::fs::read_to_string("public/dioxus/index.html")
-        .unwrap_or_else(|_| "EMS2 frontend belum dibangun. Jalankan skrip build frontend terlebih dahulu.".to_owned());
-    Html::raw(document)
+    crate::http::handlers::frontend::shell(session.get("error"), session.get("success"), None)
 }
 
 pub async fn dashboard(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {

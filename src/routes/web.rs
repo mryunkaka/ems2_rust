@@ -6,6 +6,7 @@ use crate::http::handlers::{auth, frontend, medical_center_pulls, registration};
 pub fn routes(route: &mut Router) {
     route.redirect("/", "/auth/login.php");
     route.get("/auth/login.php", auth::show_login);
+    route.get("/auth/register.php", frontend::registration);
     route.get("/auth/csrf-token", frontend::csrf_token);
     route.get("/auth/check_session.php", auth::check_session);
     route.post("/auth/login_process.php", auth::login);

@@ -22,6 +22,29 @@ fn selected_unit() -> &'static str {
     }
 }
 
+fn page_message(id: &str) -> Option<String> {
+    web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.get_element_by_id(id))
+        .and_then(|element| element.get_attribute("content"))
+}
+
+fn numeric_pin(value: &str) -> String {
+    value.chars().filter(char::is_ascii_digit).take(4).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::numeric_pin;
+
+    #[test]
+    fn pin_input_keeps_only_four_digits_and_preserves_leading_zeroes() {
+        assert_eq!(numeric_pin("0a1-23"), "0123");
+        assert_eq!(numeric_pin("123456"), "1234");
+        assert_eq!(numeric_pin("00"), "00");
+    }
+}
+
 #[component]
 fn App() -> Element {
     let pathname = web_sys::window()
@@ -31,6 +54,7 @@ fn App() -> Element {
     match pathname.as_str() {
         "/dashboard/index.php" => rsx! { DashboardPage {} },
         "/dashboard/medical_center_records_monitor.php" => rsx! { MedicalCenterMonitorPage {} },
+        "/auth/register.php" => rsx! { RegistrationPage {} },
         _ => rsx! { LoginPage {} },
     }
 }
@@ -51,6 +75,9 @@ fn LoginPage() -> Element {
         .and_then(|window| window.location().search().ok())
         .is_some_and(|query| query.split(['?', '&']).any(|part| part == "confirm=1"));
     let unit = selected_unit();
+    let mut pin = use_signal(String::new);
+    let error = page_message("ems2-error");
+    let success = page_message("ems2-success");
     let csrf_token = use_resource(|| async {
         Request::get("/auth/csrf-token")
             .send()
@@ -68,6 +95,12 @@ fn LoginPage() -> Element {
                 p { class: "login-eyebrow", "EMS2 • ROXWOOD HOSPITAL" }
                 h1 { class: "login-title", "Masuk ke EMS2" }
                 p { class: "login-copy", "Gunakan nama lengkap dan PIN pegawai untuk melanjutkan." }
+                if let Some(message) = &error {
+                    p { class: "notice notice--error", role: "alert", "{message}" }
+                }
+                if let Some(message) = &success {
+                    p { class: "notice notice--success", role: "status", "{message}" }
+                }
                 if confirm_login {
                     div { class: "notice notice--warning", role: "dialog", "aria-modal": "true",
                         h2 { "Perangkat lain terdeteksi" }
@@ -91,10 +124,146 @@ fn LoginPage() -> Element {
                     }
                     label { class: "field",
                         "PIN"
-                        input { name: "pin", r#type: "password", inputmode: "numeric", autocomplete: "current-password", required: true, maxlength: "4", pattern: "[0-9]{4}" }
+                        input {
+                            name: "pin",
+                            r#type: "password",
+                            inputmode: "numeric",
+                            autocomplete: "current-password",
+                            required: true,
+                            maxlength: "4",
+                            pattern: "[0-9]{4}",
+                            title: "Masukkan tepat 4 angka.",
+                            value: "{pin.read()}",
+                            oninput: move |event| {
+                                pin.set(numeric_pin(&event.value()));
+                            }
+                        }
                     }
                     input { name: "login_unit", r#type: "hidden", value: selected_unit() }
                     Button { button_type: "submit", variant: ButtonVariant::Default, size: ButtonSize::Large, full_width: true, "Masuk" }
+                }
+                p { class: "register-prompt", "Belum punya akun? "
+                    a { href: "/auth/register.php?unit={unit}", "Daftar pegawai" }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn RegistrationPage() -> Element {
+    let unit = selected_unit();
+    let required_suffix = if unit == "roxwood" { " (wajib)" } else { "" };
+    let mut selected_docs = use_signal(|| [false; 10]);
+    let mut pin = use_signal(String::new);
+    let error = page_message("ems2-error");
+    let csrf_token = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
+
+    rsx! {
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page",
+            section { class: "content-card registration-card",
+                p { class: "login-eyebrow", "ROXWOOD HOSPITAL" }
+                h1 { "Daftar pegawai" }
+                p { class: "content-copy", "Akun baru perlu diverifikasi dan diaktifkan manager sebelum dapat digunakan." }
+                if let Some(message) = &error {
+                    p { class: "notice notice--error", role: "alert", "{message}" }
+                }
+                form { class: "registration-form", method: "post", action: "/auth/register_process.php", enctype: "multipart/form-data",
+                    input { name: "_token", r#type: "hidden", value: "{csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default()}" }
+                    input { name: "unit_code", r#type: "hidden", value: unit }
+                    label { class: "field", "Nama lengkap"
+                        input { name: "full_name", required: true, maxlength: "100", autocomplete: "name" }
+                    }
+                    div { class: "form-row",
+                        label { class: "field", "PIN 4 digit"
+                            input {
+                                name: "pin",
+                                r#type: "password",
+                                required: true,
+                                maxlength: "4",
+                                inputmode: "numeric",
+                                pattern: "[0-9]{4}",
+                                title: "Masukkan tepat 4 angka.",
+                                value: "{pin.read()}",
+                                oninput: move |event| {
+                                    pin.set(numeric_pin(&event.value()));
+                                }
+                            }
+                        }
+                        label { class: "field", "Batch 1–26"
+                            input { name: "batch", r#type: "number", required: true, min: "1", max: "26" }
+                        }
+                    }
+                    div { class: "form-row",
+                        label { class: "field", "Citizen ID"
+                            input { name: "citizen_id", required: true, maxlength: "30", autocomplete: "off" }
+                        }
+                        label { class: "field", "Nomor HP"
+                            input { name: "no_hp_ic", required: true, maxlength: "20", inputmode: "tel", autocomplete: "tel" }
+                        }
+                    }
+                    label { class: "field", "Jenis kelamin"
+                        select { name: "jenis_kelamin", required: true,
+                            option { value: "", "Pilih" }
+                            option { value: "Laki-laki", "Laki-laki" }
+                            option { value: "Perempuan", "Perempuan" }
+                        }
+                    }
+                    p { class: "upload-note", "Dokumen JPG atau PNG, maksimal 1 MB per file." }
+                    label { class: "upload-field", "KTP{required_suffix}"
+                        input { name: "file_ktp", r#type: "file", accept: "image/jpeg,image/png", required: unit == "roxwood" }
+                    }
+                    label { class: "upload-field", "SKB{required_suffix}"
+                        input { name: "file_skb", r#type: "file", accept: "image/jpeg,image/png", required: unit == "roxwood" }
+                    }
+                    label { class: "upload-field", "SIM (opsional)"
+                        input { name: "file_sim", r#type: "file", accept: "image/jpeg,image/png" }
+                    }
+                    label { class: "upload-field", "KTA (opsional)"
+                        input { name: "file_kta", r#type: "file", accept: "image/jpeg,image/png" }
+                    }
+                    label { class: "upload-field", "Sertifikat Heli (opsional)"
+                        input { name: "sertifikat_heli", r#type: "file", accept: "image/jpeg,image/png" }
+                    }
+                    label { class: "upload-field", "Sertifikat Operasi (opsional)"
+                        input { name: "sertifikat_operasi", r#type: "file", accept: "image/jpeg,image/png" }
+                    }
+                    section { class: "other-documents",
+                        h2 { "Dokumen lainnya (opsional)" }
+                        for index in 0..10 {
+                            div { class: "other-document", key: "other-document-{index}",
+                                label { class: "upload-field", "File {index + 1}"
+                                    input {
+                                        name: "academy_doc_file",
+                                        r#type: "file",
+                                        accept: "image/jpeg,image/png",
+                                        onchange: move |event| {
+                                            let has_file = !event.files().is_empty();
+                                            selected_docs.with_mut(|documents| documents[index] = has_file);
+                                        }
+                                    }
+                                }
+                                if selected_docs.read()[index] {
+                                    label { class: "field", "Nama dokumen {index + 1}"
+                                        input { name: "academy_doc_name", maxlength: "100", required: true }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div { class: "registration-actions",
+                        a { class: "nav-link", href: "/auth/login.php?unit={unit}", "Kembali ke login" }
+                        Button { button_type: "submit", disabled: !csrf_token.read().as_ref().is_some_and(|token| token.is_ok()), size: ButtonSize::Large, "Daftar" }
+                    }
                 }
             }
         }
@@ -138,6 +307,8 @@ fn DashboardPage() -> Element {
             .await
             .map_err(|_| "Token sesi tidak tersedia.".to_owned())
     });
+    let error = page_message("ems2-error");
+    let status = page_message("ems2-status");
 
     match data.read().as_ref() {
         None => rsx! { main { class: "content-page", p { "Memuat dashboard…" } } },
@@ -146,6 +317,12 @@ fn DashboardPage() -> Element {
             document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
             main { class: "content-page",
                 section { class: "content-card",
+                    if let Some(message) = &error {
+                        p { class: "notice notice--error", role: "alert", "{message}" }
+                    }
+                    if let Some(message) = &status {
+                        p { class: "notice notice--success", role: "status", "{message}" }
+                    }
                     header { class: "content-header",
                         div {
                             p { class: "login-eyebrow", "EMS2 • DASHBOARD" }
@@ -214,6 +391,8 @@ fn MedicalCenterMonitorPage() -> Element {
             .await
             .map_err(|_| "Token sesi tidak tersedia.".to_owned())
     });
+    let error = page_message("ems2-error");
+    let status = page_message("ems2-status");
 
     match data.read().as_ref() {
         None => rsx! { main { class: "content-page", p { "Memuat monitoring…" } } },
@@ -227,6 +406,12 @@ fn MedicalCenterMonitorPage() -> Element {
                     p { class: "login-eyebrow", "OPERASIONAL" }
                     h1 { "Monitoring GET Medical Center" }
                     p { class: "content-copy", "Status cache untuk hospital=roxwood. Data pasien tidak ditampilkan." }
+                    if let Some(message) = &error {
+                        p { class: "notice notice--error", role: "alert", "{message}" }
+                    }
+                    if let Some(message) = &status {
+                        p { class: "notice notice--success", role: "status", "{message}" }
+                    }
                     if !data.monitoring_available {
                         p { class: "notice notice--warning", role: "status", "Tabel monitoring belum tersedia di database ini." }
                     }

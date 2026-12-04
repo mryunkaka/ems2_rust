@@ -8,15 +8,26 @@ pub async fn csrf_token() -> View {
     view("csrf_token", ())
 }
 
-pub async fn dashboard(Authenticated(_user): Authenticated<User>) -> laravel::view::Html {
-    app_shell()
+pub async fn dashboard(Authenticated(_user): Authenticated<User>, session: Session) -> laravel::view::Html {
+    shell(session.get("error"), session.get("success"), session.get("status"))
 }
 
-pub async fn medical_center_monitor(Authenticated(user): Authenticated<User>) -> laravel::Result<laravel::view::Html> {
+pub async fn registration(session: Session) -> laravel::view::Html {
+    shell(session.get("error"), session.get("success"), None)
+}
+
+pub async fn medical_center_monitor(
+    Authenticated(user): Authenticated<User>,
+    session: Session,
+) -> laravel::Result<laravel::view::Html> {
     if !can_view_medical_center_monitor(Some(&user.full_name), user.division.as_deref()) {
         laravel::abort!(403, "Akses monitoring ditolak.");
     }
-    Ok(app_shell())
+    Ok(shell(
+        session.get("error"),
+        session.get("success"),
+        session.get("status"),
+    ))
 }
 
 pub async fn dashboard_data(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<serde_json::Value>> {
@@ -76,8 +87,41 @@ pub async fn medical_center_monitor_data(
     })))
 }
 
-fn app_shell() -> laravel::view::Html {
+pub(crate) fn shell(error: Option<String>, success: Option<String>, status: Option<String>) -> laravel::view::Html {
     let document = std::fs::read_to_string("public/dioxus/index.html")
         .unwrap_or_else(|_| "EMS2 frontend belum dibangun. Jalankan skrip build frontend terlebih dahulu.".to_owned());
+    let mut metadata = String::new();
+    for (id, value) in [
+        ("ems2-error", error),
+        ("ems2-success", success),
+        ("ems2-status", status),
+    ] {
+        if let Some(value) = value {
+            metadata.push_str(&format!("<meta id=\"{id}\" content=\"{}\">", escape_attribute(&value)));
+        }
+    }
+    let document = document.replacen("</head>", &format!("{metadata}</head>"), 1);
     laravel::view::Html::raw(document)
+}
+
+fn escape_attribute(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('\'', "&#39;")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::escape_attribute;
+
+    #[test]
+    fn flash_messages_are_safe_for_html_attributes() {
+        assert_eq!(
+            escape_attribute("<b title=\"x\">A & B</b>"),
+            "&lt;b title=&quot;x&quot;&gt;A &amp; B&lt;/b&gt;"
+        );
+    }
 }

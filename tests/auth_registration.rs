@@ -25,6 +25,7 @@ struct RegisteredAccount {
 async fn registration_creates_pending_accounts_and_requires_roxwood_identity_docs(
     app: Application,
 ) -> laravel::Result<()> {
+    app.get("/auth/register.php?unit=roxwood").await.assert_ok();
     let disk = storage::fake("local")?;
     laravel::db::query!(
         "CREATE TABLE user_rh (
