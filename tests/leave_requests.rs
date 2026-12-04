@@ -215,6 +215,110 @@ async fn staff_can_submit_cuti_and_resign_and_only_reads_own_history(app: Applic
 }
 
 #[laravel::test(app = leave_test_app)]
+async fn request_details_are_owner_scoped_and_include_legacy_detail_fields(app: Application) -> laravel::Result<()> {
+    create_tables().await?;
+    let name = "Synthetic Detail Owner";
+    let role = "Staff";
+    let position = "Medic";
+    laravel::db::query!(
+        "INSERT INTO user_rh (id, full_name, role, position, batch) VALUES (42, {name}, {role}, {position}, 7)"
+    )
+    .insert()
+    .await?;
+    let cuti_code = "CT-SYNTH-DETAIL";
+    let reason = "Synthetic detail reason";
+    laravel::db::query!("INSERT INTO cuti_requests (user_id, request_code, start_date, end_date, actual_end_date, actual_days_used, days_total, reason_ic, reason_ooc, status, manager_approval_reply, rejection_reason, status_change_reason) VALUES (42, {cuti_code}, '2026-12-10', '2026-12-12', '2026-12-11', 2, 3, {reason}, {reason}, 'approved', 'Synthetic manager reply', NULL, 'Synthetic status note')")
+        .insert()
+        .await?;
+    let cuti_id: i64 = laravel::db::query!("SELECT id FROM cuti_requests WHERE request_code = {cuti_code}")
+        .scalar()
+        .await?
+        .expect("synthetic cuti detail exists");
+    let resign_code = "RS-SYNTH-DETAIL";
+    laravel::db::query!("INSERT INTO resign_requests (user_id, request_code, reason_ic, reason_ooc, status) VALUES (42, {resign_code}, {reason}, {reason}, 'pending')")
+        .insert()
+        .await?;
+    let resign_id: i64 = laravel::db::query!("SELECT id FROM resign_requests WHERE request_code = {resign_code}")
+        .scalar()
+        .await?
+        .expect("synthetic resign detail exists");
+    laravel::db::query!("INSERT INTO user_rh (id, full_name, role, position, batch) VALUES (43, 'Synthetic Other Owner', 'Staff', 'Medic', 8)")
+        .insert()
+        .await?;
+    let other_code = "CT-SYNTH-OTHER-DETAIL";
+    laravel::db::query!("INSERT INTO cuti_requests (user_id, request_code, start_date, end_date, days_total, reason_ic, reason_ooc) VALUES (43, {other_code}, '2026-12-15', '2026-12-15', 1, {reason}, {reason})")
+        .insert()
+        .await?;
+    let other_id: i64 = laravel::db::query!("SELECT id FROM cuti_requests WHERE request_code = {other_code}")
+        .scalar()
+        .await?
+        .expect("synthetic other request exists");
+
+    app.get(format!(
+        "/api/ui/leave-request-detail?action=get_cuti_detail&request_id={cuti_id}"
+    ))
+    .await
+    .assert_redirect_contains("/login");
+    let cuti = app
+        .get(format!(
+            "/api/ui/leave-request-detail?action=get_cuti_detail&request_id={cuti_id}"
+        ))
+        .acting_as(&staff())
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(cuti["success"], true);
+    assert_eq!(cuti["data"]["request_code"], cuti_code);
+    assert_eq!(cuti["data"]["full_name"], name);
+    assert_eq!(cuti["data"]["batch"], 7);
+    assert_eq!(cuti["data"]["actual_days_used"], 2);
+    assert_eq!(cuti["data"]["manager_approval_reply"], "Synthetic manager reply");
+    assert!(cuti["data"].get("user_id").is_none());
+
+    let resign = app
+        .get(format!(
+            "/dashboard/pengajuan_cuti_resign_action.php?action=get_resign_detail&request_id={resign_id}"
+        ))
+        .acting_as(&staff())
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(resign["data"]["request_code"], resign_code);
+    assert_eq!(resign["data"]["start_date"], serde_json::Value::Null);
+    assert_eq!(resign["data"]["reason_ooc"], reason);
+
+    app.get(format!(
+        "/api/ui/leave-request-detail?action=get_cuti_detail&request_id={other_id}"
+    ))
+    .acting_as(&staff())
+    .await
+    .assert_status(404);
+    let manager_detail = app
+        .get(format!(
+            "/api/ui/leave-request-detail?action=get_cuti_detail&request_id={other_id}"
+        ))
+        .acting_as(&manager("Head Manager"))
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(manager_detail["data"]["request_code"], other_code);
+
+    app.get("/api/ui/leave-request-detail?action=get_cuti_detail&request_id=0")
+        .acting_as(&staff())
+        .await
+        .assert_status(400);
+    app.get("/api/ui/leave-request-detail?action=unknown&request_id=1")
+        .acting_as(&staff())
+        .await
+        .assert_status(400);
+    app.get("/api/ui/leave-request-detail?action=get_cuti_detail&request_id=99999")
+        .acting_as(&manager("Head Manager"))
+        .await
+        .assert_status(404);
+    Ok(())
+}
+
+#[laravel::test(app = leave_test_app)]
 async fn manager_approval_is_role_gated_atomic_and_revokes_resigned_tokens(app: Application) -> laravel::Result<()> {
     create_tables().await?;
     let staff_name = "Synthetic Approval Target";

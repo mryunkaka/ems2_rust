@@ -401,6 +401,11 @@ fn sha256(value: &str) -> String {
     output
 }
 
+fn valid_pin(pin: &str) -> bool {
+    let pin = pin.trim();
+    pin.len() == 4 && pin.bytes().all(|byte| byte.is_ascii_digit())
+}
+
 #[cfg(test)]
 mod tests {
     use super::{normalize_login_name, normalize_position, resolve_division, valid_pin};
@@ -425,9 +430,4 @@ mod tests {
         assert!(!valid_pin("12a4"));
         assert!(!valid_pin("１２３４"));
     }
-}
-
-fn valid_pin(pin: &str) -> bool {
-    let pin = pin.trim();
-    pin.len() == 4 && pin.bytes().all(|byte| byte.is_ascii_digit())
 }

@@ -28,6 +28,44 @@ pub struct LeaveTrackingQuery {
     batch: Option<i32>,
 }
 
+#[laravel::query]
+pub struct LeaveDetailQuery {
+    action: Option<String>,
+    request_id: Option<i64>,
+}
+
+#[derive(Serialize, laravel::db::FromRow)]
+struct LeaveRequestDetail {
+    id: i64,
+    #[serde(skip)]
+    user_id: i64,
+    request_code: Option<String>,
+    full_name: String,
+    position: Option<String>,
+    batch: Option<i32>,
+    role: String,
+    status: String,
+    created_at: Option<String>,
+    updated_at: Option<String>,
+    approved_by: Option<i64>,
+    approved_by_name: Option<String>,
+    approved_at: Option<String>,
+    returned_to_work_at: Option<String>,
+    returned_to_work_by: Option<i64>,
+    start_date: Option<String>,
+    end_date: Option<String>,
+    actual_end_date: Option<String>,
+    actual_days_used: Option<i32>,
+    days_total: Option<i32>,
+    reason_ic: Option<String>,
+    reason_ooc: Option<String>,
+    manager_approval_reply: Option<String>,
+    rejection_reason: Option<String>,
+    status_change_reason: Option<String>,
+    status_changed_by: Option<i64>,
+    status_changed_at: Option<String>,
+}
+
 #[derive(Serialize, laravel::db::FromRow)]
 struct CutiRequest {
     id: i64,
@@ -194,6 +232,55 @@ enum DecisionFailure {
 
 pub async fn page(Authenticated(_user): Authenticated<User>, session: Session) -> laravel::view::Html {
     crate::http::handlers::frontend::shell(session.get("error"), session.get("success"), None)
+}
+
+pub async fn detail(
+    Authenticated(user): Authenticated<User>,
+    Query(query): Query<LeaveDetailQuery>,
+) -> laravel::Result<Response> {
+    let Some(request_id) = query.request_id.filter(|id| *id > 0) else {
+        return Ok(
+            Json(serde_json::json!({"success": false, "error": "Request ID tidak valid"}))
+                .into_response()
+                .with_status(400)
+                .with_header("cache-control", "no-store"),
+        );
+    };
+    let can_approve = can_approve_cuti_resign(Some(&user.role));
+    let detail = match query.action.as_deref() {
+        Some("get_cuti_detail") => {
+            laravel::db::query!(
+                "SELECT c.id, c.user_id, c.request_code, u.full_name, u.position, u.batch, u.role, c.status, DATE_FORMAT(c.created_at, '%Y-%m-%d %H:%i:%s') AS created_at, DATE_FORMAT(c.updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at, c.approved_by, approver.full_name AS approved_by_name, DATE_FORMAT(c.approved_at, '%Y-%m-%d %H:%i:%s') AS approved_at, DATE_FORMAT(c.returned_to_work_at, '%Y-%m-%d %H:%i:%s') AS returned_to_work_at, c.returned_to_work_by, DATE_FORMAT(c.start_date, '%Y-%m-%d') AS start_date, DATE_FORMAT(c.end_date, '%Y-%m-%d') AS end_date, DATE_FORMAT(c.actual_end_date, '%Y-%m-%d') AS actual_end_date, c.actual_days_used, c.days_total, c.reason_ic, c.reason_ooc, c.manager_approval_reply, c.rejection_reason, c.status_change_reason, c.status_changed_by, DATE_FORMAT(c.status_changed_at, '%Y-%m-%d %H:%i:%s') AS status_changed_at FROM cuti_requests c INNER JOIN user_rh u ON u.id = c.user_id LEFT JOIN user_rh approver ON approver.id = c.approved_by WHERE c.id = {request_id} LIMIT 1"
+            )
+            .select_one_as::<LeaveRequestDetail>()
+            .await?
+        }
+        Some("get_resign_detail") => {
+            laravel::db::query!(
+                "SELECT r.id, r.user_id, r.request_code, u.full_name, u.position, u.batch, u.role, r.status, DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i:%s') AS created_at, DATE_FORMAT(r.updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at, r.approved_by, approver.full_name AS approved_by_name, DATE_FORMAT(r.approved_at, '%Y-%m-%d %H:%i:%s') AS approved_at, NULL AS returned_to_work_at, NULL AS returned_to_work_by, NULL AS start_date, NULL AS end_date, NULL AS actual_end_date, NULL AS actual_days_used, NULL AS days_total, r.reason_ic, r.reason_ooc, NULL AS manager_approval_reply, r.rejection_reason, r.status_change_reason, r.status_changed_by, DATE_FORMAT(r.status_changed_at, '%Y-%m-%d %H:%i:%s') AS status_changed_at FROM resign_requests r INNER JOIN user_rh u ON u.id = r.user_id LEFT JOIN user_rh approver ON approver.id = r.approved_by WHERE r.id = {request_id} LIMIT 1"
+            )
+            .select_one_as::<LeaveRequestDetail>()
+            .await?
+        }
+        _ => {
+            return Ok(Json(serde_json::json!({"success": false, "error": "Action tidak dikenali"}))
+                .into_response()
+                .with_status(400)
+                .with_header("cache-control", "no-store"));
+        }
+    };
+    let Some(detail) = detail.filter(|detail| detail.user_id == user.id || can_approve) else {
+        return Ok(
+            Json(serde_json::json!({"success": false, "error": "Request tidak ditemukan"}))
+                .into_response()
+                .with_status(404)
+                .with_header("cache-control", "no-store"),
+        );
+    };
+
+    Ok(Json(serde_json::json!({"success": true, "data": detail}))
+        .into_response()
+        .with_header("cache-control", "no-store, no-cache, must-revalidate"))
 }
 
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {

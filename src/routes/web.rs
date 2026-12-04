@@ -33,6 +33,8 @@ pub fn routes(route: &mut Router) {
     route.get("/dashboard/tracking_cuti_resign.php", leave_requests::page);
     route.get("/dashboard/history_cuti_resign.php", leave_requests::page);
     route.get("/api/ui/leave-requests", leave_requests::index);
+    route.get("/api/ui/leave-request-detail", leave_requests::detail);
+    route.get("/dashboard/pengajuan_cuti_resign_action.php", leave_requests::detail);
     route.get("/api/ui/leave-tracking", leave_requests::tracking);
     route.get("/api/ui/leave-history", leave_requests::history);
     route.post("/actions/leave-requests", leave_requests::process);

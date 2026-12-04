@@ -54,7 +54,9 @@ fn App() -> Element {
     match pathname.as_str() {
         "/dashboard" | "/dashboard/index.php" => rsx! { DashboardPage {} },
         "/pharmacy/recap" | "/dashboard/rekap_farmasi.php" => rsx! { PharmacyRecapPage {} },
-        "/medical-center/monitor" | "/dashboard/medical_center_records_monitor.php" => rsx! { MedicalCenterMonitorPage {} },
+        "/medical-center/monitor" | "/dashboard/medical_center_records_monitor.php" => {
+            rsx! { MedicalCenterMonitorPage {} }
+        }
         "/hr/leave-requests" | "/dashboard/pengajuan_cuti_resign.php" => rsx! { LeaveRequestsPage {} },
         "/hr/leave-tracking" | "/dashboard/tracking_cuti_resign.php" => rsx! { LeaveTrackingPage {} },
         "/hr/leave-history" | "/dashboard/history_cuti_resign.php" => rsx! { LeaveHistoryPage {} },
@@ -505,6 +507,7 @@ async fn load_leave_tracking(endpoint: String) -> Result<LeaveTrackingData, Stri
 
 #[derive(Clone, Deserialize, PartialEq)]
 struct CutiRequestSummary {
+    id: i64,
     request_code: Option<String>,
     start_date: String,
     end_date: String,
@@ -520,6 +523,7 @@ struct CutiRequestSummary {
 
 #[derive(Clone, Deserialize, PartialEq)]
 struct ResignRequestSummary {
+    id: i64,
     request_code: Option<String>,
     reason_ic: Option<String>,
     reason_ooc: Option<String>,
@@ -527,6 +531,102 @@ struct ResignRequestSummary {
     rejection_reason: Option<String>,
     created_at: Option<String>,
     approved_by_name: Option<String>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct LeaveRequestDetailResponse {
+    success: bool,
+    data: Option<LeaveRequestDetailData>,
+    error: Option<String>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct LeaveRequestDetailData {
+    request_code: Option<String>,
+    full_name: String,
+    position: Option<String>,
+    batch: Option<i32>,
+    role: String,
+    status: String,
+    created_at: Option<String>,
+    approved_by_name: Option<String>,
+    approved_at: Option<String>,
+    start_date: Option<String>,
+    end_date: Option<String>,
+    actual_end_date: Option<String>,
+    actual_days_used: Option<i32>,
+    days_total: Option<i32>,
+    reason_ic: Option<String>,
+    reason_ooc: Option<String>,
+    manager_approval_reply: Option<String>,
+    rejection_reason: Option<String>,
+    status_change_reason: Option<String>,
+    status_changed_at: Option<String>,
+}
+
+#[component]
+fn LeaveRequestDetail(kind: String, id: i64) -> Element {
+    let action = if kind == "resign" {
+        "get_resign_detail"
+    } else {
+        "get_cuti_detail"
+    };
+    let endpoint = format!("/api/ui/leave-request-detail?action={action}&request_id={id}");
+    let close_tab = if kind == "resign" { "resign" } else { "cuti" };
+    let kind_label = close_tab;
+    let detail = use_resource(move || {
+        let endpoint = endpoint.clone();
+        async move {
+            Request::get(&endpoint)
+                .send()
+                .await
+                .map_err(|_| "Detail pengajuan belum dapat dimuat.".to_owned())?
+                .json::<LeaveRequestDetailResponse>()
+                .await
+                .map_err(|_| "Detail pengajuan belum dapat dimuat.".to_owned())
+        }
+    });
+
+    rsx! {
+        section { class: "content-card leave-request-entry",
+            h2 { "Detail pengajuan {kind_label}" }
+            a { class: "nav-link", href: "/hr/leave-requests?tab={close_tab}", "Tutup detail" }
+            match detail.read().as_ref() {
+                None => rsx! { p { "Memuat detail pengajuan…" } },
+                Some(Err(_)) => rsx! { p { class: "notice notice--error", role: "alert", "Detail pengajuan tidak dapat dimuat." } },
+                Some(Ok(response)) if response.success => match response.data.as_ref() {
+                    Some(data) => {
+                        let request_code = data.request_code.as_deref().unwrap_or("Pengajuan");
+                        let position = data.position.as_deref().unwrap_or("-");
+                        rsx! {
+                            h3 { "{request_code}" }
+                            p { "Pegawai: {data.full_name} · {position} · {data.role} · Batch {data.batch.unwrap_or_default()}" }
+                            p { "Status: {data.status}" }
+                            if let Some(date) = &data.created_at { p { "Diajukan: {date}" } }
+                            if let Some(date) = &data.start_date { p { "Tanggal mulai: {date}" } }
+                            if let Some(date) = &data.end_date { p { "Tanggal selesai: {date}" } }
+                            if let Some(days) = data.days_total { p { "Durasi: {days} hari" } }
+                            if let Some(date) = &data.actual_end_date { p { "Tanggal kembali aktual: {date}" } }
+                            if let Some(days) = data.actual_days_used { p { "Hari cuti terpakai: {days}" } }
+                            if let Some(reason) = &data.reason_ic { p { "Alasan IC: {reason}" } }
+                            if let Some(reason) = &data.reason_ooc { p { "Alasan OOC: {reason}" } }
+                            if let Some(approver) = &data.approved_by_name { p { "Diproses oleh: {approver}" } }
+                            if let Some(date) = &data.approved_at { p { "Waktu persetujuan: {date}" } }
+                            if let Some(reply) = &data.manager_approval_reply { p { "Balasan manager: {reply}" } }
+                            if let Some(reason) = &data.rejection_reason { p { "Alasan penolakan: {reason}" } }
+                            if let Some(reason) = &data.status_change_reason { p { "Alasan perubahan status: {reason}" } }
+                            if let Some(date) = &data.status_changed_at { p { "Status diubah: {date}" } }
+                        }
+                    }
+                    None => rsx! { p { class: "notice notice--error", role: "alert", "Detail pengajuan tidak tersedia." } },
+                },
+                Some(Ok(response)) => {
+                    let error = response.error.as_deref().unwrap_or("Detail pengajuan tidak tersedia.");
+                    rsx! { p { class: "notice notice--error", role: "alert", "{error}" } }
+                },
+            }
+        }
+    }
 }
 
 #[derive(Clone, Deserialize, PartialEq)]
@@ -560,16 +660,22 @@ struct PendingResignRequest {
 
 #[component]
 fn LeaveRequestsPage() -> Element {
-    let tab = web_sys::window()
+    let query = web_sys::window()
         .and_then(|window| window.location().search().ok())
-        .and_then(|query| {
-            query
-                .split('&')
-                .find_map(|part| part.strip_prefix("?tab=").or_else(|| part.strip_prefix("tab=")))
-                .map(str::to_owned)
-        })
+        .unwrap_or_default();
+    let query_value = |key: &str| {
+        query
+            .split(['?', '&'])
+            .filter_map(|part| part.split_once('='))
+            .find_map(|(name, value)| (name == key).then(|| value.to_owned()))
+    };
+    let tab = query_value("tab")
         .filter(|tab| tab == "resign" || tab == "approval")
         .unwrap_or_else(|| "cuti".to_owned());
+    let detail_kind = query_value("detail").filter(|kind| kind == "cuti" || kind == "resign");
+    let detail_id = query_value("request_id")
+        .and_then(|id| id.parse::<i64>().ok())
+        .filter(|id| *id > 0);
     let requests = use_resource(|| load_json::<LeaveRequestsData>("/api/ui/leave-requests"));
     let csrf_token = use_resource(|| async {
         Request::get("/auth/csrf-token")
@@ -582,7 +688,12 @@ fn LeaveRequestsPage() -> Element {
     });
     let error = page_message("ems2-error");
     let success = page_message("ems2-success");
-    let token = csrf_token.read().as_ref().and_then(|result| result.as_ref().ok()).cloned().unwrap_or_default();
+    let token = csrf_token
+        .read()
+        .as_ref()
+        .and_then(|result| result.as_ref().ok())
+        .cloned()
+        .unwrap_or_default();
     let history = match requests.read().as_ref() {
         None => rsx! { p { "Memuat riwayat pengajuan…" } },
         Some(Err(_)) => rsx! { p { class: "notice notice--error", role: "alert", "Riwayat tidak dapat dimuat." } },
@@ -592,6 +703,7 @@ fn LeaveRequestsPage() -> Element {
                 article { class: "content-card leave-request-entry",
                     h3 { "{request.request_code.as_deref().unwrap_or_default()}" }
                     p { "{request.start_date} – {request.end_date} • {request.days_total} hari • {request.status}" }
+                    a { class: "nav-link", href: "/hr/leave-requests?tab=cuti&detail=cuti&request_id={request.id}", "Lihat detail" }
                     if let Some(date) = &request.created_at { p { class: "content-copy", "Diajukan {date}" } }
                     if let Some(reason) = &request.reason_ic { p { "Alasan IC: {reason}" } }
                     if let Some(reason) = &request.reason_ooc { p { "Alasan OOC: {reason}" } }
@@ -609,6 +721,7 @@ fn LeaveRequestsPage() -> Element {
                 article { class: "content-card leave-request-entry",
                     h3 { "{request.request_code.as_deref().unwrap_or_default()} · {request.full_name}" }
                     p { "{request.start_date} – {request.end_date} • {request.days_total} hari" }
+                    a { class: "nav-link", href: "/hr/leave-requests?tab=approval&detail=cuti&request_id={request.id}", "Lihat detail" }
                     p { class: "content-copy", "{request.position.as_deref().unwrap_or_default()} • {request.role} • Batch {request.batch.unwrap_or_default()}" }
                     if let Some(reason) = &request.reason_ic { p { "Alasan IC: {reason}" } }
                     if let Some(reason) = &request.reason_ooc { p { "Alasan OOC: {reason}" } }
@@ -637,6 +750,7 @@ fn LeaveRequestsPage() -> Element {
             for request in &data.pending_resign {
                 article { class: "content-card leave-request-entry",
                     h3 { "{request.request_code.as_deref().unwrap_or_default()} · {request.full_name}" }
+                    a { class: "nav-link", href: "/hr/leave-requests?tab=approval&detail=resign&request_id={request.id}", "Lihat detail" }
                     p { class: "content-copy", "{request.position.as_deref().unwrap_or_default()} • {request.role} • Batch {request.batch.unwrap_or_default()}" }
                     if let Some(reason) = &request.reason_ic { p { "Alasan IC: {reason}" } }
                     if let Some(reason) = &request.reason_ooc { p { "Alasan OOC: {reason}" } }
@@ -660,13 +774,16 @@ fn LeaveRequestsPage() -> Element {
             }
             if data.pending_resign.is_empty() { p { "Tidak ada pengajuan resign yang menunggu." } }
         } },
-        Some(Ok(data)) if tab == "approval" => rsx! { p { class: "notice notice--error", role: "alert", "Anda tidak berwenang melihat antrean approval." } },
+        Some(Ok(data)) if tab == "approval" => {
+            rsx! { p { class: "notice notice--error", role: "alert", "Anda tidak berwenang melihat antrean approval." } }
+        }
         Some(Ok(data)) => rsx! { section {
             h2 { "Riwayat pengajuan resign" }
             for request in &data.resign {
                 article { class: "content-card leave-request-entry",
                     h3 { "{request.request_code.as_deref().unwrap_or_default()}" }
                     p { "Status: {request.status}" }
+                    a { class: "nav-link", href: "/hr/leave-requests?tab=resign&detail=resign&request_id={request.id}", "Lihat detail" }
                     if let Some(date) = &request.created_at { p { class: "content-copy", "Diajukan {date}" } }
                     if let Some(reason) = &request.reason_ic { p { "Alasan IC: {reason}" } }
                     if let Some(reason) = &request.reason_ooc { p { "Alasan OOC: {reason}" } }
@@ -700,6 +817,9 @@ fn LeaveRequestsPage() -> Element {
                     if let Some(Ok(data)) = requests.read().as_ref() {
                         if data.can_approve { a { class: "nav-link", href: "/hr/leave-requests?tab=approval", "Persetujuan manager" } }
                     }
+                }
+                if let (Some(kind), Some(id)) = (&detail_kind, detail_id) {
+                    LeaveRequestDetail { kind: kind.clone(), id }
                 }
                 if tab == "cuti" {
                     form { class: "login-form leave-request-form", method: "post", action: "/actions/leave-requests",
@@ -746,8 +866,15 @@ fn LeaveTrackingPage() -> Element {
     let query = web_sys::window()
         .and_then(|window| window.location().search().ok())
         .unwrap_or_default();
-    let status = query.split(['?', '&']).find_map(|part| part.strip_prefix("status=")).unwrap_or("all");
-    let status = if matches!(status, "active" | "on_cuti" | "resigned") { status } else { "all" };
+    let status = query
+        .split(['?', '&'])
+        .find_map(|part| part.strip_prefix("status="))
+        .unwrap_or("all");
+    let status = if matches!(status, "active" | "on_cuti" | "resigned") {
+        status
+    } else {
+        "all"
+    };
     let batch = query
         .split(['?', '&'])
         .find_map(|part| part.strip_prefix("batch="))
@@ -767,7 +894,12 @@ fn LeaveTrackingPage() -> Element {
             .await
             .map_err(|_| "Token sesi tidak tersedia.".to_owned())
     });
-    let token = csrf_token.read().as_ref().and_then(|result| result.as_ref().ok()).cloned().unwrap_or_default();
+    let token = csrf_token
+        .read()
+        .as_ref()
+        .and_then(|result| result.as_ref().ok())
+        .cloned()
+        .unwrap_or_default();
     let error = page_message("ems2-error");
     let success = page_message("ems2-success");
 
@@ -867,7 +999,12 @@ fn LeaveHistoryPage() -> Element {
             .await
             .map_err(|_| "Token sesi tidak tersedia.".to_owned())
     });
-    let token = csrf_token.read().as_ref().and_then(|result| result.as_ref().ok()).cloned().unwrap_or_default();
+    let token = csrf_token
+        .read()
+        .as_ref()
+        .and_then(|result| result.as_ref().ok())
+        .cloned()
+        .unwrap_or_default();
     let error = page_message("ems2-error");
     let success = page_message("ems2-success");
 
