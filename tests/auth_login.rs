@@ -324,7 +324,7 @@ async fn invalid_non_numeric_pin_is_rejected(app: Application) {
         }))
         .await
         .assert_redirect_contains("/login")
-        .assert_session_has("error", "PIN harus berupa angka.");
+        .assert_session_has("error", "PIN harus 4 digit angka.");
 }
 
 #[laravel::test]

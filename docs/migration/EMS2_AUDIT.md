@@ -31,6 +31,10 @@ The complete filename-level inventory is in [`EMS2_FEATURE_MATRIX.tsv`](EMS2_FEA
 
 The source also contains requirements and operational docs under `docs/`, including medical records, recruitment, integrations, AI queues, and shared-hosting deployment. These and each row in the matrix still need behavior-level review. Counts are based on `.php` source files only; this is not a feature-complete matrix.
 
+## Rust-only target source scan
+
+On 2026-12-04, the tracked target tree contained no `.php` files, `composer.json`, or `composer.lock`; no TypeScript/TSX source; no handwritten JavaScript source; and no tracked SQL dump or backup. The generated JavaScript under `public/dioxus/assets/` is Dioxus WebAssembly glue emitted by the Rust frontend build. `.env.example` is the only tracked environment template; `.env` is not tracked. These repository checks do not change the separate deployment finding: the production domain still serves the legacy PHP application, and a PHP/Composer/dependency secret scan remains a release gate.
+
 ## Authorization invariant
 
 The source `AGENTS.md` requires Programmer Roxwood to have full dashboard access regardless of division. The identity predicate is `ems_current_user_is_programmer_roxwood()` and handles an optional `dr.` prefix. The target now has a normalized Rust identity predicate with unit tests. See [`EMS2_AUTHORIZATION_BASELINE.md`](EMS2_AUTHORIZATION_BASELINE.md) for the source-level role/division/position/unit rules. Server-side route/action guards and sidebar visibility tests are not implemented yet; the predicate alone does not satisfy the invariant.
