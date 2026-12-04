@@ -1,3 +1,4 @@
+mod cleanup_farmasi;
 mod cleanup_identity_temp;
 mod expire_leave;
 mod inspire;
@@ -12,6 +13,10 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .command("identity:cleanup-temp")
         .daily_at("17:00")
+        .without_overlapping_for(2.hours());
+    schedule
+        .command("farmasi:cleanup")
+        .daily_at("17:10")
         .without_overlapping_for(2.hours());
     schedule
         .command("hr:expire-leave")
