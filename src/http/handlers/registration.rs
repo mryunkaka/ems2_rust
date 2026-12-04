@@ -57,9 +57,10 @@ pub async fn store(input: ValidRequest<RegistrationInput>) -> laravel::Result<Re
     let (form, _) = input.into_parts();
     let login_url = format!("/login?unit={}", form.unit_code);
     let name = medical_base_name(&form.full_name);
+    let pin = form.pin.as_str().trim();
     let citizen_id = form.citizen_id.trim().to_owned();
     let phone = form.no_hp_ic.trim().to_owned();
-    if !valid_pin(form.pin.as_str()) {
+    if !valid_pin(pin) {
         return Ok(Redirect::to(login_url).with("error", "PIN harus 4 digit angka."));
     }
     if name.is_empty() || name.chars().count() > 100 {
@@ -118,7 +119,7 @@ pub async fn store(input: ValidRequest<RegistrationInput>) -> laravel::Result<Re
         return Ok(Redirect::to(login_url).with("error", "Nama sudah terdaftar."));
     }
 
-    let pin_hash = hash::make(form.pin.as_str()).await?;
+    let pin_hash = hash::make(pin).await?;
     let unit_code = form.unit_code.clone();
     let gender = form.jenis_kelamin.clone();
     let batch = form.batch;

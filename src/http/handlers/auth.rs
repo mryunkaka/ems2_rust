@@ -154,11 +154,11 @@ pub async fn login(auth: Auth<User>, session: Session, input: ValidRequest<Login
         };
         user
     } else {
-        let Some(pin) = form.pin.as_ref().map(Password::as_str) else {
+        let Some(pin) = form.pin.as_ref().map(|value| value.as_str().trim()) else {
             return Ok(Redirect::to(login_url).with("error", "PIN harus 4 digit angka."));
         };
         let full_name = form.full_name.as_deref().unwrap_or_default().trim();
-        if pin.len() != 4 || !pin.bytes().all(|byte| byte.is_ascii_digit()) {
+        if !valid_pin(pin) {
             return Ok(Redirect::to(login_url).with("error", "PIN harus 4 digit angka."));
         }
         let name_key = normalize_login_name(full_name);
@@ -403,7 +403,7 @@ fn sha256(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{normalize_login_name, normalize_position, resolve_division};
+    use super::{normalize_login_name, normalize_position, resolve_division, valid_pin};
 
     #[test]
     fn normalizes_common_medical_titles_and_suffixes() {
@@ -417,4 +417,17 @@ mod tests {
         assert_eq!(resolve_division(None, &normalize_position(Some("Training"))), "Medis");
         assert_eq!(resolve_division(Some(" division executive "), ""), "Executive");
     }
+
+    #[test]
+    fn accepts_only_four_ascii_digits_after_php_compatible_trimming() {
+        assert!(valid_pin(" 0420 "));
+        assert!(!valid_pin("420"));
+        assert!(!valid_pin("12a4"));
+        assert!(!valid_pin("１２３４"));
+    }
+}
+
+fn valid_pin(pin: &str) -> bool {
+    let pin = pin.trim();
+    pin.len() == 4 && pin.bytes().all(|byte| byte.is_ascii_digit())
 }
