@@ -3,6 +3,8 @@ use laravel::view::View;
 
 use crate::authorization::can_view_medical_center_monitor;
 use crate::models::User;
+use laravel::rate_limit::{self, Limit};
+use std::time::Duration;
 
 #[derive(Clone, laravel::db::FromRow, serde::Serialize)]
 pub(crate) struct MedicalCenterRun {
@@ -102,6 +104,33 @@ pub async fn medical_center_monitor_data(
         "latest": latest,
         "stateCounts": state_counts,
     })))
+}
+
+pub async fn farmasi_deadline(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
+    let key = format!("ems2:farmasi:deadline:{}", user.id);
+    let limit = Limit::per(30, Duration::from_secs(60));
+    rate_limit::check(&key, limit).await??;
+    rate_limit::hit(&key, limit).await?;
+
+    let user_id = user.id;
+    let remaining: Option<i64> = laravel::db::query!(
+        "SELECT TIMESTAMPDIFF(SECOND, NOW(), auto_offline_at) AS remaining FROM user_farmasi_status WHERE user_id = {user_id} AND status = 'online' AND auto_offline_at IS NOT NULL LIMIT 1"
+    )
+    .scalar()
+    .await?;
+
+    if let Some(remaining) = remaining.filter(|seconds| *seconds > 0) {
+        return Ok(Json(serde_json::json!({
+            "active": true,
+            "remaining": remaining,
+        }))
+        .with_header("cache-control", "no-store, no-cache, must-revalidate"));
+    }
+
+    Ok(
+        Json(serde_json::json!({ "active": false }))
+            .with_header("cache-control", "no-store, no-cache, must-revalidate"),
+    )
 }
 
 pub(crate) fn shell(error: Option<String>, success: Option<String>, status: Option<String>) -> laravel::view::Html {

@@ -9,6 +9,7 @@ pub fn routes(route: &mut Router) {
     route.get("/auth/register.php", frontend::registration);
     route.get("/auth/csrf-token", frontend::csrf_token);
     route.get("/auth/check_session.php", auth::check_session);
+    route.get("/actions/get_farmasi_deadline.php", frontend::farmasi_deadline);
     route.post("/auth/login_process.php", auth::login);
     route.post("/auth/register_process.php", registration::store);
     route.get("/api/ui/dashboard", frontend::dashboard_data);

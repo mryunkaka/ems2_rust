@@ -95,3 +95,7 @@ These checks validate only the implemented slices. They do not establish complet
 ## Required per-feature matrix
 
 For every entrypoint and shared helper, add one row with: legacy file and URL/action; roles and guard; tables/columns and query/write behavior; business invariants and side effects; screen; request inputs and response/output; sensitivity class; Rust route/handler/model/job; and parity tests. An entry remains pending until the database and authorization behavior is verified with synthetic fixtures or isolated staging data.
+
+## Pharmacy auto-offline countdown slice
+
+`GET /actions/get_farmasi_deadline.php` now has a Rust handler for authenticated staff. It reads only the caller's `user_farmasi_status` row, applies a 30-per-minute user rate limit, and returns positive remaining seconds only for an online session with a future auto-offline deadline. Offline, missing, and expired deadlines return `{ "active": false }`; the timestamp itself is never sent. Responses carry `Cache-Control: no-store, no-cache, must-revalidate`. Synthetic MySQL HTTP tests cover authenticated/unauthenticated access, active/offline/expired states, payload shape, and cache headers. This closes the countdown endpoint row only; pharmacy pages and related status/session workflows remain pending.
