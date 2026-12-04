@@ -70,6 +70,20 @@ async fn load_json<T: DeserializeOwned>(path: &'static str) -> Result<T, String>
         .map_err(|_| "Data belum dapat dimuat.".to_owned())
 }
 
+async fn load_pharmacy_sales() -> Result<PharmacySalesData, String> {
+    let query = web_sys::window()
+        .and_then(|window| window.location().search().ok())
+        .unwrap_or_default();
+    let path = format!("/api/ui/pharmacy-sales{query}");
+    Request::get(&path)
+        .send()
+        .await
+        .map_err(|_| "Riwayat transaksi belum dapat dimuat.".to_owned())?
+        .json::<PharmacySalesData>()
+        .await
+        .map_err(|_| "Riwayat transaksi belum dapat dimuat.".to_owned())
+}
+
 #[component]
 fn LoginPage() -> Element {
     let confirm_login = web_sys::window()
@@ -383,6 +397,30 @@ struct OnlineMedic {
     join_duration_text: String,
 }
 
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct PharmacySalesData {
+    range: String,
+    from: String,
+    to: String,
+    show_all: bool,
+    sales: Vec<PharmacySale>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct PharmacySale {
+    id: i64,
+    created_at: String,
+    consumer_name: String,
+    medic_name: String,
+    medic_jabatan: String,
+    package_name: String,
+    price: i64,
+    qty_bandage: i32,
+    qty_ifaks: i32,
+    qty_painkiller: i32,
+}
+
 fn rupiah(value: i64) -> String {
     let digits = value.unsigned_abs().to_string();
     let mut grouped = String::new();
@@ -392,7 +430,11 @@ fn rupiah(value: i64) -> String {
         }
         grouped.push(digit);
     }
-    if value < 0 { format!("-Rp {grouped}") } else { format!("Rp {grouped}") }
+    if value < 0 {
+        format!("-Rp {grouped}")
+    } else {
+        format!("Rp {grouped}")
+    }
 }
 
 #[cfg(test)]
@@ -410,6 +452,7 @@ mod pharmacy_ui_tests {
 #[component]
 fn PharmacyRecapPage() -> Element {
     let online = use_resource(|| load_json::<Vec<OnlineMedic>>("/actions/get_online_medics.php"));
+    let sales = use_resource(load_pharmacy_sales);
     let error = page_message("ems2-error");
     let status = page_message("ems2-status");
 
@@ -464,6 +507,50 @@ fn PharmacyRecapPage() -> Element {
                         Button { button_type: "submit", variant: ButtonVariant::Outline, "Unduh transaksi semua petugas hari ini" }
                     }
                 }
+                section { class: "pharmacy-sales",
+                    div { class: "content-header",
+                        h2 { "Riwayat transaksi" }
+                        form { class: "pharmacy-sales-filter", method: "get", action: "/dashboard/rekap_farmasi.php",
+                            label { class: "field", "Rentang tanggal"
+                                select { name: "range",
+                                    option { value: "week4", selected: matches!(sales.read().as_ref(), Some(Ok(data)) if data.range == "week4") || sales.read().is_none(), "Minggu berjalan" }
+                                    option { value: "today", selected: matches!(sales.read().as_ref(), Some(Ok(data)) if data.range == "today"), "Hari ini" }
+                                    option { value: "yesterday", selected: matches!(sales.read().as_ref(), Some(Ok(data)) if data.range == "yesterday"), "Kemarin" }
+                                    option { value: "last7", selected: matches!(sales.read().as_ref(), Some(Ok(data)) if data.range == "last7"), "7 hari terakhir" }
+                                    option { value: "week1", selected: matches!(sales.read().as_ref(), Some(Ok(data)) if data.range == "week1"), "Minggu 1" }
+                                    option { value: "week2", selected: matches!(sales.read().as_ref(), Some(Ok(data)) if data.range == "week2"), "Minggu 2" }
+                                    option { value: "week3", selected: matches!(sales.read().as_ref(), Some(Ok(data)) if data.range == "week3"), "Minggu 3" }
+                                    option { value: "month1", selected: matches!(sales.read().as_ref(), Some(Ok(data)) if data.range == "month1"), "Bulan ini" }
+                                    option { value: "custom", selected: matches!(sales.read().as_ref(), Some(Ok(data)) if data.range == "custom"), "Rentang khusus" }
+                                }
+                            }
+                            label { class: "field", "Dari tanggal"
+                                input { name: "from", r#type: "date", value: "{sales.read().as_ref().and_then(|result| result.as_ref().ok()).map(|data| data.from.get(..10).unwrap_or_default()).unwrap_or_default()}" }
+                            }
+                            label { class: "field", "Sampai tanggal"
+                                input { name: "to", r#type: "date", value: "{sales.read().as_ref().and_then(|result| result.as_ref().ok()).map(|data| data.to.get(..10).unwrap_or_default()).unwrap_or_default()}" }
+                            }
+                            if matches!(sales.read().as_ref(), Some(Ok(data)) if data.show_all) {
+                                input { name: "show_all", r#type: "hidden", value: "1" }
+                            }
+                            Button { button_type: "submit", variant: ButtonVariant::Outline, "Terapkan filter" }
+                        }
+                        if matches!(sales.read().as_ref(), Some(Ok(data)) if data.show_all) {
+                            a { class: "nav-link", href: "/dashboard/rekap_farmasi.php?range=week4", "Hanya transaksi saya" }
+                        } else {
+                            a { class: "nav-link", href: "/dashboard/rekap_farmasi.php?range=week4&show_all=1", "Tampilkan semua petugas" }
+                        }
+                    }
+                    if sales.read().is_none() {
+                        p { "Memuat riwayat transaksi…" }
+                    }
+                    if let Some(Err(_)) = sales.read().as_ref() {
+                        p { class: "notice notice--error", role: "alert", "Riwayat transaksi belum dapat dimuat." }
+                    }
+                    if let Some(Ok(data)) = sales.read().as_ref() {
+                        PharmacySalesList { data: data.clone() }
+                    }
+                }
                 section { class: "pharmacy-online",
                     div { class: "content-header",
                         h2 { "Petugas medis online" }
@@ -493,8 +580,51 @@ fn PharmacyRecapPage() -> Element {
 }
 
 #[component]
+fn PharmacySalesList(data: PharmacySalesData) -> Element {
+    let total_sales = data.sales.iter().map(|sale| sale.price).sum::<i64>();
+    rsx! {
+        div { class: "pharmacy-sales-summary",
+            DashboardValue { label: "Rentang aktif", value: format!("{} – {}", data.from, data.to) }
+            DashboardValue { label: "Jumlah transaksi", value: data.sales.len().to_string() }
+            DashboardValue { label: "Total penjualan", value: rupiah(total_sales) }
+        }
+        if data.sales.is_empty() {
+            p { class: "notice notice--warning", role: "status", "Belum ada transaksi pada rentang ini." }
+        } else {
+            div { class: "pharmacy-sales-table-wrap",
+                table { class: "pharmacy-sales-table",
+                    thead { tr {
+                        th { "Waktu" }
+                        th { "Citizen ID konsumen" }
+                        th { "Petugas" }
+                        th { "Paket" }
+                        th { "BD / IF / PK" }
+                        th { "Harga" }
+                    } }
+                    tbody {
+                        for sale in &data.sales {
+                            tr { key: "{sale.id}",
+                                td { "{sale.created_at}" }
+                                td { "{sale.consumer_name}" }
+                                td { "{sale.medic_name} · {sale.medic_jabatan}" }
+                                td { "{sale.package_name}" }
+                                td { "{sale.qty_bandage} / {sale.qty_ifaks} / {sale.qty_painkiller}" }
+                                td { "{rupiah(sale.price)}" }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
 fn PharmacyMedicCard(medic: OnlineMedic) -> Element {
-    let batch = medic.medic_batch.map(|value| value.to_string()).unwrap_or_else(|| "-".to_owned());
+    let batch = medic
+        .medic_batch
+        .map(|value| value.to_string())
+        .unwrap_or_else(|| "-".to_owned());
     rsx! {
         article { class: "pharmacy-medic-card",
             div { class: "pharmacy-medic-heading",

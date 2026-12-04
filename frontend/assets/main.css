@@ -527,6 +527,65 @@ body {
     font-weight: 750;
 }
 
+.pharmacy-sales {
+    margin-top: 28px;
+    padding-top: 22px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.pharmacy-sales-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 10px;
+}
+
+.pharmacy-sales-filter .field input,
+.pharmacy-sales-filter .field select {
+    width: 100%;
+    min-height: 38px;
+    padding: 7px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    font: inherit;
+}
+
+.pharmacy-sales-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    margin: 18px 0;
+}
+
+.pharmacy-sales-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #dbe4e8;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.pharmacy-sales-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 13px;
+}
+
+.pharmacy-sales-table th,
+.pharmacy-sales-table td {
+    padding: 11px 12px;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+}
+
+.pharmacy-sales-table th {
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 12px;
+}
+
 .pharmacy-medic-card .data-grid {
     margin-top: 14px;
 }

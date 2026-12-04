@@ -78,7 +78,7 @@ async fn create_fixtures() -> laravel::Result<()> {
     laravel::db::query!("CREATE TABLE user_farmasi_notifications (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, type VARCHAR(50) NOT NULL, message VARCHAR(255) NOT NULL, is_read TINYINT(1) NOT NULL DEFAULT 0, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         .update()
         .await?;
-    laravel::db::query!("CREATE TABLE sales (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, consumer_name VARCHAR(100) NOT NULL DEFAULT '', medic_user_id INT NULL, medic_name VARCHAR(100) NOT NULL, medic_jabatan VARCHAR(50) NOT NULL DEFAULT '', package_name VARCHAR(100) NOT NULL DEFAULT '', unit_code VARCHAR(20) NULL, price INT NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+    laravel::db::query!("CREATE TABLE sales (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, consumer_name VARCHAR(100) NOT NULL DEFAULT '', medic_user_id INT NULL, medic_name VARCHAR(100) NOT NULL, medic_jabatan VARCHAR(50) NOT NULL DEFAULT '', package_name VARCHAR(100) NOT NULL DEFAULT '', unit_code VARCHAR(20) NULL, price INT NOT NULL, qty_bandage INT NOT NULL DEFAULT 0, qty_ifaks INT NOT NULL DEFAULT 0, qty_painkiller INT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         .update()
         .await?;
     Ok(())
@@ -585,4 +585,32 @@ async fn status_requires_an_authenticated_session(app: Application) {
     app.get("/actions/check_farmasi_notif.php")
         .await
         .assert_json(serde_json::json!({ "has_notif": false, "status": "offline" }));
+}
+
+#[laravel::test(app = farmasi_test_app)]
+async fn pharmacy_sales_feed_filters_by_staff_and_effective_unit(app: Application) -> laravel::Result<()> {
+    create_fixtures().await?;
+    laravel::db::query!("INSERT INTO sales (consumer_name, medic_user_id, medic_name, medic_jabatan, package_name, unit_code, price, qty_bandage, qty_ifaks, qty_painkiller, created_at) VALUES ('SYNTHETIC-A1B2C3', 42, 'Synthetic Pharmacy Status Tester', 'paramedic', 'Synthetic Pack A', 'roxwood', 120, 2, 1, 0, NOW()), ('SYNTHETIC-G7H8I9', 43, 'Synthetic Roxwood Colleague', 'paramedic', 'Synthetic Pack C', 'roxwood', 180, 3, 0, 1, NOW()), ('SYNTHETIC-D4E5F6', 43, 'Synthetic Alta Tester', 'paramedic', 'Synthetic Pack B', 'alta', 250, 1, 0, 1, NOW())")
+        .insert()
+        .await?;
+    app.get("/api/ui/pharmacy-sales?range=today")
+        .acting_as(&user())
+        .await
+        .assert_status(403);
+    let mut viewer = user();
+    viewer.position = Some("paramedic".to_owned());
+
+    let own = app.get("/api/ui/pharmacy-sales?range=today").acting_as(&viewer).await;
+    own.assert_ok();
+    let own_body = own.json();
+    assert_eq!(own_body["sales"].as_array().map(Vec::len), Some(1));
+    assert_eq!(own_body["sales"][0]["consumer_name"], "SYNTHETIC-A1B2C3");
+
+    let all = app
+        .get("/api/ui/pharmacy-sales?range=today&show_all=1")
+        .acting_as(&viewer)
+        .await;
+    all.assert_ok();
+    assert_eq!(all.json()["sales"].as_array().map(Vec::len), Some(2));
+    Ok(())
 }

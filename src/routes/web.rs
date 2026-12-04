@@ -30,6 +30,7 @@ pub fn routes(route: &mut Router) {
     route.post("/auth/login_process.php", auth::login);
     route.post("/auth/register_process.php", registration::store);
     route.get("/api/ui/dashboard", frontend::dashboard_data);
+    route.get("/api/ui/pharmacy-sales", frontend::pharmacy_sales);
     route.get("/api/ui/medical-center-monitor", frontend::medical_center_monitor_data);
     route.get("/dashboard/index.php", frontend::dashboard);
     route.get("/dashboard/rekap_farmasi.php", frontend::pharmacy_recap);

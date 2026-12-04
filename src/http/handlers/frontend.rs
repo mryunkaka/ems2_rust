@@ -108,6 +108,28 @@ struct PharmacyExportSale {
     price: i64,
 }
 
+#[derive(laravel::db::FromRow, serde::Serialize)]
+struct PharmacySaleRow {
+    id: i64,
+    created_at: String,
+    consumer_name: String,
+    medic_name: String,
+    medic_jabatan: String,
+    package_name: String,
+    price: i64,
+    qty_bandage: i32,
+    qty_ifaks: i32,
+    qty_painkiller: i32,
+}
+
+#[laravel::query]
+pub struct PharmacySalesQuery {
+    range: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
+    show_all: Option<String>,
+}
+
 pub async fn csrf_token() -> View {
     view("csrf_token", ())
 }
@@ -299,6 +321,78 @@ pub async fn dashboard_data(Authenticated(user): Authenticated<User>) -> laravel
             "onCuti": true,
             "message": "Anda sedang dalam masa cuti. Sistem tetap dapat diakses."
         })) } else { None },
+    })))
+}
+
+pub async fn pharmacy_sales(
+    Authenticated(user): Authenticated<User>,
+    Query(query): Query<PharmacySalesQuery>,
+    session: Session,
+) -> laravel::Result<Json<serde_json::Value>> {
+    if !can_access_pharmacy_recap(user.position.as_deref())
+        || crate::http::handlers::auth::user_is_on_cuti(user.id).await?
+    {
+        laravel::abort!(403, "Akses Rekap Farmasi ditolak.");
+    }
+
+    let range = crate::pharmacy::export::date_range(
+        query.range.as_deref(),
+        query.from.as_deref(),
+        query.to.as_deref(),
+        time::OffsetDateTime::now_utc(),
+    )
+    .map_err(|_| laravel::Error::msg("Rentang tanggal tidak valid"))?;
+    let user_unit = crate::http::handlers::auth::normalize_unit(user.unit_code.as_deref().unwrap_or("roxwood"));
+    let unit = if user.can_view_all_units.unwrap_or(false) {
+        session
+            .get::<String>("ems_active_unit")
+            .map(|value| crate::http::handlers::auth::normalize_unit(&value))
+            .unwrap_or(user_unit)
+    } else {
+        user_unit
+    };
+    let has_unit_column: i64 = laravel::db::query!(
+        "SELECT COUNT(*) AS total FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sales' AND COLUMN_NAME = 'unit_code'"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    let start = range.start;
+    let end = range.end;
+    let medic_name = user.full_name;
+    let show_all = query.show_all.as_deref() == Some("1");
+    let rows = if has_unit_column > 0 && !show_all {
+        laravel::db::query!(
+            "SELECT id, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at, consumer_name, medic_name, medic_jabatan, package_name, price, qty_bandage, qty_ifaks, qty_painkiller FROM sales WHERE created_at BETWEEN {start} AND {end} AND unit_code = {unit} AND medic_name = {medic_name} ORDER BY created_at DESC"
+        )
+        .select_as::<PharmacySaleRow>()
+        .await?
+    } else if has_unit_column > 0 {
+        laravel::db::query!(
+            "SELECT id, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at, consumer_name, medic_name, medic_jabatan, package_name, price, qty_bandage, qty_ifaks, qty_painkiller FROM sales WHERE created_at BETWEEN {start} AND {end} AND unit_code = {unit} ORDER BY created_at DESC"
+        )
+        .select_as::<PharmacySaleRow>()
+        .await?
+    } else if !show_all {
+        laravel::db::query!(
+            "SELECT id, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at, consumer_name, medic_name, medic_jabatan, package_name, price, qty_bandage, qty_ifaks, qty_painkiller FROM sales WHERE created_at BETWEEN {start} AND {end} AND medic_name = {medic_name} ORDER BY created_at DESC"
+        )
+        .select_as::<PharmacySaleRow>()
+        .await?
+    } else {
+        laravel::db::query!(
+            "SELECT id, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at, consumer_name, medic_name, medic_jabatan, package_name, price, qty_bandage, qty_ifaks, qty_painkiller FROM sales WHERE created_at BETWEEN {start} AND {end} ORDER BY created_at DESC"
+        )
+        .select_as::<PharmacySaleRow>()
+        .await?
+    };
+
+    Ok(Json(serde_json::json!({
+        "range": query.range.unwrap_or_else(|| "week4".to_owned()),
+        "from": start,
+        "to": end,
+        "showAll": show_all,
+        "sales": rows,
     })))
 }
 
