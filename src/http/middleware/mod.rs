@@ -1,10 +1,26 @@
 use laravel::auth::Auth;
 use laravel::hash::{self, PasswordHash};
-use laravel::http::{Method, Next, middleware};
+use laravel::http::{Method, Next, StatusCode, middleware};
 use laravel::prelude::*;
 use std::collections::HashSet;
 
 use crate::models::User;
+
+#[middleware]
+pub async fn redirect_unauthenticated(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
+    if auth.check().await? {
+        Ok(next.run(request).await)
+    } else if request.expects_json()
+        || matches!(
+            request.path(),
+            "/actions/confirm_farmasi_online.php" | "/actions/set_farmasi_offline.php"
+        )
+    {
+        Ok(StatusCode::UNAUTHORIZED.into_response())
+    } else {
+        Ok(Redirect::to("/login").into_response())
+    }
+}
 
 #[middleware]
 pub async fn example_middleware(

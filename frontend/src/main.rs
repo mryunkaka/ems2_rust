@@ -33,15 +33,25 @@ fn numeric_pin(value: &str) -> String {
     value.chars().filter(char::is_ascii_digit).take(32).collect()
 }
 
+fn four_digit_pin(value: &str) -> String {
+    value.chars().filter(char::is_ascii_digit).take(4).collect()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::numeric_pin;
+    use super::{four_digit_pin, numeric_pin};
 
     #[test]
     fn pin_input_keeps_ascii_digits_and_preserves_leading_zeroes() {
         assert_eq!(numeric_pin("0a1-23"), "0123");
         assert_eq!(numeric_pin("123456"), "123456");
         assert_eq!(numeric_pin("00"), "00");
+    }
+
+    #[test]
+    fn change_pin_input_filters_to_four_ascii_digits() {
+        assert_eq!(four_digit_pin("0a1-2345"), "0123");
+        assert_eq!(four_digit_pin("００42"), "42");
     }
 }
 
@@ -404,6 +414,24 @@ struct ProfileDocumentsData {
 }
 
 #[derive(Clone, Deserialize, PartialEq)]
+struct AccountProfileData {
+    full_name: String,
+    citizen_id: Option<String>,
+    no_hp_ic: Option<String>,
+    jenis_kelamin: Option<String>,
+    batch: Option<i32>,
+    tanggal_masuk: Option<String>,
+    tanggal_lahir_ic: Option<String>,
+    specialist_degrees: Option<String>,
+    position: Option<String>,
+    has_file_ktp: bool,
+    has_file_skb: bool,
+    has_file_kta: bool,
+    has_file_kontrak_kerja: bool,
+    has_staff_code: bool,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
 struct ProfileDocumentSummary {
     field: String,
     label: String,
@@ -415,6 +443,10 @@ struct ProfileDocumentSummary {
 #[component]
 fn ProfileDocumentsPage() -> Element {
     let documents = use_resource(|| load_json::<ProfileDocumentsData>("/api/ui/profile-documents"));
+    let account_profile = use_resource(|| load_json::<AccountProfileData>("/api/ui/account-profile"));
+    let mut current_pin = use_signal(String::new);
+    let mut new_pin = use_signal(String::new);
+    let mut confirm_pin = use_signal(String::new);
     let csrf_token = use_resource(|| async {
         Request::get("/auth/csrf-token")
             .send()
@@ -433,18 +465,86 @@ fn ProfileDocumentsPage() -> Element {
                 h1 { "Dokumen akun" }
                 p { class: "content-copy", "Pratinjau dan unduh dokumen yang tersimpan pada akun Anda." }
                 a { class: "nav-link", href: "/dashboard", "Kembali ke dashboard" }
+                h2 { "Informasi akun" }
+                match account_profile.read().as_ref() {
+                    None => rsx! { p { "Memuat profil…" } },
+                    Some(Err(_)) => rsx! { p { class: "notice notice--error", role: "alert", "Profil akun belum dapat dimuat." } },
+                    Some(Ok(profile)) => rsx! {
+                        form { class: "registration-form", method: "post", action: "/account/profile", enctype: "multipart/form-data",
+                            input { name: "_token", r#type: "hidden", value: "{csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default()}" }
+                            label { class: "field", "Nama medis"
+                                input { name: "full_name", value: "{profile.full_name}", required: true, maxlength: "100" }
+                            }
+                            label { class: "field", "Citizen ID"
+                                input { name: "citizen_id", value: "{profile.citizen_id.as_deref().unwrap_or_default()}", required: true, minlength: "6", maxlength: "30", pattern: "[A-Za-z0-9]+", autocapitalize: "characters" }
+                            }
+                            label { class: "field", "No HP IC"
+                                input { name: "no_hp_ic", value: "{profile.no_hp_ic.as_deref().unwrap_or_default()}", required: true, maxlength: "20", inputmode: "numeric" }
+                            }
+                            label { class: "field", "Jenis kelamin"
+                                select { name: "jenis_kelamin", required: true,
+                                    option { value: "", "Pilih" }
+                                    option { value: "Laki-laki", selected: profile.jenis_kelamin.as_deref() == Some("Laki-laki"), "Laki-laki" }
+                                    option { value: "Perempuan", selected: profile.jenis_kelamin.as_deref() == Some("Perempuan"), "Perempuan" }
+                                }
+                            }
+                            label { class: "field", "Batch"
+                                if profile.has_staff_code || profile.batch.is_some_and(|batch| batch > 0) {
+                                    input { r#type: "number", value: "{profile.batch.unwrap_or_default()}", disabled: true }
+                                    p { class: "upload-note", "Batch terkunci karena kode medis sudah dibuat." }
+                                } else {
+                                    input { name: "batch", r#type: "number", min: "1", max: "26", required: true }
+                                }
+                            }
+                            label { class: "field", "Tanggal masuk"
+                                input { name: "tanggal_masuk", r#type: "date", value: "{profile.tanggal_masuk.as_deref().unwrap_or_default()}", required: true }
+                            }
+                            label { class: "field", "Tanggal lahir IC sesuai KTP"
+                                input { name: "tanggal_lahir_ic", r#type: "date", value: "{profile.tanggal_lahir_ic.as_deref().unwrap_or_default()}", required: true }
+                            }
+                            if is_specialist_position(profile.position.as_deref()) {
+                                label { class: "field", "Gelar spesialis"
+                                    input { name: "specialist_degrees", value: "{profile.specialist_degrees.as_deref().unwrap_or_default()}", required: true, maxlength: "255", placeholder: "Sp. B, Sp. OG" }
+                                }
+                            }
+                            label { class: "upload-field", "KTP (JPG/PNG)"
+                                if profile.has_file_ktp { " • opsional, pilih untuk mengganti" } else { " • wajib" }
+                                input { name: "file_ktp", r#type: "file", accept: "image/jpeg,image/png", required: !profile.has_file_ktp }
+                            }
+                            label { class: "upload-field", "SKB (JPG/PNG)"
+                                if profile.has_file_skb { " • opsional, pilih untuk mengganti" } else { " • wajib" }
+                                input { name: "file_skb", r#type: "file", accept: "image/jpeg,image/png", required: !profile.has_file_skb }
+                            }
+                            label { class: "upload-field", "KTA (JPG/PNG)"
+                                if profile.has_file_kta { " • opsional, pilih untuk mengganti" } else { " • wajib" }
+                                input { name: "file_kta", r#type: "file", accept: "image/jpeg,image/png", required: !profile.has_file_kta }
+                            }
+                            if !is_trainee_position(profile.position.as_deref()) {
+                                label { class: "upload-field", "Kontrak kerja (JPG/PNG)"
+                                    if profile.has_file_kontrak_kerja { " • opsional, pilih untuk mengganti" } else { " • wajib" }
+                                    input { name: "file_kontrak_kerja", r#type: "file", accept: "image/jpeg,image/png", required: !profile.has_file_kontrak_kerja }
+                                }
+                            }
+                            p { class: "upload-note", "Setiap file maksimal 1 MB. Path privat tidak dikirim ke browser." }
+                            Button { button_type: "submit", variant: ButtonVariant::Default, "Simpan profil" }
+                        }
+                    },
+                }
                 h2 { "Ganti PIN" }
                 p { class: "content-copy", "Masukkan PIN lama, lalu PIN baru 4 angka dan konfirmasinya." }
                 form { class: "registration-form", method: "post", action: "/account/pin",
                     input { name: "_token", r#type: "hidden", value: "{csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default()}" }
                     label { class: "field", "PIN lama"
-                        input { name: "current_pin", r#type: "password", inputmode: "numeric", pattern: "[0-9][0-9][0-9][0-9]", minlength: "4", maxlength: "4", autocomplete: "current-password", required: true }
+                        input { name: "current_pin", r#type: "password", inputmode: "numeric", pattern: "[0-9]{4}", minlength: "4", maxlength: "4", autocomplete: "current-password", required: true,
+                            value: "{current_pin.read()}", oninput: move |event| current_pin.set(four_digit_pin(&event.value())) }
                     }
                     label { class: "field", "PIN baru"
-                        input { name: "new_pin", r#type: "password", inputmode: "numeric", pattern: "[0-9][0-9][0-9][0-9]", minlength: "4", maxlength: "4", autocomplete: "new-password", required: true }
+                        input { name: "new_pin", r#type: "password", inputmode: "numeric", pattern: "[0-9]{4}", minlength: "4", maxlength: "4", autocomplete: "new-password", required: true,
+                            value: "{new_pin.read()}", oninput: move |event| new_pin.set(four_digit_pin(&event.value())) }
                     }
                     label { class: "field", "Konfirmasi PIN baru"
-                        input { name: "confirm_pin", r#type: "password", inputmode: "numeric", pattern: "[0-9][0-9][0-9][0-9]", minlength: "4", maxlength: "4", autocomplete: "new-password", required: true }
+                        input { name: "confirm_pin", r#type: "password", inputmode: "numeric", pattern: "[0-9]{4}", minlength: "4", maxlength: "4", autocomplete: "new-password", required: true,
+                            value: "{confirm_pin.read()}", oninput: move |event| confirm_pin.set(four_digit_pin(&event.value())) }
                     }
                     Button { button_type: "submit", variant: ButtonVariant::Default, "Simpan PIN" }
                 }
@@ -468,6 +568,20 @@ fn ProfileDocumentsPage() -> Element {
             }
         }
     }
+}
+
+fn is_specialist_position(position: Option<&str>) -> bool {
+    matches!(
+        position.unwrap_or_default().trim().to_ascii_lowercase().as_str(),
+        "specialist" | "specialist doctor" | "dokter spesialis" | "dr spesialis"
+    )
+}
+
+fn is_trainee_position(position: Option<&str>) -> bool {
+    matches!(
+        position.unwrap_or_default().trim().to_ascii_lowercase().as_str(),
+        "trainee" | "training"
+    )
 }
 
 #[derive(Clone, Deserialize, PartialEq)]

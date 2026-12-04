@@ -15,8 +15,8 @@ async fn the_ems2_login_page_renders(app: Application) {
 }
 
 #[laravel::test]
-async fn dioxus_entry_paths_redirect_to_the_clean_login_route(app: Application) {
-    app.get("/dioxus/dioxus").await.assert_redirect_to("/login");
+async fn dioxus_entry_paths_render_the_rust_login_shell_on_direct_load_and_refresh(app: Application) {
+    app.get("/dioxus/dioxus").await.assert_ok();
     app.get("/dioxus/").await.assert_ok();
 }
 

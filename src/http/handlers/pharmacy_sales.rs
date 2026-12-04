@@ -197,7 +197,6 @@ pub async fn store(
 
     let custom_package = input.custom_package.as_deref() == Some("1");
     let force_overlimit = input.force_overlimit.as_deref() == Some("1");
-    let today = laravel::now().in_tz("Asia/Jakarta")?.format("%Y-%m-%d");
     let tx_token = input.tx_token;
     let now_epoch = laravel::now().format("%s").parse::<i64>().unwrap_or_default();
     if let Some(last_tx) = session.get::<i64>("pharmacy_last_tx_ts") {
@@ -270,7 +269,7 @@ pub async fn store(
             let totals = if unit_column {
                 laravel::db::query!(
                     tx,
-                    "SELECT COALESCE(SUM(qty_bandage),0) AS total_bandage, COALESCE(SUM(qty_ifaks),0) AS total_ifaks, COALESCE(SUM(qty_painkiller),0) AS total_painkiller FROM sales WHERE DATE(created_at) = {today} AND unit_code = {unit} AND UPPER(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(consumer_name), ' ', ''), '-', ''), '.', ''), '/', '')) = {consumer_name}"
+                    "SELECT COALESCE(SUM(qty_bandage),0) AS total_bandage, COALESCE(SUM(qty_ifaks),0) AS total_ifaks, COALESCE(SUM(qty_painkiller),0) AS total_painkiller FROM sales WHERE DATE(created_at) = CURDATE() AND unit_code = {unit} AND UPPER(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(consumer_name), ' ', ''), '-', ''), '.', ''), '/', '')) = {consumer_name}"
                 )
                 .select_one_as::<PharmacySalesTotals>()
                 .await?
@@ -278,7 +277,7 @@ pub async fn store(
             } else {
                 laravel::db::query!(
                     tx,
-                    "SELECT COALESCE(SUM(qty_bandage),0) AS total_bandage, COALESCE(SUM(qty_ifaks),0) AS total_ifaks, COALESCE(SUM(qty_painkiller),0) AS total_painkiller FROM sales WHERE DATE(created_at) = {today} AND UPPER(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(consumer_name), ' ', ''), '-', ''), '.', ''), '/', '')) = {consumer_name}"
+                    "SELECT COALESCE(SUM(qty_bandage),0) AS total_bandage, COALESCE(SUM(qty_ifaks),0) AS total_ifaks, COALESCE(SUM(qty_painkiller),0) AS total_painkiller FROM sales WHERE DATE(created_at) = CURDATE() AND UPPER(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(consumer_name), ' ', ''), '-', ''), '.', ''), '/', '')) = {consumer_name}"
                 )
                 .select_one_as::<PharmacySalesTotals>()
                 .await?

@@ -152,6 +152,7 @@ pub async fn export_pharmacy_recap(
         Ok(range) => range,
         Err(_) => return Ok("Rentang tanggal tidak valid".into_response().with_status(400)),
     };
+    let range = database_aligned_range(query.range.as_deref(), range).await?;
     let start = range.start;
     let end = range.end;
     let show_all = query.show_all.as_deref() == Some("1");
@@ -247,32 +248,31 @@ fn escape_export_html(value: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-pub async fn dashboard(Authenticated(_user): Authenticated<User>, session: Session) -> laravel::view::Html {
-    shell(session.get("error"), session.get("success"), session.get("status"))
+pub async fn dashboard(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
+    if auth.user().await?.is_none() {
+        return Ok(Redirect::to("/login").into_response());
+    }
+    Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
 }
 
 pub async fn registration(session: Session) -> laravel::view::Html {
     shell(session.get("error"), session.get("success"), None)
 }
 
-pub async fn medical_center_monitor(
-    Authenticated(user): Authenticated<User>,
-    session: Session,
-) -> laravel::Result<laravel::view::Html> {
+pub async fn medical_center_monitor(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
+    let Some(user) = auth.user().await? else {
+        return Ok(Redirect::to("/login").into_response());
+    };
     if !can_view_medical_center_monitor(Some(&user.full_name), user.division.as_deref()) {
         laravel::abort!(403, "Akses monitoring ditolak.");
     }
-    Ok(shell(
-        session.get("error"),
-        session.get("success"),
-        session.get("status"),
-    ))
+    Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
 }
 
-pub async fn pharmacy_recap(
-    Authenticated(user): Authenticated<User>,
-    session: Session,
-) -> laravel::Result<laravel::view::Html> {
+pub async fn pharmacy_recap(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
+    let Some(user) = auth.user().await? else {
+        return Ok(Redirect::to("/login").into_response());
+    };
     if !can_access_pharmacy_recap(user.position.as_deref()) {
         laravel::abort!(403, "Posisi Trainee tidak dapat mengakses Rekap Farmasi.");
     }
@@ -291,11 +291,7 @@ pub async fn pharmacy_recap(
             .update()
             .await?;
     }
-    Ok(shell(
-        session.get("error"),
-        session.get("success"),
-        session.get("status"),
-    ))
+    Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
 }
 
 pub async fn dashboard_data(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<serde_json::Value>> {
@@ -324,6 +320,22 @@ pub async fn dashboard_data(Authenticated(user): Authenticated<User>) -> laravel
     })))
 }
 
+async fn database_aligned_range(
+    selected: Option<&str>,
+    mut range: crate::pharmacy::export::DateRange,
+) -> laravel::Result<crate::pharmacy::export::DateRange> {
+    if selected == Some("today") {
+        let today: Option<String> = laravel::db::query!("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d')")
+            .scalar()
+            .await?;
+        if let Some(today) = today {
+            range.start = format!("{today} 00:00:00");
+            range.end = format!("{today} 23:59:59");
+        }
+    }
+    Ok(range)
+}
+
 pub async fn pharmacy_sales(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<PharmacySalesQuery>,
@@ -342,6 +354,7 @@ pub async fn pharmacy_sales(
         time::OffsetDateTime::now_utc(),
     )
     .map_err(|_| laravel::Error::msg("Rentang tanggal tidak valid"))?;
+    let range = database_aligned_range(query.range.as_deref(), range).await?;
     let user_unit = crate::http::handlers::auth::normalize_unit(user.unit_code.as_deref().unwrap_or("roxwood"));
     let unit = if user.can_view_all_units.unwrap_or(false) {
         session
@@ -429,7 +442,10 @@ pub async fn medical_center_monitor_data(
     })))
 }
 
-pub async fn farmasi_deadline(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
+pub async fn farmasi_deadline(auth: Auth<User>) -> laravel::Result<Response> {
+    let Some(user) = auth.user().await? else {
+        return Ok(Redirect::to("/login").into_response());
+    };
     let key = format!("ems2:farmasi:deadline:{}", user.id);
     let limit = Limit::per(30, Duration::from_secs(60));
     rate_limit::check(&key, limit).await??;

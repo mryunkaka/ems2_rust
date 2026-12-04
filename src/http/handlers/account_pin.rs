@@ -1,3 +1,4 @@
+use laravel::auth::Auth;
 use laravel::hash::{self, Password};
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
@@ -5,18 +6,18 @@ use laravel::validation::ValidRequest;
 use crate::models::User;
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(anyone)]
 pub struct ChangePinInput {
     current_pin: Option<Password>,
     new_pin: Option<Password>,
     confirm_pin: Option<Password>,
 }
 
-pub async fn change(
-    Authenticated(user): Authenticated<User>,
-    input: ValidRequest<ChangePinInput>,
-) -> laravel::Result<Redirect> {
+pub async fn change(auth: Auth<User>, input: ValidRequest<ChangePinInput>) -> laravel::Result<Redirect> {
     let (form, _) = input.into_parts();
+    let Some(user) = auth.user().await? else {
+        return Ok(Redirect::to("/login"));
+    };
     let Some(current_pin) = form.current_pin.as_ref().map(|pin| pin.as_str().trim()) else {
         return Ok(pin_error("Semua field PIN harus diisi."));
     };

@@ -1,3 +1,4 @@
+use laravel::auth::Auth;
 use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::Value;
@@ -28,8 +29,11 @@ pub struct ProfileDocumentQuery {
     download: Option<String>,
 }
 
-pub async fn page(Authenticated(_user): Authenticated<User>, session: Session) -> laravel::view::Html {
-    crate::http::handlers::frontend::shell(session.get("error"), session.get("success"), None)
+pub async fn page(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
+    if auth.user().await?.is_none() {
+        return Ok(Redirect::to("/login").into_response());
+    }
+    Ok(crate::http::handlers::frontend::shell(session.get("error"), session.get("success"), None).into_response())
 }
 
 #[derive(laravel::db::FromRow)]
@@ -60,7 +64,10 @@ struct ProfileDocument {
     download_url: String,
 }
 
-pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
+pub async fn index(auth: Auth<User>) -> laravel::Result<Response> {
+    let Some(user) = auth.user().await? else {
+        return Ok(Redirect::to("/login").into_response());
+    };
     let Some(documents) = find_user_documents(user.id).await? else {
         return Ok(Json(serde_json::json!({"documents": []}))
             .into_response()
@@ -87,10 +94,10 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         .with_header("cache-control", "no-store, no-cache, must-revalidate"))
 }
 
-pub async fn show(
-    Authenticated(user): Authenticated<User>,
-    Query(query): Query<ProfileDocumentQuery>,
-) -> laravel::Result<Response> {
+pub async fn show(auth: Auth<User>, Query(query): Query<ProfileDocumentQuery>) -> laravel::Result<Response> {
+    let Some(user) = auth.user().await? else {
+        return Ok(Redirect::to("/login").into_response());
+    };
     let Some(field) = query.field.as_deref() else {
         return Ok(laravel::abort(404)
             .into_response()
@@ -185,7 +192,7 @@ fn profile_document(field: &str, label: &str, path: &str, document_index: Option
     }
 }
 
-fn valid_document_path(path: &str) -> bool {
+pub(crate) fn valid_document_path(path: &str) -> bool {
     let Some(relative) = path.strip_prefix("storage/user_docs/") else {
         return false;
     };
@@ -200,7 +207,7 @@ fn valid_document_path(path: &str) -> bool {
         && matches!(document_extension(path).as_str(), "png" | "jpg" | "jpeg")
 }
 
-fn document_extension(path: &str) -> String {
+pub(crate) fn document_extension(path: &str) -> String {
     path.rsplit_once('.')
         .map(|(_, extension)| extension.to_ascii_lowercase())
         .unwrap_or_default()

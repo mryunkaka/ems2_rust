@@ -46,11 +46,11 @@ pub struct RegistrationInput {
     academy_doc_file: Vec<UploadedFile>,
 }
 
-struct EncodedUpload {
-    field: String,
-    extension: &'static str,
-    bytes: Vec<u8>,
-    document_id: Option<String>,
+pub(crate) struct EncodedUpload {
+    pub(crate) field: String,
+    pub(crate) extension: &'static str,
+    pub(crate) bytes: Vec<u8>,
+    pub(crate) document_id: Option<String>,
 }
 
 pub async fn store(input: ValidRequest<RegistrationInput>) -> laravel::Result<Redirect> {
@@ -238,7 +238,7 @@ pub async fn store(input: ValidRequest<RegistrationInput>) -> laravel::Result<Re
     ))
 }
 
-fn encode_upload(field: &str, file: &UploadedFile) -> laravel::Result<EncodedUpload> {
+pub(crate) fn encode_upload(field: &str, file: &UploadedFile) -> laravel::Result<EncodedUpload> {
     if file.size() > MAX_UPLOAD_BYTES {
         return Err(upload_error("Ukuran dokumen maksimal 1 MB."));
     }
@@ -317,7 +317,7 @@ fn valid_pin(pin: &str) -> bool {
     pin.len() == 4 && pin.bytes().all(|byte| byte.is_ascii_digit())
 }
 
-fn medical_base_name(name: &str) -> String {
+pub(crate) fn medical_base_name(name: &str) -> String {
     let normalized = name.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut base = normalized.clone();
     for prefix in ["dr.", "dr ", "drg.", "drg ", "prof.", "prof ", "ir.", "ir "] {
@@ -389,7 +389,7 @@ fn sanitize_doc_name(name: &str) -> String {
     }
 }
 
-fn random_hex_id() -> laravel::Result<String> {
+pub(crate) fn random_hex_id() -> laravel::Result<String> {
     let mut bytes = [0_u8; 8];
     getrandom::fill(&mut bytes).map_err(|_| laravel::Error::msg("gagal membuat id dokumen acak"))?;
     use std::fmt::Write;

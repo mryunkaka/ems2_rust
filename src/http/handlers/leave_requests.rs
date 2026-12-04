@@ -1,3 +1,4 @@
+use laravel::auth::Auth;
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 use serde::Serialize;
@@ -230,8 +231,11 @@ enum DecisionFailure {
     AlreadyProcessed,
 }
 
-pub async fn page(Authenticated(_user): Authenticated<User>, session: Session) -> laravel::view::Html {
-    crate::http::handlers::frontend::shell(session.get("error"), session.get("success"), None)
+pub async fn page(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
+    if auth.user().await?.is_none() {
+        return Ok(Redirect::to("/login").into_response());
+    }
+    Ok(crate::http::handlers::frontend::shell(session.get("error"), session.get("success"), None).into_response())
 }
 
 pub async fn detail(
@@ -815,7 +819,7 @@ async fn process_early_return(user: &User, form: &StoreLeaveRequest, wants_json:
                     .await?;
             }
             if tracking_column_exists(tx, "user_rh", "cuti_ended_at").await? {
-                laravel::db::query!(tx, "UPDATE user_rh SET cuti_ended_at = NOW() WHERE id = {target_user_id}")
+                laravel::db::query!(tx, "UPDATE user_rh SET cuti_ended_at = CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+07:00') WHERE id = {target_user_id}")
                     .update()
                     .await?;
             }
@@ -837,7 +841,7 @@ async fn process_early_return(user: &User, form: &StoreLeaveRequest, wants_json:
                         .update().await?;
                 }
                 if tracking_column_exists(tx, "cuti_requests", "returned_to_work_at").await? {
-                    laravel::db::query!(tx, "UPDATE cuti_requests SET returned_to_work_at = NOW() WHERE user_id = {target_user_id} AND start_date = {start_text} AND end_date = {end_text} AND status = 'approved' ORDER BY approved_at DESC, id DESC LIMIT 1")
+                    laravel::db::query!(tx, "UPDATE cuti_requests SET returned_to_work_at = CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+07:00') WHERE user_id = {target_user_id} AND start_date = {start_text} AND end_date = {end_text} AND status = 'approved' ORDER BY approved_at DESC, id DESC LIMIT 1")
                         .update().await?;
                 }
                 if tracking_column_exists(tx, "cuti_requests", "returned_to_work_by").await? {
