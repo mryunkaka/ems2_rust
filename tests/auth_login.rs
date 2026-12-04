@@ -2,7 +2,7 @@ use laravel::testing::prelude::*;
 
 async fn create_auth_tables() -> laravel::Result<()> {
     laravel::db::query!(
-        "CREATE TABLE user_rh (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, full_name VARCHAR(100) NOT NULL UNIQUE, pin VARCHAR(255) NOT NULL, role VARCHAR(50) NOT NULL, division VARCHAR(150) NULL, unit_code VARCHAR(20) NULL, can_view_all_units TINYINT(1) NULL, position VARCHAR(100) NULL, is_verified TINYINT(1) NOT NULL DEFAULT 0, is_active TINYINT(1) NOT NULL DEFAULT 1)"
+        "CREATE TABLE user_rh (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, full_name VARCHAR(100) NOT NULL UNIQUE, pin VARCHAR(255) NOT NULL, role VARCHAR(50) NOT NULL, division VARCHAR(150) NULL, unit_code VARCHAR(20) NULL, can_view_all_units TINYINT(1) NULL, position VARCHAR(100) NULL, cuti_status VARCHAR(30) NULL, cuti_start_date DATE NULL, cuti_end_date DATE NULL, is_verified TINYINT(1) NOT NULL DEFAULT 0, is_active TINYINT(1) NOT NULL DEFAULT 1)"
     )
     .update()
     .await?;
@@ -226,6 +226,40 @@ async fn login_redirects_to_only_a_safe_intended_event_url(app: Application) -> 
     intended
         .assert_redirect_to("/dashboard/events.php?id=42")
         .assert_session_missing("auth_intended_url");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn dashboard_shows_cuti_information_only_during_an_active_period(app: Application) -> laravel::Result<()> {
+    create_auth_tables().await?;
+    let pin = laravel::hash::make("8642").await?;
+    let full_name = "Synthetic Cuti Tester";
+    let role = "Staff";
+    let position = "trainee";
+    let cuti_status = "active";
+    laravel::db::query!(
+        "INSERT INTO user_rh (full_name, pin, role, position, cuti_status, cuti_start_date, cuti_end_date, is_verified, is_active) VALUES ({full_name}, {pin}, {role}, {position}, {cuti_status}, DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY), DATE_ADD(CURRENT_DATE(), INTERVAL 1 DAY), 1, 1)"
+    )
+    .insert()
+    .await?;
+
+    let login = app
+        .post("/auth/login_process.php")
+        .form(serde_json::json!({
+            "full_name": full_name,
+            "pin": "8642",
+            "login_unit": "roxwood"
+        }))
+        .await;
+    let dashboard = app.get("/dashboard/index.php").with_cookies_from(&login).await;
+    dashboard.assert_inertia().component("Dashboard").equals(
+        "cutiInfo",
+        serde_json::json!({
+            "onCuti": true,
+            "message": "Anda sedang dalam masa cuti. Sistem tetap dapat diakses."
+        }),
+    );
 
     Ok(())
 }

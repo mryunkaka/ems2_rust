@@ -4,9 +4,10 @@ import { Link } from '@inertiajs/react';
 type Props = {
     user: { name: string; role: string; unit: string };
     canViewMedicalCenterMonitor: boolean;
+    cutiInfo?: { onCuti: true; message: string } | null;
 };
 
-export default function Dashboard({ user, canViewMedicalCenterMonitor }: Props) {
+export default function Dashboard({ user, canViewMedicalCenterMonitor, cutiInfo }: Props) {
     return (
         <main className="min-h-screen bg-slate-100 p-6 text-slate-900 md:p-12">
             <section className="mx-auto max-w-5xl rounded-2xl bg-white p-8 shadow-sm">
@@ -22,6 +23,11 @@ export default function Dashboard({ user, canViewMedicalCenterMonitor }: Props) 
                         Keluar
                     </button>
                 </header>
+                {cutiInfo?.onCuti && (
+                    <p role="status" className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+                        {cutiInfo.message}
+                    </p>
+                )}
                 <dl className="mt-8 grid gap-4 sm:grid-cols-2">
                     <div className="rounded-xl bg-slate-50 p-4">
                         <dt className="text-sm text-slate-500">Peran</dt>

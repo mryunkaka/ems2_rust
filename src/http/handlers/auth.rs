@@ -51,17 +51,43 @@ pub async fn show_login(Query(query): Query<LoginQuery>, session: Session) -> Pa
     )
 }
 
-pub async fn dashboard(Authenticated(user): Authenticated<User>) -> Page {
+pub async fn dashboard(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let unit = normalize_unit(user.unit_code.as_deref().unwrap_or("roxwood"));
     let can_view_monitor = can_view_medical_center_monitor(Some(&user.full_name), user.division.as_deref());
-    inertia::render(
+    let on_cuti = user_is_on_cuti(user.id).await?;
+    Ok(inertia::render(
         "Dashboard",
         props! { user => serde_json::json!({
             "name": user.full_name,
             "role": user.role,
             "unit": unit,
-        }), canViewMedicalCenterMonitor => can_view_monitor },
+        }), canViewMedicalCenterMonitor => can_view_monitor,
+            cutiInfo => if on_cuti { Some(serde_json::json!({
+                "onCuti": true,
+                "message": "Anda sedang dalam masa cuti. Sistem tetap dapat diakses."
+            })) } else { None },
+        },
+    ))
+}
+
+async fn user_is_on_cuti(user_id: i64) -> laravel::Result<bool> {
+    let available_columns: i64 = laravel::db::query!(
+        "SELECT COUNT(*) AS total FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_rh' AND COLUMN_NAME IN ('cuti_status', 'cuti_start_date', 'cuti_end_date')"
     )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    if available_columns != 3 {
+        return Ok(false);
+    }
+
+    let active: i64 = laravel::db::query!(
+        "SELECT COUNT(*) AS total FROM user_rh WHERE id = {user_id} AND cuti_status = 'active' AND cuti_start_date IS NOT NULL AND cuti_end_date IS NOT NULL AND DATE(cuti_start_date) <= CURRENT_DATE() AND DATE(cuti_end_date) >= CURRENT_DATE()"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    Ok(active > 0)
 }
 
 #[derive(Clone, laravel::db::FromRow, serde::Serialize)]
