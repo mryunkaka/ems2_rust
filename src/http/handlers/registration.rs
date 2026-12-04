@@ -59,7 +59,10 @@ pub async fn store(input: ValidRequest<RegistrationInput>) -> laravel::Result<Re
     let name = medical_base_name(&form.full_name);
     let citizen_id = form.citizen_id.trim().to_owned();
     let phone = form.no_hp_ic.trim().to_owned();
-    if name.is_empty() || name.chars().count() > 100 || !valid_pin(form.pin.as_str()) {
+    if !valid_pin(form.pin.as_str()) {
+        return Ok(Redirect::to(login_url).with("error", "PIN harus 4 digit angka."));
+    }
+    if name.is_empty() || name.chars().count() > 100 {
         return Ok(Redirect::to(login_url).with("error", "Data registrasi tidak valid."));
     }
     if citizen_id.is_empty() || phone.is_empty() {

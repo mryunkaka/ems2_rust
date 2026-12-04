@@ -94,7 +94,7 @@ fn LoginPage() -> Element {
             section { class: "login-card",
                 p { class: "login-eyebrow", "EMS2 • ROXWOOD HOSPITAL" }
                 h1 { class: "login-title", "Masuk ke EMS2" }
-                p { class: "login-copy", "Gunakan nama lengkap dan PIN pegawai untuk melanjutkan." }
+                p { class: "login-copy", "Gunakan nama lengkap dan PIN pegawai 4 digit angka untuk melanjutkan." }
                 if let Some(message) = &error {
                     p { class: "notice notice--error", role: "alert", "{message}" }
                 }
@@ -127,6 +127,7 @@ fn LoginPage() -> Element {
                         input {
                             name: "pin",
                             r#type: "password",
+                            placeholder: "4 digit",
                             inputmode: "numeric",
                             autocapitalize: "off",
                             autocorrect: "off",

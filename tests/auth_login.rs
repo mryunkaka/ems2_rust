@@ -296,7 +296,7 @@ async fn invalid_pin_format_shows_the_four_digit_requirement(app: Application) {
         }))
         .await
         .assert_redirect_contains("/auth/login.php")
-        .assert_session_has("error", "PIN harus terdiri dari tepat 4 angka.");
+        .assert_session_has("error", "PIN harus 4 digit angka.");
 }
 
 #[laravel::test]
