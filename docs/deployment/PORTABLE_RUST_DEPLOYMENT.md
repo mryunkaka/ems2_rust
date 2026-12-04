@@ -2,7 +2,7 @@
 
 ## Readiness
 
-This is a deployment preparation guide, not a production approval. The target now includes login/session foundations, a read-only Medical Center monitor, a fixed-host upstream client, normalized records, a transactional snapshot importer, and the `medical-center:pull` command scheduled every five minutes. Feature parity, application-specific authorization, the remaining Medical Center cron side effects, host package compatibility, and cutover gates remain incomplete. Do not point production traffic at this application or run its migrations against production.
+This is a deployment preparation guide, not a production approval. The target now includes login/session foundations, staff registration with private identity-document uploads, a read-only Medical Center monitor, a fixed-host upstream client, normalized records, a transactional snapshot importer, and the `medical-center:pull` command scheduled every five minutes. Feature parity, application-wide authorization, remaining dashboards/jobs, host package compatibility, and cutover gates remain incomplete. Do not point production traffic at this application or run its migrations against production.
 
 ## Current host evidence
 
@@ -30,9 +30,9 @@ The production service must execute the Rust binary directly. Do not run PHP/Com
 
 ## Local release smoke check
 
-The current scaffold release build succeeded with `cargo build --release --locked --target-dir /tmp/ems2-migration-staging/build` on `x86_64` Linux with glibc 2.39. The resulting binary is a dynamically linked x86-64 ELF. It started twice on localhost, returned HTTP 200 for `/up`, `/`, and a built CSS asset, and exited on SIGTERM. This checks the current scaffold only; the unknown hosting package's architecture and libc remain unverified.
+The current release build succeeded with `cargo build --release --locked --target-dir /tmp/ems2-migration-staging/build` on `x86_64` Linux with glibc 2.39. The resulting binary is a dynamically linked x86-64 ELF. It started on localhost against the isolated staging database, returned HTTP 200 for `/up` and `/auth/login.php`, redirected an unauthenticated dashboard request to login, and shut down on SIGINT. This is a local smoke check; the unknown hosting package's architecture and libc remain unverified.
 
-Required environment configuration includes `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy application/session key, the production `APP_URL`, `SERVER_HOST=127.0.0.1`, a host-assigned `SERVER_PORT`, `DB_CONNECTION=mysql`, a restricted MySQL `DATABASE_URL`, secure cookie/session settings, a private upload directory, and the chosen queue/cache/mail/integration settings. Provide values through the hosting secret manager; never commit real values. Restrict file and directory permissions and keep uploads outside the public document root unless an authorized download handler streams them.
+Required environment configuration includes `APP_ENV=production`, `APP_DEBUG=false`, a high-entropy application/session key, the production `APP_URL`, `SERVER_HOST=127.0.0.1`, a host-assigned `SERVER_PORT`, `DB_CONNECTION=mysql`, a restricted MySQL `DATABASE_URL`, secure cookie/session settings, a private upload directory, and the chosen queue/cache/mail/integration settings. Provide values through the hosting secret manager; never commit real values. The framework's default `local` disk stores registration documents under `storage/app/private`; mount that path on persistent, access-controlled storage, back it up with the database, and do not expose it as a static web directory. Authorized document viewing/download routes remain pending.
 
 Use the hosting supervisor to start the binary, restart on failure, pass SIGTERM for graceful shutdown, and keep logs in a redacted destination. If required by the selected queue driver, run the Rust queue worker under a separate supervised process. Run the scheduler through the framework's Rust scheduler entry point or the host's cron invoking the Rust binary; do not schedule PHP scripts. Configure TLS at the verified host reverse proxy and preserve the `Host` and forwarded HTTPS headers.
 
