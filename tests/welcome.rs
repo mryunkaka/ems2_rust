@@ -6,6 +6,13 @@ async fn the_root_url_redirects_to_the_ems2_login_page(app: Application) {
 }
 
 #[laravel::test]
+async fn the_legacy_front_controller_redirects_to_the_pharmacy_dashboard(app: Application) {
+    app.get("/index.php")
+        .await
+        .assert_redirect_to("/dashboard/rekap_farmasi.php");
+}
+
+#[laravel::test]
 async fn the_ems2_login_page_renders(app: Application) {
     app.get("/auth/login.php?unit=alta")
         .await

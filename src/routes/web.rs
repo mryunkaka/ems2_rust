@@ -12,6 +12,8 @@ pub fn routes(route: &mut Router) {
     // /dioxus/assets, while direct entry and refresh resolve through /login or
     // the corresponding registered page handler.
     route.redirect("/", "/login");
+    // Compatibility for bookmarks that address the legacy PHP front controller.
+    route.redirect("/index.php", "/dashboard/rekap_farmasi.php");
     // Historical entry URLs resolve to the clean Rust login route. Dioxus
     // assets remain under /dioxus/assets without exposing its mount path.
     route.redirect("/dioxus", "/login");

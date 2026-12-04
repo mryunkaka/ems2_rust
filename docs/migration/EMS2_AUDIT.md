@@ -91,7 +91,7 @@ The scaffold's unrelated `users` table and generic account seeder have been remo
 
 - `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: passed on the current working tree.
 - `cargo clippy --all-targets -- -D warnings`: passed.
-- `DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_general_test FARMASI_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_farmasi_test FARMASI_ONLINE_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_farmasi_online_test EMS2_LEAVE_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_leave_test EMS2_PROFILE_DOCS_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_profile_docs_test EMS2_INBOX_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_inbox_test EMS2_PUSH_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_push_sub_test cargo test --locked -j 2 -- --test-threads=1`: passed on 2026-12-04 (122 tests across unit, account PIN/profile, auth/registration, deployment status, pharmacy cron and workflows, cleanup, HR, private documents, Medical Center integration/import/authorization, and route coverage; all database fixtures are synthetic).
+- `DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_general_test FARMASI_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_farmasi_test FARMASI_ONLINE_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_farmasi_online_test EMS2_LEAVE_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_leave_test EMS2_PROFILE_DOCS_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_profile_docs_test EMS2_INBOX_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_inbox_test EMS2_PUSH_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_push_sub_test cargo test --locked -j 2 -- --test-threads=1`: passed on 2026-12-04 (123 tests across unit, account PIN/profile, auth/registration, deployment status, pharmacy cron and workflows, cleanup, HR, private documents, Medical Center integration/import/authorization, and route coverage; all database fixtures are synthetic).
 - Rust frontend checks passed: `cd frontend && cargo test --locked`, `cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings`, and `dx build --platform web --release` using Dioxus CLI 0.7.10.
 - Current release build: `CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_CODEGEN_UNITS=8 cargo build --release --locked` passed on local x86_64 Linux. The matching binary's CLI listed `farmasi:check-online`.
 - Release smoke with an isolated synthetic MySQL database: `/up` and `/login` returned HTTP 200; `/` redirected to `/login`; graceful shutdown completed. Push-provider delivery was intentionally skipped because no VAPID secrets were configured. The browser and Cloudflare preview checks recorded below were run on the earlier preview bundle, not this new binary.
@@ -114,6 +114,10 @@ For every entrypoint and shared helper, add one row with: legacy file and URL/ac
 ## Legacy VAPID secret handling
 
 The legacy `config/push.php` contains a hard-coded VAPID private key. The value was not copied into the Rust source, tracked files, or target Git history; target configuration uses `WEB_PUSH_SUBJECT`, `WEB_PUSH_PUBLIC_KEY`, and `WEB_PUSH_PRIVATE_KEY` from the deployment environment. Treat the legacy key as exposed and rotate the VAPID pair before enabling delivery. Rotation and secret injection are external deployment steps and remain unverified; the value is intentionally omitted from this audit.
+
+## Legacy front-controller URL
+
+`GET /index.php` now preserves the legacy redirect to `/dashboard/rekap_farmasi.php`; the existing destination route enforces authentication. The compatibility route test passed as part of the 123-test MySQL-backed suite. The updated release binary returned HTTP 302 with that exact Location, while `/up` returned HTTP 200. Graceful shutdown completed.
 
 ## Inbox deletion slice
 

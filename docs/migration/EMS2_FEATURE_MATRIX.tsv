@@ -322,7 +322,7 @@ helpers/general_affair_cooperation_helper.php	verify	inspect source	pending	pend
 helpers/ocr_key_manager.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
 helpers/session_helper.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
 helpers/user_docs_helper.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
-index.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
+index.php	GET /index.php	Redirect the legacy front controller to the pharmacy recap page	Redirect only; destination route enforces authenticated-session middleware	No database reads or writes in redirect handler	Preserve legacy destination; unauthenticated users reach the Rust auth guard on the recap page	No rendered screen	No inputs; HTTP redirect to /dashboard/rekap_farmasi.php	No additional data	Compatibility redirect in src/routes/web.rs	Route test verifies the legacy URL destination; protected destination uses existing route middleware	implemented; URL compatibility verified
 migrations/run_cuti_early_return.php	verify	inspect source	pending	pending	pending	pending	pending	HR	not implemented	pending	pending
 migrations/run_migration.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
 partials/ai_queue_screen.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
