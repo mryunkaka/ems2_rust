@@ -54,13 +54,13 @@ async fn create_fixtures() -> laravel::Result<()> {
     laravel::db::query!("INSERT INTO user_rh (id, full_name, role, division, unit_code, can_view_all_units, position, batch, tanggal_masuk) VALUES (42, 'Synthetic Pharmacy Status Tester', 'Staff', 'Medis', 'roxwood', 0, 'trainee', 3, '2020-01-01'), (43, 'Synthetic Alta Tester', 'Interviewer & Trainer', 'Medical', 'alta', 0, 'paramedic', 4, '2021-02-03')")
         .insert()
         .await?;
-    laravel::db::query!("CREATE TABLE farmasi_online_settings (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, max_duty_minutes INT NULL DEFAULT 0)")
+    laravel::db::query!("CREATE TABLE farmasi_online_settings (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, max_duty_minutes INT NULL DEFAULT 0, max_online_medics INT NULL DEFAULT 0, cooldown_minutes INT NULL DEFAULT 0)")
         .update()
         .await?;
     laravel::db::query!("INSERT INTO farmasi_online_settings (max_duty_minutes) VALUES (1)")
         .insert()
         .await?;
-    laravel::db::query!("CREATE TABLE user_farmasi_status (user_id INT NOT NULL PRIMARY KEY, status ENUM('online','offline') NOT NULL DEFAULT 'offline', auto_offline_at DATETIME NULL, current_session_number INT NULL DEFAULT 0, updated_at DATETIME NULL)")
+    laravel::db::query!("CREATE TABLE user_farmasi_status (user_id INT NOT NULL PRIMARY KEY, status ENUM('online','offline') NOT NULL DEFAULT 'offline', last_activity_at DATETIME NULL, last_confirm_at DATETIME NULL, auto_offline_at DATETIME NULL, current_session_number INT NULL DEFAULT 0, updated_at DATETIME NULL)")
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE user_farmasi_sessions (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, medic_name VARCHAR(100) NOT NULL, medic_jabatan VARCHAR(100) NULL, session_start DATETIME NOT NULL, session_end DATETIME NULL, duration_seconds INT NULL, end_reason ENUM('manual_offline','auto_offline','force_offline','system') NULL, ended_by_user_id INT NULL, session_number INT NULL)")
@@ -148,6 +148,117 @@ async fn status_auto_offlines_expired_shift_and_records_one_activity(app: Applic
             .is_some_and(|value| value >= 120)
     );
     assert_ne!(medics[0]["join_duration_text"], "-");
+
+    let invalid = app
+        .post("/actions/toggle_farmasi_status.php")
+        .acting_as(&user())
+        .json(serde_json::json!({ "status": "away" }))
+        .await;
+    invalid.assert_ok();
+    assert_eq!(
+        invalid.json(),
+        serde_json::json!({ "success": false, "message": "Status tidak valid" })
+    );
+
+    let offline = app
+        .post("/actions/toggle_farmasi_status.php")
+        .acting_as(&user())
+        .json(serde_json::json!({ "status": "offline" }))
+        .await;
+    offline.assert_ok();
+    assert_eq!(
+        offline.json(),
+        serde_json::json!({ "success": true, "status": "offline" })
+    );
+    let closed_session: (String, i64) = laravel::db::query!(
+        "SELECT end_reason, ended_by_user_id FROM user_farmasi_sessions WHERE user_id = 42 AND session_end IS NOT NULL ORDER BY id DESC LIMIT 1"
+    )
+    .select_one_as()
+    .await?
+    .expect("manual toggle closes the active session");
+    assert_eq!(closed_session, ("manual_offline".to_owned(), 42));
+
+    laravel::db::query!("UPDATE farmasi_online_settings SET max_online_medics = 1, cooldown_minutes = 0")
+        .update()
+        .await?;
+    let at_capacity = app
+        .post("/actions/toggle_farmasi_status.php")
+        .acting_as(&user())
+        .json(serde_json::json!({ "status": "online" }))
+        .await;
+    assert_eq!(
+        at_capacity.json(),
+        serde_json::json!({ "success": false, "message": "Maksimal medis online sudah tercapai." })
+    );
+    let status: String = laravel::db::query!("SELECT status FROM user_farmasi_status WHERE user_id = 42")
+        .scalar()
+        .await?
+        .expect("status remains present after capacity rejection");
+    assert_eq!(status, "offline");
+
+    laravel::db::query!("UPDATE user_farmasi_status SET status = 'offline' WHERE user_id = 43")
+        .update()
+        .await?;
+    laravel::db::query!("UPDATE farmasi_online_settings SET max_online_medics = 0, cooldown_minutes = 10")
+        .update()
+        .await?;
+    let in_cooldown = app
+        .post("/actions/toggle_farmasi_status.php")
+        .acting_as(&user())
+        .json(serde_json::json!({ "status": "online" }))
+        .await;
+    let cooldown_response = in_cooldown.json();
+    assert_eq!(cooldown_response["success"], false);
+    assert!(
+        cooldown_response["message"]
+            .as_str()
+            .unwrap_or_default()
+            .starts_with("Cooldown masih aktif.")
+    );
+
+    laravel::db::query!("UPDATE farmasi_online_settings SET cooldown_minutes = 0")
+        .update()
+        .await?;
+    let online_again = app
+        .post("/actions/toggle_farmasi_status.php")
+        .acting_as(&user())
+        .json(serde_json::json!({ "status": "online" }))
+        .await;
+    online_again.assert_ok();
+    assert_eq!(
+        online_again.json(),
+        serde_json::json!({ "success": true, "status": "online" })
+    );
+    let current_session_number: i64 =
+        laravel::db::query!("SELECT current_session_number FROM user_farmasi_status WHERE user_id = 42")
+            .scalar()
+            .await?
+            .expect("online status points to the current session");
+    assert_eq!(current_session_number, 5);
+    let session_count: i64 = laravel::db::query!(
+        "SELECT COUNT(*) AS total FROM user_farmasi_sessions WHERE user_id = 42 AND session_end IS NULL"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(session_count, 1);
+    let repeated_online = app
+        .post("/actions/toggle_farmasi_status.php")
+        .acting_as(&user())
+        .json(serde_json::json!({ "status": "online" }))
+        .await;
+    repeated_online.assert_ok();
+    assert_eq!(
+        repeated_online.json(),
+        serde_json::json!({ "success": true, "status": "online" })
+    );
+    let session_count: i64 = laravel::db::query!(
+        "SELECT COUNT(*) AS total FROM user_farmasi_sessions WHERE user_id = 42 AND session_end IS NULL"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(session_count, 1);
     Ok(())
 }
 
@@ -159,4 +270,8 @@ async fn status_requires_an_authenticated_session(app: Application) {
     app.get("/actions/get_online_medics.php")
         .await
         .assert_redirect_contains("/auth/login.php");
+    app.post("/actions/toggle_farmasi_status.php")
+        .json(serde_json::json!({ "status": "online" }))
+        .await
+        .assert_status(401);
 }

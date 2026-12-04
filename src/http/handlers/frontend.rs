@@ -299,6 +299,27 @@ pub async fn farmasi_status(Authenticated(user): Authenticated<User>) -> Respons
     response.with_header("cache-control", "no-store, no-cache, must-revalidate")
 }
 
+pub async fn toggle_farmasi_status(
+    Authenticated(user): Authenticated<User>,
+    Json(body): Json<serde_json::Value>,
+) -> Json<serde_json::Value> {
+    let Some(status) = body.get("status").and_then(serde_json::Value::as_str) else {
+        return Json(serde_json::json!({ "success": false, "message": "Status tidak valid" }));
+    };
+    if !matches!(status, "online" | "offline") {
+        return Json(serde_json::json!({ "success": false, "message": "Status tidak valid" }));
+    }
+
+    match crate::pharmacy::toggle_status(user.id, status).await {
+        Ok(Some(message)) => Json(serde_json::json!({ "success": false, "message": message })),
+        Ok(None) => Json(serde_json::json!({ "success": true, "status": status })),
+        Err(_) => {
+            tracing::error!("Farmasi status update failed; details redacted.");
+            Json(serde_json::json!({ "success": false, "message": "Gagal update status" }))
+        }
+    }
+}
+
 pub async fn online_medics(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<OnlineMedicsQuery>,
