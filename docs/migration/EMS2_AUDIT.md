@@ -89,9 +89,9 @@ The scaffold's unrelated `users` table and generic account seeder have been remo
 
 ## Checks run on the current working tree
 
-- `cargo fmt --all --check`: passed.
+- `cargo fmt --all --check`: passed before the current heartbeat slice; `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` passed after the slice.
 - `cargo clippy --all-targets -- -D warnings`: passed.
-- `APP_ENV=testing DB_CONNECTION=mysql DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_test FARMASI_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_farmasi_test EMS2_LEAVE_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_leave_test EMS2_PROFILE_DOCS_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_profile_docs_test cargo test --locked -- --test-threads=1`: passed (106 tests across unit, account PIN, auth, registration, pharmacy, cleanup, HR, private documents, Medical Center integration/import/authorization, and route coverage; all database fixtures are synthetic).
+- `APP_ENV=testing DB_CONNECTION=mysql DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_general_test FARMASI_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_farmasi_test EMS2_LEAVE_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_leave_test EMS2_PROFILE_DOCS_TEST_DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_profile_docs_test cargo test --locked -- --test-threads=1`: passed on 2026-12-04 (114 tests across unit, account PIN/profile, auth/registration, pharmacy, cleanup, HR, private documents, Medical Center integration/import/authorization, and route coverage; all database fixtures are synthetic). The 2 heartbeat parity cases are included.
 - Rust frontend checks passed: `cd frontend && cargo test --locked`, `cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings`, and `dx build --platform web --release` using Dioxus CLI 0.7.10.
 - Current release build: `cargo build --release --locked --target-dir /tmp/ems2-migration-staging/build` passed on local x86_64 Linux/glibc 2.39.
 - Release server smoke: current bundle and `target/release/ems2_rust` start on `127.0.0.1:8080` using synthetic `ems2_preview_test` and in-memory sessions. `/login`, Dioxus JS/WASM/CSS, and `/dioxus/` returned HTTP 200; `/` and `/dioxus/dioxus` redirected to `/login`; guest refreshes of protected Rust routes redirected to login. The existing Cloudflare Tunnel then returned HTTP 200 for the same release page and assets at `https://ems2-rust.saijaan.my.id/`. This verifies the temporary preview tunnel, not the separate production host/package or production readiness.
@@ -113,6 +113,10 @@ For every entrypoint and shared helper, add one row with: legacy file and URL/ac
 ## Pharmacy settings read slice
 
 `GET /actions/get_farmasi_settings.php` now returns the first global pharmacy settings row and the legacy `can_edit` division decision. The Rust implementation preserves the no-row defaults and `HH:MM:00` duration projection, and performs no writes. Synthetic MySQL tests verify returned values, missing-row defaults, all four allowed division labels, a denied division, and the login guard. The corresponding settings write is covered in the settings update slice below.
+
+## Pharmacy heartbeat slice
+
+`GET /actions/heartbeat.php` preserves the legacy response contract: guests and offline users receive `{ "active": false }`; an online authenticated pharmacy user receives `{ "active": true, "time": "YYYY-MM-DD HH:MM:SS" }`. Activity is written only while the caller is online, and both the stored value and response timestamp use the legacy Asia/Jakarta `+07:00` default. The route has a per-user 120-request-per-minute throttle. Synthetic MySQL HTTP tests cover guest/offline/online behavior, the stored timestamp, and the 121st request being throttled. The broader pharmacy page and session workflows remain pending.
 
 ## Pharmacy sales cooldown slice
 

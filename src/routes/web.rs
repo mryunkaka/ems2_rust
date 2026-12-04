@@ -1,9 +1,10 @@
 use laravel::http::middleware::PreventRequestForgery;
+use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_pin, account_profile, auth, frontend, leave_requests, medical_center_pulls, pharmacy_quiz, pharmacy_sales,
-    profile_documents, registration,
+    account_pin, account_profile, auth, frontend, heartbeat, leave_requests, medical_center_pulls, pharmacy_quiz,
+    pharmacy_sales, profile_documents, registration,
 };
 
 pub fn routes(route: &mut Router) {
@@ -104,6 +105,9 @@ pub fn routes(route: &mut Router) {
     route.get("/auth/register.php", frontend::registration);
     route.get("/auth/csrf-token", frontend::csrf_token);
     route.get("/auth/check_session.php", auth::check_session);
+    route
+        .get("/actions/heartbeat.php", heartbeat::show)
+        .middleware(Throttle::per_minute(120).bucket("pharmacy-heartbeat"));
     route
         .get("/actions/get_farmasi_deadline.php", frontend::farmasi_deadline)
         .middleware(crate::http::middleware::redirect_unauthenticated);

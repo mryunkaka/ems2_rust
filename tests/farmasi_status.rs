@@ -553,6 +553,65 @@ async fn status_auto_offlines_expired_shift_and_records_one_activity(app: Applic
     Ok(())
 }
 
+#[laravel::test(app = farmasi_test_app)]
+async fn heartbeat_reports_only_online_farmasi_sessions_as_active(app: Application) -> laravel::Result<()> {
+    create_fixtures().await?;
+
+    app.get("/actions/heartbeat.php")
+        .await
+        .assert_json(serde_json::json!({ "active": false }));
+
+    laravel::db::query!("INSERT INTO user_farmasi_status (user_id, status) VALUES (42, 'offline')")
+        .insert()
+        .await?;
+    app.get("/actions/heartbeat.php")
+        .acting_as(&user())
+        .await
+        .assert_json(serde_json::json!({ "active": false }));
+    let offline_activity_is_null =
+        laravel::db::query!("SELECT last_activity_at IS NULL FROM user_farmasi_status WHERE user_id = 42")
+            .scalar::<i64>()
+            .await?
+            .unwrap_or_default();
+    assert_eq!(offline_activity_is_null, 1);
+
+    laravel::db::query!("UPDATE user_farmasi_status SET status = 'online' WHERE user_id = 42")
+        .update()
+        .await?;
+    let response = app.get("/actions/heartbeat.php").acting_as(&user()).await;
+    response.assert_ok();
+    let payload = response.json();
+    assert_eq!(payload["active"], true);
+    assert!(payload["time"].as_str().is_some_and(|time| time.len() == 19));
+    let online_activity = laravel::db::query!(
+        "SELECT DATE_FORMAT(last_activity_at, '%Y-%m-%d %H:%i:%s') FROM user_farmasi_status WHERE user_id = 42"
+    )
+    .scalar::<String>()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(online_activity, payload["time"].as_str().unwrap_or_default());
+
+    Ok(())
+}
+
+#[laravel::test(app = farmasi_test_app)]
+async fn heartbeat_limits_each_user_to_120_requests_per_minute(app: Application) -> laravel::Result<()> {
+    create_fixtures().await?;
+    laravel::db::query!("INSERT INTO user_farmasi_status (user_id, status) VALUES (42, 'online')")
+        .insert()
+        .await?;
+
+    for _ in 0..120 {
+        app.get("/actions/heartbeat.php").acting_as(&user()).await.assert_ok();
+    }
+    app.get("/actions/heartbeat.php")
+        .acting_as(&user())
+        .await
+        .assert_status(429);
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn status_requires_an_authenticated_session(app: Application) {
     app.get("/actions/get_farmasi_status.php")

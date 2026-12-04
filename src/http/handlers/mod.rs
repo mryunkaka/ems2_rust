@@ -2,6 +2,7 @@ pub mod account_pin;
 pub mod account_profile;
 pub mod auth;
 pub mod frontend;
+pub mod heartbeat;
 pub mod leave_requests;
 pub mod medical_center_pulls;
 pub mod pharmacy_quiz;
