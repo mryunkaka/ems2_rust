@@ -131,11 +131,11 @@ fn LoginPage() -> Element {
                             inputmode: "numeric",
                             autocapitalize: "off",
                             autocorrect: "off",
-                            autocomplete: "current-password",
+                            // This is a numeric PIN, not a saved account password. Avoid
+                            // browser password-manager autofill replacing it with text.
+                            autocomplete: "off",
                             required: true,
                             maxlength: "4",
-                            pattern: "[0-9]{4}",
-                            title: "Masukkan tepat 4 angka.",
                             value: "{pin.read()}",
                             oninput: move |event| {
                                 pin.set(numeric_pin(&event.value()));
@@ -196,9 +196,7 @@ fn RegistrationPage() -> Element {
                                 inputmode: "numeric",
                                 autocapitalize: "off",
                                 autocorrect: "off",
-                                autocomplete: "new-password",
-                                pattern: "[0-9]{4}",
-                                title: "Masukkan tepat 4 angka.",
+                                autocomplete: "off",
                                 value: "{pin.read()}",
                                 oninput: move |event| {
                                     pin.set(numeric_pin(&event.value()));
