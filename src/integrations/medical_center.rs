@@ -1,12 +1,177 @@
 use laravel::http::client;
 use laravel::time::ExactDuration;
 use serde_json::Value;
+use std::collections::HashMap;
 use std::collections::HashSet;
 use std::io;
 use url::Url;
 
 mod normalize;
 pub use normalize::{NormalizedRecord, normalize_record};
+
+#[derive(Clone, laravel::db::FromRow)]
+struct LocalStaff {
+    id: i64,
+    full_name: String,
+    citizen_id: Option<String>,
+}
+
+/// Resolve remote staff identities against Roxwood user_rh entries and enrich
+/// normalized server-side values before a mirror writer stores them.
+pub async fn resolve_local_staff_batch(records: &mut [NormalizedRecord]) -> laravel::Result<()> {
+    let mut cache = HashMap::new();
+    for record in records {
+        resolve_one_record(record, &mut cache).await?;
+    }
+    Ok(())
+}
+
+async fn resolve_one_record(
+    record: &mut NormalizedRecord,
+    cache: &mut HashMap<(String, String), Option<LocalStaff>>,
+) -> laravel::Result<()> {
+    let mut team = record.remote_team.as_array().cloned().unwrap_or_default();
+    let mut team_matches = Vec::with_capacity(team.len());
+    for member in &mut team {
+        let person_value = member.clone();
+        let local = find_local_staff(&person_value, cache).await?;
+        let (remote_name, _, _) = normalize::person_identifiers(&person_value);
+        let mut member_object = member.as_object().cloned().unwrap_or_default();
+        if !member.is_object() {
+            member_object.insert("remote_name".to_owned(), Value::String(remote_name.clone()));
+        }
+        if let Some(local) = &local {
+            member_object.insert("local_id".to_owned(), serde_json::json!(local.id));
+            member_object.insert("local_name".to_owned(), Value::String(local.full_name.clone()));
+            member_object.insert(
+                "local_citizen_id".to_owned(),
+                Value::String(local.citizen_id.clone().unwrap_or_default()),
+            );
+        } else {
+            member_object.insert("local_id".to_owned(), Value::Null);
+            member_object.insert("local_name".to_owned(), Value::String(String::new()));
+            member_object.insert("unmapped".to_owned(), Value::Bool(true));
+        }
+        *member = Value::Object(member_object);
+        team_matches.push((remote_name, local));
+    }
+    record.remote_team = Value::Array(team.clone());
+
+    let dpjp_local = find_local_staff(&record.remote_dpjp, cache).await?;
+    if let (Some(local), Some(object)) = (&dpjp_local, record.remote_dpjp.as_object_mut()) {
+        object.insert("local_id".to_owned(), serde_json::json!(local.id));
+        object.insert("local_name".to_owned(), Value::String(local.full_name.clone()));
+        object.insert(
+            "local_citizen_id".to_owned(),
+            Value::String(local.citizen_id.clone().unwrap_or_default()),
+        );
+    }
+
+    let mut assistant_values = record.remote_assistants.as_object().cloned().unwrap_or_default();
+    let mut assistant_ids = Vec::new();
+    for (_, assistant) in assistant_values.iter_mut() {
+        let mut local = find_local_staff(assistant, cache).await?;
+        let (remote_name, _, _) = normalize::person_identifiers(assistant);
+        if local.is_none() && !remote_name.is_empty() {
+            local = team_matches
+                .iter()
+                .find(|(team_name, _staff)| !team_name.is_empty() && team_name.eq_ignore_ascii_case(&remote_name))
+                .and_then(|(_, staff)| staff.clone());
+        }
+        if let Some(local) = local {
+            if local.id > 0 && !assistant_ids.contains(&local.id) {
+                assistant_ids.push(local.id);
+            }
+            if let Some(object) = assistant.as_object_mut() {
+                object.insert("local_id".to_owned(), serde_json::json!(local.id));
+                object.insert("local_name".to_owned(), Value::String(local.full_name.clone()));
+                object.insert(
+                    "local_citizen_id".to_owned(),
+                    Value::String(local.citizen_id.unwrap_or_default()),
+                );
+                object.remove("unmapped");
+            }
+        }
+    }
+    record.remote_assistants = Value::Object(assistant_values.clone());
+
+    let mut creator_local = find_local_staff(&record.remote_creator, cache).await?;
+    if creator_local.is_none() {
+        creator_local = find_local_staff(&record.remote_first_responder, cache).await?;
+    }
+    set_column(&mut record.columns, "remote_team_json", Value::Array(team));
+    set_column(&mut record.columns, "remote_dpjp_json", record.remote_dpjp.clone());
+    set_column(
+        &mut record.columns,
+        "remote_assistants_json",
+        Value::Object(assistant_values),
+    );
+    set_column(
+        &mut record.columns,
+        "doctor_id",
+        dpjp_local
+            .as_ref()
+            .map(|staff| serde_json::json!(staff.id))
+            .unwrap_or(Value::Null),
+    );
+    set_column(
+        &mut record.columns,
+        "assistant_id",
+        assistant_ids
+            .first()
+            .map(|id| serde_json::json!(id))
+            .unwrap_or(Value::Null),
+    );
+    set_column(
+        &mut record.columns,
+        "created_by",
+        creator_local
+            .map(|staff| serde_json::json!(staff.id))
+            .unwrap_or(Value::Null),
+    );
+    set_column(
+        &mut record.columns,
+        "remote_local_assistant_ids",
+        serde_json::json!(assistant_ids),
+    );
+    Ok(())
+}
+
+async fn find_local_staff(
+    value: &Value,
+    cache: &mut HashMap<(String, String), Option<LocalStaff>>,
+) -> laravel::Result<Option<LocalStaff>> {
+    let (_, citizen_id, staff_id) = normalize::person_identifiers(value);
+    let mut ids = [citizen_id, staff_id]
+        .into_iter()
+        .map(|value| value.trim().to_ascii_uppercase())
+        .filter(|value| !value.is_empty())
+        .collect::<Vec<_>>();
+    ids.sort();
+    ids.dedup();
+    if ids.is_empty() {
+        return Ok(None);
+    }
+    let cache_key = (ids[0].clone(), ids.get(1).cloned().unwrap_or_default());
+    if let Some(found) = cache.get(&cache_key) {
+        return Ok(found.clone());
+    }
+    let id_a = ids.first().cloned().unwrap_or_default();
+    let id_b = ids.get(1).cloned().unwrap_or_default();
+    let rows = laravel::db::query!(
+        "SELECT id, full_name, citizen_id FROM user_rh WHERE UPPER(TRIM(citizen_id)) IN ({id_a}, {id_b}) AND COALESCE(NULLIF(LOWER(TRIM(unit_code)), ''), 'roxwood') = 'roxwood'"
+    )
+    .select_as::<LocalStaff>()
+    .await
+    .map_err(|_| laravel::Error::new(500, io::Error::other("Medical Center staff lookup failed.")))?;
+    let found = if rows.len() == 1 { rows.into_iter().next() } else { None };
+    cache.insert(cache_key, found.clone());
+    Ok(found)
+}
+
+fn set_column(columns: &mut serde_json::Map<String, Value>, key: &str, value: Value) {
+    columns.insert(key.to_owned(), value);
+}
 
 #[derive(Clone)]
 pub struct MedicalCenterApiConfig {

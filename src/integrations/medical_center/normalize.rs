@@ -15,6 +15,8 @@ pub struct NormalizedRecord {
     pub remote_dpjp: Value,
     pub remote_assistants: Value,
     pub remote_payload: Value,
+    pub remote_creator: Value,
+    pub remote_first_responder: Value,
 }
 
 pub fn normalize_record(record: &Value) -> NormalizedRecord {
@@ -32,6 +34,8 @@ pub fn normalize_record(record: &Value) -> NormalizedRecord {
         record.get("tindakan"),
         record.get("operation"),
     ]);
+    let team_details = object_or_json(details.get("tim"));
+    let team_details_value = Value::Object(team_details.clone());
     let details_value = Value::Object(details.clone());
     let patient_value = Value::Object(patient.clone());
     let operation_value = Value::Object(operation.clone());
@@ -53,7 +57,7 @@ pub fn normalize_record(record: &Value) -> NormalizedRecord {
     let supporting_value = Value::Object(supporting.clone());
     let team_value =
         first_present(&[record.get("members"), details.get("tim"), details.get("members")]).unwrap_or(&Value::Null);
-    let team = team_value.as_array().cloned().unwrap_or_default();
+    let team = values_as_array(team_value);
     let mut dpjp = first_present(&[
         record.get("dpjp"),
         details.get("dpjp"),
@@ -67,21 +71,23 @@ pub fn normalize_record(record: &Value) -> NormalizedRecord {
         details.get("doctor"),
         record.get("dpjp_name"),
         details.get("dpjp_name"),
+        team_details.get("dokter_dpjp"),
+        team_details.get("doctor_dpjp"),
+        team_details.get("dokter"),
+        team_details.get("doctor"),
+        team_details.get("dpjp_name"),
     ])
     .cloned()
     .unwrap_or(Value::Null);
     let mut assistants = Map::new();
 
-    if let Some(team_details) = details.get("tim").and_then(Value::as_object) {
-        for key in ["asisten_1", "asisten_2", "asisten_3", "asisten_4", "asisten_5"] {
-            if let Some(value) = nonempty(team_details.get(key)) {
-                assistants.insert(key.to_owned(), value.clone());
-            }
+    for key in ["asisten_1", "asisten_2", "asisten_3", "asisten_4", "asisten_5"] {
+        if let Some(value) = nonempty(team_details.get(key)) {
+            assistants.insert(key.to_owned(), value.clone());
         }
     }
     let details_object = Value::Object(details.clone());
-    let team_object = details.get("tim").cloned().unwrap_or(Value::Null);
-    for source in [record, &details_object, &team_object] {
+    for source in [record, &details_object, &team_details_value] {
         for key in ["assistants", "asisten", "assistant"] {
             let Some(value) = source.get(key).filter(|value| !value.is_null() && *value != "") else {
                 continue;
@@ -172,6 +178,7 @@ pub fn normalize_record(record: &Value) -> NormalizedRecord {
         &vitals_value,
         &history_value,
         &supporting_value,
+        &team_details_value,
     ];
     let fields = normalize_columns(NormalizationParts {
         record,
@@ -185,6 +192,27 @@ pub fn normalize_record(record: &Value) -> NormalizedRecord {
         dpjp: &dpjp,
         assistants: &assistants,
     });
+    let remote_creator = first_present(&[
+        record.get("creator"),
+        record.get("created_by"),
+        record.get("created_by_name"),
+        record.get("input_by"),
+        record.get("input_by_name"),
+        record.get("diinput_oleh"),
+        record.get("entered_by"),
+        record.get("author"),
+        details.get("creator"),
+        details.get("created_by"),
+        details.get("created_by_name"),
+        details.get("input_by"),
+        details.get("input_by_name"),
+        details.get("diinput_oleh"),
+        details.get("entered_by"),
+        details.get("author"),
+    ])
+    .cloned()
+    .unwrap_or(Value::Null);
+    let remote_first_responder = team_details.get("first_responder").cloned().unwrap_or(Value::Null);
 
     let assistants = assistants
         .into_iter()
@@ -213,6 +241,8 @@ pub fn normalize_record(record: &Value) -> NormalizedRecord {
         remote_dpjp: normalize_person_value(&dpjp),
         remote_assistants: Value::Object(assistants),
         remote_payload: record.clone(),
+        remote_creator,
+        remote_first_responder,
     }
 }
 
@@ -230,8 +260,8 @@ fn person(value: &Value) -> Person {
         &[value, nested.unwrap_or(&Value::Null)],
         &["name", "full_name", "nama", "staff_name", "nama_staff", "remote_name"],
     );
-    let mut citizen_id = text(value.get("citizen_id"));
-    let mut staff_id = first_path_text(&[value], &["staff_id", "kode_medis"]);
+    let mut citizen_id = first_path_text(&[value], &["citizen_id", "remote_citizen_id"]);
+    let mut staff_id = first_path_text(&[value], &["staff_id", "kode_medis", "remote_staff_id"]);
     if let Some(nested) = nested {
         if citizen_id.is_empty() {
             citizen_id = text(nested.get("citizen_id"));
@@ -246,6 +276,11 @@ fn person(value: &Value) -> Person {
         staff_id,
         remote_id: value.get("id").cloned().unwrap_or(Value::Null),
     }
+}
+
+pub(super) fn person_identifiers(value: &Value) -> (String, String, String) {
+    let person = person(value);
+    (person.name, person.citizen_id, person.staff_id)
 }
 
 fn normalize_person_value(value: &Value) -> Value {
@@ -992,6 +1027,18 @@ fn object_or_json(value: Option<&Value>) -> Map<String, Value> {
     }
 }
 
+fn values_as_array(value: &Value) -> Vec<Value> {
+    match value {
+        Value::Array(values) => values.clone(),
+        Value::Object(values) => values.values().cloned().collect(),
+        Value::String(encoded) => serde_json::from_str::<Value>(encoded)
+            .ok()
+            .map(|value| values_as_array(&value))
+            .unwrap_or_default(),
+        _ => Vec::new(),
+    }
+}
+
 fn first_object(values: &[Option<&Value>]) -> Map<String, Value> {
     values
         .iter()
@@ -1127,6 +1174,19 @@ mod tests {
         }));
         assert_eq!(mapped.columns["patient_dob"], serde_json::Value::Null);
         assert_eq!(mapped.columns["remote_sync_state"], "needs_review");
+    }
+
+    #[test]
+    fn decodes_json_string_team_details_and_text_members() {
+        let mapped = normalize_record(&json!({
+            "id":"safe-91",
+            "medical_details":"{\"tim\":\"{\\\"asisten_1\\\":{\\\"name\\\":\\\"Synthetic Assistant\\\",\\\"citizen_id\\\":\\\"ASSIST-1\\\"},\\\"first_responder\\\":{\\\"name\\\":\\\"Synthetic Creator\\\",\\\"citizen_id\\\":\\\"CREATOR-1\\\"}}\",\"pasien\":{\"nama_pasien\":\"Synthetic Patient\"}}"
+        }));
+        assert_eq!(
+            mapped.remote_assistants["asisten_1"]["remote_name"],
+            "Synthetic Assistant"
+        );
+        assert_eq!(mapped.remote_first_responder["citizen_id"], "CREATOR-1");
     }
 
     #[test]
