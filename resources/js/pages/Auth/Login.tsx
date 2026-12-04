@@ -1,4 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
+import { Button } from '../../components/Button';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
@@ -125,15 +126,15 @@ export default function Login({
                             >
                                 Batal
                             </a>
-                            <button
+                            <Button
                                 type="button"
+                                variant="warning"
                                 onClick={() =>
                                     router.post('/auth/login_process.php', { force_login: '1', login_unit: unit })
                                 }
-                                className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-bold text-white"
                             >
                                 Lanjutkan di perangkat ini
-                            </button>
+                            </Button>
                         </div>
                     </div>
                 )}
@@ -164,23 +165,16 @@ export default function Login({
                             className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 font-normal"
                         />
                     </label>
-                    <button
-                        disabled={form.processing}
-                        className="w-full rounded-xl bg-emerald-700 px-4 py-3 font-bold text-white disabled:opacity-60"
-                    >
+                    <Button type="submit" disabled={form.processing} size="lg" fullWidth>
                         {form.processing ? 'Memeriksa…' : 'Masuk'}
-                    </button>
+                    </Button>
                 </form>
                 {!showRegister ? (
                     <p className="mt-5 text-center text-sm text-slate-600">
                         Belum punya akun?{' '}
-                        <button
-                            type="button"
-                            onClick={() => setShowRegister(true)}
-                            className="font-semibold text-sky-700"
-                        >
+                        <Button type="button" variant="link" onClick={() => setShowRegister(true)}>
                             Daftar pegawai
-                        </button>
+                        </Button>
                     </p>
                 ) : (
                     <form onSubmit={submitRegistration} className="mt-8 space-y-4 border-t border-slate-200 pt-6">
@@ -333,8 +327,10 @@ export default function Login({
                                 </div>
                             ))}
                             {registration.data.academy_doc_name.length < 10 && (
-                                <button
+                                <Button
                                     type="button"
+                                    variant="link"
+                                    size="sm"
                                     onClick={() => {
                                         registration.setData('academy_doc_name', [
                                             ...registration.data.academy_doc_name,
@@ -345,25 +341,17 @@ export default function Login({
                                             null,
                                         ]);
                                     }}
-                                    className="text-sm font-semibold text-sky-700"
                                 >
                                     + Tambah file lainnya
-                                </button>
+                                </Button>
                             )}
                         </div>
-                        <button
-                            disabled={registration.processing}
-                            className="w-full rounded-xl bg-emerald-700 px-4 py-3 font-bold text-white disabled:opacity-60"
-                        >
+                        <Button type="submit" disabled={registration.processing} size="lg" fullWidth>
                             {registration.processing ? 'Menyimpan…' : 'Daftar'}
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setShowRegister(false)}
-                            className="w-full text-sm font-semibold text-sky-700"
-                        >
+                        </Button>
+                        <Button type="button" variant="link" fullWidth onClick={() => setShowRegister(false)}>
                             Kembali ke login
-                        </button>
+                        </Button>
                     </form>
                 )}
             </section>

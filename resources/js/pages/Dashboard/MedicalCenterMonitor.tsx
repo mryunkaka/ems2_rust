@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import { Button } from '../../components/Button';
 
 type Run = {
     status: string;
@@ -67,13 +68,14 @@ export default function MedicalCenterMonitor({ monitoringAvailable, latest, stat
                             {({ processing }) => (
                                 <>
                                     <input type="hidden" name="action" value="manual_pull" />
-                                    <button
+                                    <Button
                                         type="submit"
                                         disabled={processing || !monitoringAvailable}
-                                        className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                        variant="secondary"
+                                        size="sm"
                                     >
                                         {processing ? 'Menarik data…' : 'Jalankan GET pull'}
-                                    </button>
+                                    </Button>
                                 </>
                             )}
                         </Form>

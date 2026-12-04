@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { Link } from '@inertiajs/react';
+import { Button } from '../components/Button';
 
 type Props = {
     user: {
@@ -23,12 +24,9 @@ export default function Dashboard({ user, canViewMedicalCenterMonitor, cutiInfo 
                         <p className="text-sm font-semibold uppercase tracking-widest text-sky-700">EMS2</p>
                         <h1 className="mt-2 text-3xl font-bold">Selamat datang, {user.name}</h1>
                     </div>
-                    <button
-                        onClick={() => router.post('/auth/logout.php')}
-                        className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50"
-                    >
+                    <Button onClick={() => router.post('/auth/logout.php')} variant="outline" size="sm">
                         Keluar
-                    </button>
+                    </Button>
                 </header>
                 {cutiInfo?.onCuti && (
                     <p role="status" className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
