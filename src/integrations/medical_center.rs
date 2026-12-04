@@ -1,5 +1,5 @@
 use laravel::http::client;
-use laravel::time::ExactDuration;
+use laravel::time::{ExactDuration, ToSpan};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -201,6 +201,29 @@ pub struct FetchResult {
     pub records: Vec<Value>,
     pub pages: u32,
     pub last_page: u32,
+}
+
+pub async fn pull_snapshot() -> laravel::Result<ImportReport> {
+    let report = laravel::cache::lock("medical-center:pull", 2.hours())?
+        .get(pull_snapshot_unlocked)
+        .await?;
+    report.ok_or_else(|| laravel::Error::new(409, io::Error::other("Medical Center pull is already running.")))
+}
+
+async fn pull_snapshot_unlocked() -> laravel::Result<ImportReport> {
+    let config = MedicalCenterApiConfig::configured();
+    let fetched = match fetch_all(&config).await {
+        Ok(fetched) => fetched,
+        Err(_) => {
+            record_fetch_failure(0, 0).await?;
+            return Err(laravel::Error::new(
+                502,
+                io::Error::other("Medical Center pull failed; details redacted."),
+            ));
+        }
+    };
+    let normalized = fetched.records.iter().map(normalize_record).collect();
+    import_records(fetched.pages, normalized).await
 }
 
 pub fn validate_endpoint(value: &str) -> laravel::Result<Url> {

@@ -1,8 +1,9 @@
 use super::{NormalizedRecord, resolve_local_staff_batch};
 use laravel::db::{self, sqlx::AssertSqlSafe};
+use laravel::time::{Dates, ToSpan};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 const PROVIDER: &str = "medical_center";
 const HOSPITAL: &str = "roxwood";
@@ -96,6 +97,27 @@ struct MissingMirror {
     remote_record_id: String,
 }
 
+#[derive(Clone, laravel::db::FromRow)]
+struct DisciplinaryRecord {
+    record_code: Option<String>,
+    patient_name: Option<String>,
+    doctor_id: Option<i64>,
+    assistant_id: Option<i64>,
+    operasi_type: Option<String>,
+    created_at: Option<String>,
+}
+
+#[derive(Clone, laravel::db::FromRow)]
+struct DisciplinaryCase {
+    id: i64,
+}
+
+#[derive(Clone, laravel::db::FromRow)]
+struct ValidationQueueSettings {
+    is_enabled: bool,
+    ai_max_queue_size: Option<i64>,
+}
+
 /// Store one fully fetched upstream snapshot. All mirror changes, including
 /// delete-missing, share one database transaction. The caller must only pass a
 /// FetchResult returned after every upstream page has been validated.
@@ -125,9 +147,11 @@ pub async fn import_records(pages_fetched: u32, mut records: Vec<NormalizedRecor
             .transaction(async |tx| {
                 transaction_stage.store(2, std::sync::atomic::Ordering::Relaxed);
                 ensure_tables(tx).await?;
+                transaction_stage.store(4, std::sync::atomic::Ordering::Relaxed);
+                report.records_deleted = delete_missing(tx, &seen).await?;
                 for record in &records {
                     transaction_stage.store(3, std::sync::atomic::Ordering::Relaxed);
-                    if import_one(tx, record, &now).await? {
+                    if import_one(tx, record, &now, &transaction_stage).await? {
                         report.records_stored = report.records_stored.saturating_add(1);
                     } else {
                         report.records_skipped = report.records_skipped.saturating_add(1);
@@ -136,8 +160,6 @@ pub async fn import_records(pages_fetched: u32, mut records: Vec<NormalizedRecor
                         report.status = "needs_review".to_owned();
                     }
                 }
-                transaction_stage.store(4, std::sync::atomic::Ordering::Relaxed);
-                report.records_deleted = delete_missing(tx, &seen).await?;
                 transaction_stage.store(5, std::sync::atomic::Ordering::Relaxed);
                 write_sync_run_in_transaction(tx, &report, &started_at, &jakarta_now()).await?;
                 Ok(())
@@ -164,6 +186,22 @@ pub async fn import_records(pages_fetched: u32, mut records: Vec<NormalizedRecor
                     3 => "record upsert",
                     4 => "delete-missing cleanup",
                     5 => "sync-run audit",
+                    6 => "assistant linkage",
+                    7 => "disciplinary reduction request setup",
+                    8 => "disciplinary reduction table check",
+                    9 => "disciplinary request column check",
+                    10 => "disciplinary medical record lookup",
+                    11 => "disciplinary assistant lookup",
+                    12 => "disciplinary active staff lookup",
+                    13 => "disciplinary points lookup",
+                    14 => "disciplinary case lookup",
+                    15 => "disciplinary request insert",
+                    16 => "integration row lookup",
+                    17 => "integration row write",
+                    18 => "medical mirror lookup",
+                    19 => "duplicate event check",
+                    20 => "medical mirror write",
+                    21 => "medical mirror confirmation",
                     _ => "unknown import phase",
                 }
             )),
@@ -209,7 +247,9 @@ async fn import_one(
     tx: &mut laravel::db::AnyTransaction<'_>,
     record: &NormalizedRecord,
     now: &str,
+    failure_stage: &std::sync::atomic::AtomicU8,
 ) -> laravel::Result<bool> {
+    failure_stage.store(16, std::sync::atomic::Ordering::Relaxed);
     let id = record.remote_id.trim();
     let payload = serde_json::to_string(&record.remote_payload)
         .map_err(|_| laravel::Error::new(500, std::io::Error::other("Medical Center payload encoding failed.")))?;
@@ -228,6 +268,7 @@ async fn import_one(
     .select_one_as::<ExistingMirror>()
     .await?
     .is_some();
+    failure_stage.store(17, std::sync::atomic::Ordering::Relaxed);
     let payload_value = Value::String(payload.clone());
     if integration_exists {
         db::query!(
@@ -241,16 +282,19 @@ async fn import_one(
         ).insert().await?;
     }
 
+    failure_stage.store(18, std::sync::atomic::Ordering::Relaxed);
     let mirror = db::query!(
         tx,
         "SELECT id FROM medical_records WHERE source_provider = {PROVIDER} AND source_hospital = {HOSPITAL} AND remote_record_id = {id} LIMIT 1"
     )
     .select_one_as::<ExistingMirror>()
     .await?;
+    let mirror_was_created = mirror.is_none();
     if mirror.is_none()
         && patient_name.as_deref().is_some_and(|name| !name.is_empty())
         && let Some(event_at) = event_at.as_deref()
     {
+        failure_stage.store(19, std::sync::atomic::Ordering::Relaxed);
         let operation_type = column_text(&record.columns, "operasi_type").unwrap_or_else(|| "minor".to_owned());
         let duplicate = db::query!(
             tx,
@@ -261,6 +305,7 @@ async fn import_one(
         }
     }
 
+    failure_stage.store(20, std::sync::atomic::Ordering::Relaxed);
     let mut values = Vec::with_capacity(MIRROR_COLUMNS.len());
     for column in MIRROR_COLUMNS {
         let value = match *column {
@@ -325,6 +370,7 @@ async fn import_one(
         execute_dynamic(tx, sql, &values, false).await?;
     }
 
+    failure_stage.store(21, std::sync::atomic::Ordering::Relaxed);
     let mirror = db::query!(
         tx,
         "SELECT id FROM medical_records WHERE source_provider = {PROVIDER} AND source_hospital = {HOSPITAL} AND remote_record_id = {id} LIMIT 1"
@@ -332,9 +378,231 @@ async fn import_one(
     .select_one_as::<ExistingMirror>()
     .await?
     .ok_or_else(|| laravel::Error::new(500, std::io::Error::other("Medical Center mirror id was not found.")))?;
+    failure_stage.store(6, std::sync::atomic::Ordering::Relaxed);
     sync_assistants(tx, mirror.id, record).await?;
+    failure_stage.store(7, std::sync::atomic::Ordering::Relaxed);
+    create_disciplinary_reduction_requests(tx, mirror.id, failure_stage).await?;
+    if mirror_was_created && is_recent_event(event_at.as_deref()) {
+        let _ = enqueue_medical_record_validation(tx, mirror.id).await;
+    }
 
     Ok(true)
+}
+
+async fn enqueue_medical_record_validation(
+    tx: &mut laravel::db::AnyTransaction<'_>,
+    medical_record_id: i64,
+) -> laravel::Result<()> {
+    let table_count: i64 = db::query!(
+        tx,
+        "SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('system_ai_request_queue', 'system_ai_settings', 'medical_record_validation_findings')"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    if table_count != 3 {
+        return Ok(());
+    }
+    let severity_count: i64 = db::query!(
+        tx,
+        "SELECT COUNT(*) AS total FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'medical_record_validation_findings' AND column_name = 'severity'"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    if severity_count == 0 {
+        return Ok(());
+    }
+
+    let requester: Option<i64> = db::query!(
+        tx,
+        "SELECT id FROM user_rh WHERE is_active = 1 AND LOWER(REPLACE(division, ' ', '')) = 'medicalaffair' ORDER BY id LIMIT 1"
+    )
+    .scalar()
+    .await?;
+    let Some(requester_id) = requester.filter(|id| *id > 0) else {
+        return Ok(());
+    };
+    let settings = db::query!(
+        tx,
+        "SELECT is_enabled, ai_max_queue_size FROM system_ai_settings ORDER BY id LIMIT 1"
+    )
+    .select_one_as::<ValidationQueueSettings>()
+    .await?;
+    let Some(settings) = settings.filter(|settings| settings.is_enabled) else {
+        return Ok(());
+    };
+    let queued_count: i64 = db::query!(
+        tx,
+        "SELECT COUNT(*) AS total FROM system_ai_request_queue WHERE status = 'queued'"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    if queued_count >= settings.ai_max_queue_size.unwrap_or(50) {
+        return Ok(());
+    }
+
+    let dedupe_key = format!("medical-record-validation-v2:{medical_record_id}");
+    let dedupe_hash = hex_sha256(dedupe_key.as_bytes());
+    let references_json = serde_json::json!({
+        "requester_id": requester_id,
+        "record_id": medical_record_id,
+    })
+    .to_string();
+    let job_type = "medical_record_validation";
+    let feature_label = "Validasi awal rekam medis";
+    db::query!(
+        tx,
+        "INSERT IGNORE INTO system_ai_request_queue (job_type, requester_id, feature_label, references_json, status, dedupe_key, active_dedupe_key) VALUES ({job_type}, {requester_id}, {feature_label}, {references_json}, 'queued', {dedupe_hash}, {dedupe_hash})"
+    )
+    .insert()
+    .await?;
+    Ok(())
+}
+
+async fn create_disciplinary_reduction_requests(
+    tx: &mut laravel::db::AnyTransaction<'_>,
+    medical_record_id: i64,
+    failure_stage: &std::sync::atomic::AtomicU8,
+) -> laravel::Result<()> {
+    failure_stage.store(8, std::sync::atomic::Ordering::Relaxed);
+    let table_count: i64 = db::query!(
+        tx,
+        "SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('disciplinary_cases', 'disciplinary_point_reduction_requests', 'disciplinary_point_reductions')"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    if table_count != 3 {
+        return Ok(());
+    }
+    failure_stage.store(9, std::sync::atomic::Ordering::Relaxed);
+    let request_column_count: i64 = db::query!(
+        tx,
+        "SELECT COUNT(*) AS total FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'disciplinary_point_reduction_requests' AND column_name = 'medical_record_id'"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    if request_column_count == 0 {
+        return Ok(());
+    }
+
+    failure_stage.store(10, std::sync::atomic::Ordering::Relaxed);
+    let record = db::query!(
+        tx,
+        "SELECT record_code, patient_name, doctor_id, assistant_id, operasi_type, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at FROM medical_records WHERE id = {medical_record_id} LIMIT 1"
+    )
+    .select_one_as::<DisciplinaryRecord>()
+    .await?;
+    let Some(record) = record else {
+        return Ok(());
+    };
+
+    let operation_tier = if record
+        .operasi_type
+        .as_deref()
+        .unwrap_or("minor")
+        .eq_ignore_ascii_case("major")
+    {
+        "major"
+    } else {
+        "minor"
+    };
+    let mut participants = BTreeMap::new();
+    if let Some(doctor_id) = record.doctor_id.filter(|id| *id > 0) {
+        let reduction_points = if operation_tier == "major" { 10 } else { 8 };
+        participants.insert(doctor_id, (format!("dpjp_{operation_tier}"), reduction_points, "DPJP"));
+    }
+
+    failure_stage.store(11, std::sync::atomic::Ordering::Relaxed);
+    let assistants = db::query!(
+        tx,
+        "SELECT assistant_user_id FROM medical_record_assistants WHERE medical_record_id = {medical_record_id} ORDER BY sort_order ASC, id ASC"
+    )
+    .select_as::<(i64,)>()
+    .await?;
+    let mut assistant_ids = assistants
+        .into_iter()
+        .map(|row| row.0)
+        .filter(|id| *id > 0)
+        .collect::<Vec<_>>();
+    if assistant_ids.is_empty() {
+        assistant_ids.extend(record.assistant_id.filter(|id| *id > 0));
+    }
+    assistant_ids.sort_unstable();
+    assistant_ids.dedup();
+    for assistant_id in assistant_ids {
+        participants.insert(
+            assistant_id,
+            (
+                format!("assistant_{operation_tier}"),
+                if operation_tier == "major" { 6 } else { 4 },
+                "Asisten",
+            ),
+        );
+    }
+
+    let record_code = record
+        .record_code
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| format!("#{medical_record_id}"));
+    let patient_name = record
+        .patient_name
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "-".to_owned());
+    let activity_date = record
+        .created_at
+        .as_deref()
+        .and_then(|value| value.get(..10))
+        .filter(|value| value.as_bytes().get(4) == Some(&b'-') && value.as_bytes().get(7) == Some(&b'-'))
+        .map(str::to_owned)
+        .unwrap_or_else(jakarta_today);
+
+    for (subject_user_id, (reduction_type, reduction_points, role)) in participants {
+        failure_stage.store(12, std::sync::atomic::Ordering::Relaxed);
+        let active_user: i64 = db::query!(
+            tx,
+            "SELECT COUNT(*) AS total FROM user_rh WHERE id = {subject_user_id} AND is_active = 1"
+        )
+        .scalar()
+        .await?
+        .unwrap_or_default();
+        if active_user == 0 {
+            continue;
+        }
+
+        failure_stage.store(13, std::sync::atomic::Ordering::Relaxed);
+        let active_points: i64 = db::query!(
+            tx,
+            "SELECT COALESCE((SELECT SUM(total_points) FROM disciplinary_cases WHERE subject_user_id = {subject_user_id}), 0) - COALESCE((SELECT SUM(reduction_points) FROM disciplinary_point_reductions WHERE subject_user_id = {subject_user_id}), 0) AS total"
+        )
+        .scalar()
+        .await?
+        .unwrap_or_default();
+        if active_points <= 0 {
+            continue;
+        }
+
+        failure_stage.store(14, std::sync::atomic::Ordering::Relaxed);
+        let related_case = db::query!(
+            tx,
+            "SELECT id FROM disciplinary_cases WHERE subject_user_id = {subject_user_id} ORDER BY case_date DESC, id DESC LIMIT 1"
+        )
+        .select_one_as::<DisciplinaryCase>()
+        .await?;
+        let related_case_id = related_case.map(|case| case.id);
+        let notes = format!("Otomatis dari rekam medis {record_code} | Pasien: {patient_name} | Peran: {role}");
+        failure_stage.store(15, std::sync::atomic::Ordering::Relaxed);
+        db::query!(
+            tx,
+            "INSERT IGNORE INTO disciplinary_point_reduction_requests (medical_record_id, subject_user_id, related_case_id, reduction_type, reduction_points, activity_date, notes, submitted_by) VALUES ({medical_record_id}, {subject_user_id}, {related_case_id}, {reduction_type}, {reduction_points}, {activity_date}, {notes}, {subject_user_id})"
+        )
+        .insert()
+        .await?;
+    }
+    Ok(())
 }
 
 async fn sync_assistants(
@@ -489,12 +757,28 @@ fn column_text(columns: &Map<String, Value>, key: &str) -> Option<String> {
 }
 
 fn jakarta_now() -> String {
-    let offset = time::UtcOffset::from_hms(7, 0, 0).unwrap_or(time::UtcOffset::UTC);
-    let now = time::OffsetDateTime::now_utc().to_offset(offset);
-    let formatted = now
-        .format(&time::format_description::well_known::Rfc3339)
-        .unwrap_or_default();
-    formatted.get(..19).unwrap_or_default().replace('T', " ")
+    laravel::now()
+        .in_tz("Asia/Jakarta")
+        .map(|now| now.format("%Y-%m-%d %H:%M:%S"))
+        .unwrap_or_else(|_| laravel::now().format("%Y-%m-%d %H:%M:%S"))
+}
+
+fn jakarta_today() -> String {
+    jakarta_now().chars().take(10).collect()
+}
+
+fn is_recent_event(event_at: Option<&str>) -> bool {
+    let Some(event_at) = event_at else {
+        return false;
+    };
+    let Ok(now) = laravel::now().in_tz("Asia/Jakarta") else {
+        return false;
+    };
+    let Ok(cutoff) = now.minus(7.days()).in_tz("Asia/Jakarta") else {
+        return false;
+    };
+    let event_at = event_at.trim();
+    event_at >= cutoff.format("%Y-%m-%d %H:%M:%S").as_str() && event_at <= now.format("%Y-%m-%d %H:%M:%S").as_str()
 }
 
 fn hex_sha256(bytes: &[u8]) -> String {

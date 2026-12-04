@@ -92,3 +92,18 @@ async fn executive_can_view_monitor_but_other_divisions_cannot(app: Application)
         .await
         .assert_forbidden();
 }
+
+#[laravel::test]
+async fn manual_pull_requires_an_authenticated_authorized_user(app: Application) {
+    app.post("/dashboard/medical_center_records_monitor.php")
+        .form(serde_json::json!({ "action": "manual_pull" }))
+        .await
+        .assert_redirect_contains("/auth/login.php");
+
+    let other = user("General Staff", "General Affair");
+    app.post("/dashboard/medical_center_records_monitor.php")
+        .acting_as(&other)
+        .form(serde_json::json!({ "action": "manual_pull" }))
+        .await
+        .assert_forbidden();
+}

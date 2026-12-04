@@ -4,7 +4,7 @@ EMS2 is being migrated from its PHP application to a Rust backend built with Lar
 
 ## Migration status
 
-This repository currently contains the Laravel for Rust scaffold, MySQL configuration, a schema-only baseline from the isolated EMS2 dump restore, and the Programmer Roxwood identity predicate. The feature inventory is not audited end-to-end and the application is not feature-complete or production-ready. Track the per-file work in [`docs/migration/EMS2_FEATURE_MATRIX.tsv`](docs/migration/EMS2_FEATURE_MATRIX.tsv) and the evidence/pending gates in [`docs/migration/EMS2_AUDIT.md`](docs/migration/EMS2_AUDIT.md).
+This repository contains partial Rust implementations for EMS2 authentication/session foundations and the Medical Center monitor/pull flow, alongside the MySQL schema baseline and Programmer Roxwood invariant. The 356-file feature inventory is not audited end-to-end; most features remain pending or partial, and the application is not feature-complete or production-ready. Track the per-file work in [`docs/migration/EMS2_FEATURE_MATRIX.tsv`](docs/migration/EMS2_FEATURE_MATRIX.tsv) and the evidence/pending gates in [`docs/migration/EMS2_AUDIT.md`](docs/migration/EMS2_AUDIT.md).
 
 The restored schema is documented in [`docs/migration/EMS2_SCHEMA_BASELINE.md`](docs/migration/EMS2_SCHEMA_BASELINE.md). No row data is in this repository. Local data-derived row counts and table checksums must remain access-restricted and outside Git.
 
