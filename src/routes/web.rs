@@ -1,7 +1,7 @@
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, frontend, medical_center_pulls, registration};
+use crate::http::handlers::{auth, frontend, medical_center_pulls, pharmacy_sales, registration};
 
 pub fn routes(route: &mut Router) {
     route.redirect("/", "/auth/login.php");
@@ -28,6 +28,7 @@ pub fn routes(route: &mut Router) {
     route.post("/actions/confirm_farmasi_online.php", frontend::confirm_farmasi_online);
     route.post("/actions/set_farmasi_offline.php", frontend::set_farmasi_offline);
     route.post("/actions/auto_offline_farmasi.php", frontend::auto_offline_farmasi);
+    route.post("/actions/delete_pharmacy_sales.php", pharmacy_sales::destroy);
     route.post("/auth/login_process.php", auth::login);
     route.post("/auth/register_process.php", registration::store);
     route.get("/api/ui/dashboard", frontend::dashboard_data);

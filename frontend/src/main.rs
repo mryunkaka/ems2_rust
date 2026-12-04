@@ -453,6 +453,15 @@ mod pharmacy_ui_tests {
 fn PharmacyRecapPage() -> Element {
     let online = use_resource(|| load_json::<Vec<OnlineMedic>>("/actions/get_online_medics.php"));
     let sales = use_resource(load_pharmacy_sales);
+    let csrf_token = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
     let error = page_message("ems2-error");
     let status = page_message("ems2-status");
 
@@ -548,7 +557,10 @@ fn PharmacyRecapPage() -> Element {
                         p { class: "notice notice--error", role: "alert", "Riwayat transaksi belum dapat dimuat." }
                     }
                     if let Some(Ok(data)) = sales.read().as_ref() {
-                        PharmacySalesList { data: data.clone() }
+                        PharmacySalesList {
+                            data: data.clone(),
+                            csrf_token: csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default(),
+                        }
                     }
                 }
                 section { class: "pharmacy-online",
@@ -580,7 +592,7 @@ fn PharmacyRecapPage() -> Element {
 }
 
 #[component]
-fn PharmacySalesList(data: PharmacySalesData) -> Element {
+fn PharmacySalesList(data: PharmacySalesData, csrf_token: String) -> Element {
     let total_sales = data.sales.iter().map(|sale| sale.price).sum::<i64>();
     rsx! {
         div { class: "pharmacy-sales-summary",
@@ -591,25 +603,40 @@ fn PharmacySalesList(data: PharmacySalesData) -> Element {
         if data.sales.is_empty() {
             p { class: "notice notice--warning", role: "status", "Belum ada transaksi pada rentang ini." }
         } else {
-            div { class: "pharmacy-sales-table-wrap",
-                table { class: "pharmacy-sales-table",
-                    thead { tr {
-                        th { "Waktu" }
-                        th { "Citizen ID konsumen" }
-                        th { "Petugas" }
-                        th { "Paket" }
-                        th { "BD / IF / PK" }
-                        th { "Harga" }
-                    } }
-                    tbody {
-                        for sale in &data.sales {
-                            tr { key: "{sale.id}",
-                                td { "{sale.created_at}" }
-                                td { "{sale.consumer_name}" }
-                                td { "{sale.medic_name} · {sale.medic_jabatan}" }
-                                td { "{sale.package_name}" }
-                                td { "{sale.qty_bandage} / {sale.qty_ifaks} / {sale.qty_painkiller}" }
-                                td { "{rupiah(sale.price)}" }
+            form { method: "post", action: "/actions/delete_pharmacy_sales.php",
+                onsubmit: move |event| {
+                    let confirmed = web_sys::window()
+                        .and_then(|window| window.confirm_with_message("Hapus transaksi yang dipilih? Penghapusan tidak dapat dibatalkan.").ok())
+                        .unwrap_or(false);
+                    if !confirmed {
+                        event.prevent_default();
+                    }
+                },
+                input { name: "_token", r#type: "hidden", value: "{csrf_token}" }
+                p { class: "content-copy", "Pilih transaksi untuk dihapus. Sistem hanya menghapus transaksi atas nama akun aktif dalam unit yang sedang dibuka." }
+                Button { button_type: "submit", variant: ButtonVariant::Destructive, disabled: csrf_token.is_empty(), "Hapus transaksi terpilih" }
+                div { class: "pharmacy-sales-table-wrap",
+                    table { class: "pharmacy-sales-table",
+                        thead { tr {
+                            th { "Pilih" }
+                            th { "Waktu" }
+                            th { "Citizen ID konsumen" }
+                            th { "Petugas" }
+                            th { "Paket" }
+                            th { "BD / IF / PK" }
+                            th { "Harga" }
+                        } }
+                        tbody {
+                            for sale in &data.sales {
+                                tr { key: "{sale.id}",
+                                    td { input { name: "sale_ids[]", r#type: "checkbox", value: "{sale.id}", "aria-label": "Pilih transaksi {sale.id}" } }
+                                    td { "{sale.created_at}" }
+                                    td { "{sale.consumer_name}" }
+                                    td { "{sale.medic_name} · {sale.medic_jabatan}" }
+                                    td { "{sale.package_name}" }
+                                    td { "{sale.qty_bandage} / {sale.qty_ifaks} / {sale.qty_painkiller}" }
+                                    td { "{rupiah(sale.price)}" }
+                                }
                             }
                         }
                     }
