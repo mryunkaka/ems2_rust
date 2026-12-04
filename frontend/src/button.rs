@@ -54,6 +54,7 @@ pub fn Button(
     #[props(default)] disabled: bool,
     #[props(default)] full_width: bool,
     #[props(default = "button")] button_type: &'static str,
+    #[props(default)] onclick: Option<EventHandler<MouseEvent>>,
     children: Element,
 ) -> Element {
     let full_class = if full_width { " ru-button--full" } else { "" };
@@ -62,6 +63,11 @@ pub fn Button(
             class: "ru-button ru-button--{variant.class()} ru-button--{size.class()}{full_class}",
             r#type: button_type,
             disabled,
+            onclick: move |event| {
+                if let Some(onclick) = onclick {
+                    onclick.call(event);
+                }
+            },
             {children}
         }
     }

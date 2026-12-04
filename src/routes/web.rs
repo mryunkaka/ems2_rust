@@ -1,16 +1,27 @@
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, frontend, medical_center_pulls, pharmacy_sales, registration};
+use crate::http::handlers::{auth, frontend, medical_center_pulls, pharmacy_quiz, pharmacy_sales, registration};
 
 pub fn routes(route: &mut Router) {
-    route.redirect("/", "/auth/login.php");
+    route.redirect("/", "/dioxus/");
     route.redirect("/dioxus/dioxus", "/dioxus/");
     // Dioxus serves the same Rust/WASM shell at its base URL so browser refreshes
     // and Cloudflare tunnel requests do not fall through to the 404 handler.
     route.get("/dioxus/", async || {
         crate::http::handlers::frontend::shell(None, None, None)
     });
+    // Clean Rust/Dioxus page URLs are primary; legacy .php paths below remain
+    // as compatibility aliases for bookmarks and integrations.
+    route.get("/login", auth::show_login_clean);
+    route.get("/register", frontend::registration);
+    route.post("/login/process", auth::login);
+    route.post("/register/process", registration::store);
+    route.get("/logout", auth::logout);
+    route.post("/logout", auth::logout);
+    route.get("/dashboard", frontend::dashboard);
+    route.get("/pharmacy/recap", frontend::pharmacy_recap);
+    route.get("/medical-center/monitor", frontend::medical_center_monitor);
     route.get("/auth/login.php", auth::show_login);
     route.get("/auth/register.php", frontend::registration);
     route.get("/auth/csrf-token", frontend::csrf_token);
@@ -35,6 +46,9 @@ pub fn routes(route: &mut Router) {
     route.post("/actions/auto_offline_farmasi.php", frontend::auto_offline_farmasi);
     route.post("/actions/delete_pharmacy_sales.php", pharmacy_sales::destroy);
     route.post("/actions/store_pharmacy_sale.php", pharmacy_sales::store);
+    route.get("/actions/get_farmasi_quiz_state.php", pharmacy_quiz::state);
+    route.post("/actions/submit_farmasi_quiz_answer.php", pharmacy_quiz::submit);
+    route.post("/actions/finish_farmasi_quiz_session.php", pharmacy_quiz::finish);
     route.post("/auth/login_process.php", auth::login);
     route.post("/auth/register_process.php", registration::store);
     route.get("/api/ui/dashboard", frontend::dashboard_data);

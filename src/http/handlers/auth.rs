@@ -36,6 +36,14 @@ fn default_unit() -> String {
 
 #[laravel::auth::page(login)]
 pub async fn show_login(Query(query): Query<LoginQuery>, session: Session) -> Html {
+    login_page(query, session)
+}
+
+pub async fn show_login_clean(Query(query): Query<LoginQuery>, session: Session) -> Html {
+    login_page(query, session)
+}
+
+fn login_page(query: LoginQuery, session: Session) -> Html {
     let confirm = query.confirm.as_deref() == Some("1");
     if !confirm {
         session.forget("pending_login_user_id");
@@ -117,7 +125,7 @@ pub(crate) async fn user_is_on_cuti(user_id: i64) -> laravel::Result<bool> {
 
 pub async fn login(auth: Auth<User>, session: Session, input: ValidRequest<LoginInput>) -> laravel::Result<Redirect> {
     let (form, request) = input.into_parts();
-    let login_url = format!("/auth/login.php?unit={}", normalize_unit(&form.login_unit));
+    let login_url = format!("/login?unit={}", normalize_unit(&form.login_unit));
     let forcing = form.force_login.as_deref() == Some("1");
     let user = if forcing {
         let pending_user_id: Option<i64> = session.get("pending_login_user_id");
@@ -133,11 +141,10 @@ pub async fn login(auth: Auth<User>, session: Session, input: ValidRequest<Login
         .select_one_as()
         .await?;
         let Some(user) = user else {
-            return Ok(Redirect::to(format!(
-                "/auth/login.php?unit={}",
-                pending_unit.as_deref().unwrap_or("roxwood")
-            ))
-            .with("error", "Akun tidak lagi aktif."));
+            return Ok(
+                Redirect::to(format!("/login?unit={}", pending_unit.as_deref().unwrap_or("roxwood")))
+                    .with("error", "Akun tidak lagi aktif."),
+            );
         };
         user
     } else {
@@ -183,7 +190,7 @@ pub async fn login(auth: Auth<User>, session: Session, input: ValidRequest<Login
     };
 
     let account_unit = normalize_unit(user.unit_code.as_deref().unwrap_or(&form.login_unit));
-    let account_login_url = format!("/auth/login.php?unit={account_unit}");
+    let account_login_url = format!("/login?unit={account_unit}");
 
     if !user.is_verified {
         return Ok(Redirect::to(account_login_url).with("error", "Akun belum diverifikasi"));
@@ -204,7 +211,7 @@ pub async fn login(auth: Auth<User>, session: Session, input: ValidRequest<Login
     if active_tokens > 0 && !forcing {
         session.put("pending_login_user_id", user.id);
         session.put("pending_login_unit", account_unit);
-        return Ok(Redirect::to(format!("/auth/login.php?confirm=1&unit={account_unit}")));
+        return Ok(Redirect::to(format!("/login?confirm=1&unit={account_unit}")));
     }
 
     laravel::db::query!("DELETE FROM remember_tokens WHERE user_id = {user_id}")
@@ -230,9 +237,9 @@ pub async fn login(auth: Auth<User>, session: Session, input: ValidRequest<Login
         .unwrap_or_else(|| {
             session.forget("auth_intended_url");
             if normalize_position(user.position.as_deref()) == "trainee" {
-                "/dashboard/index.php".to_owned()
+                "/dashboard".to_owned()
             } else {
-                "/dashboard/rekap_farmasi.php".to_owned()
+                "/pharmacy/recap".to_owned()
             }
         });
     session.forget("auth_intended_url");
@@ -364,7 +371,7 @@ pub async fn logout(auth: Auth<User>) -> laravel::Result<Redirect> {
             .await?;
     }
     auth.logout().await?;
-    Ok(Redirect::to(format!("/auth/login.php?unit={unit}"))
+    Ok(Redirect::to(format!("/login?unit={unit}"))
         .with("success", "Anda berhasil logout")
         .without_cookie("remember_login"))
 }

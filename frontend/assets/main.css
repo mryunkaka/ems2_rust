@@ -590,6 +590,127 @@ body {
     margin-top: 14px;
 }
 
+.pharmacy-quiz-panel {
+    margin: 28px 0;
+    padding: 20px;
+    border: 1px solid #d8e4ed;
+    border-radius: 16px;
+    background: linear-gradient(145deg, #f8fcff, #fff 62%);
+}
+
+.quiz-season {
+    display: inline-flex;
+    align-items: center;
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: #e0f2fe;
+    color: #075985;
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.quiz-question-card,
+.quiz-summary-card,
+.quiz-side-card {
+    padding: 18px;
+    border: 1px solid #dce7ed;
+    border-radius: 14px;
+    background: #fff;
+}
+
+.quiz-meta-row,
+.quiz-action-row,
+.quiz-list-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: #526273;
+    font-size: 13px;
+}
+
+.quiz-question-card h3 {
+    margin: 18px 0;
+    color: #132a3a;
+    font-size: 20px;
+    line-height: 1.45;
+}
+
+.quiz-option-list {
+    display: grid;
+    gap: 9px;
+}
+
+.quiz-option-list .ru-button {
+    justify-content: flex-start;
+    min-height: 46px;
+    text-align: left;
+    white-space: normal;
+}
+
+.quiz-feedback {
+    margin: 16px 0;
+    padding: 13px 15px;
+    border-radius: 11px;
+    line-height: 1.55;
+}
+
+.quiz-feedback p {
+    margin: 5px 0 0;
+}
+
+.quiz-feedback--correct {
+    border: 1px solid #86efac;
+    background: #f0fdf4;
+    color: #166534;
+}
+
+.quiz-feedback--wrong {
+    border: 1px solid #fecaca;
+    background: #fff7f7;
+    color: #991b1b;
+}
+
+.quiz-review-list,
+.quiz-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.quiz-review-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.quiz-side-card h3,
+.quiz-summary-card h3 {
+    margin: 0 0 12px;
+    color: #132a3a;
+}
+
+.quiz-list-row {
+    padding: 9px 0;
+    border-bottom: 1px solid #edf2f5;
+}
+
+.quiz-list-row:last-child {
+    border-bottom: 0;
+}
+
+.quiz-list-row strong {
+    color: #263c4d;
+}
+
+.quiz-summary-card {
+    margin: 14px 0;
+    border-color: #a7f3d0;
+    background: #f0fdf9;
+}
+
 .register-prompt {
     margin: 18px 0 0;
     color: #475569;

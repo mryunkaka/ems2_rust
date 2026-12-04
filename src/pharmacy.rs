@@ -1,6 +1,7 @@
 use laravel::db;
 
 pub mod export;
+pub mod quiz;
 
 #[derive(laravel::db::FromRow)]
 struct ExpiredPharmacyUser {

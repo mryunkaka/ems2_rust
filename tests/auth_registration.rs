@@ -66,7 +66,7 @@ async fn registration_creates_pending_accounts_and_requires_roxwood_identity_doc
             ("unit_code", "roxwood"),
         ])
         .await
-        .assert_redirect_contains("/auth/login.php")
+        .assert_redirect_contains("/login")
         .assert_session_has("error", "KTP dan SKB wajib diunggah untuk Roxwood.");
 
     let before = laravel::db::query!("SELECT COUNT(*) AS total FROM user_rh")
@@ -89,12 +89,10 @@ async fn registration_creates_pending_accounts_and_requires_roxwood_identity_doc
             ("unit_code", "roxwood"),
         ])
         .await;
-    response
-        .assert_redirect_to("/auth/login.php?unit=roxwood")
-        .assert_session_has(
-            "success",
-            "Registrasi berhasil. Akun menunggu verifikasi dan aktivasi manager sebelum bisa login.",
-        );
+    response.assert_redirect_to("/login?unit=roxwood").assert_session_has(
+        "success",
+        "Registrasi berhasil. Akun menunggu verifikasi dan aktivasi manager sebelum bisa login.",
+    );
 
     let account = laravel::db::query!(
         "SELECT full_name, pin, position, division, role, batch, citizen_id, no_hp_ic AS phone, jenis_kelamin AS gender, unit_code, kode_nomor_induk_rs AS staff_code, file_ktp, file_skb, is_verified, is_active FROM user_rh WHERE citizen_id = 'SYNTH-REG-001'"
@@ -142,7 +140,7 @@ async fn registration_creates_pending_accounts_and_requires_roxwood_identity_doc
             ("unit_code", "roxwood"),
         ])
         .await
-        .assert_redirect_to("/auth/login.php?unit=roxwood")
+        .assert_redirect_to("/login?unit=roxwood")
         .assert_session_has("error", "Citizen ID sudah terdaftar.");
 
     app.post("/auth/register_process.php")
@@ -156,7 +154,7 @@ async fn registration_creates_pending_accounts_and_requires_roxwood_identity_doc
             ("unit_code", "alta"),
         ])
         .await
-        .assert_redirect_to("/auth/login.php?unit=alta");
+        .assert_redirect_to("/login?unit=alta");
     let alta_count = laravel::db::query!(
         "SELECT COUNT(*) AS total FROM user_rh WHERE citizen_id = 'SYNTH-REG-002' AND is_active = 0 AND is_verified = 0"
     )

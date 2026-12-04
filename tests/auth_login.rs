@@ -182,7 +182,7 @@ async fn synthetic_user_can_log_in_and_open_the_protected_dashboard(app: Applica
             "login_unit": "roxwood"
         }))
         .await;
-    login.assert_redirect_to("/dashboard/rekap_farmasi.php");
+    login.assert_redirect_to("/pharmacy/recap");
     login.assert_cookie_present("remember_login");
 
     app.get("/dashboard/index.php")
@@ -197,7 +197,7 @@ async fn synthetic_user_can_log_in_and_open_the_protected_dashboard(app: Applica
     app.post("/auth/logout.php")
         .with_cookies_from(&login)
         .await
-        .assert_redirect_to("/auth/login.php?unit=roxwood")
+        .assert_redirect_to("/login?unit=roxwood")
         .assert_cookie_expired("remember_login");
     let token_count = laravel::db::query!("SELECT COUNT(*) AS total FROM remember_tokens WHERE user_id = {user_id}")
         .scalar::<i64>()
@@ -265,7 +265,7 @@ async fn legacy_get_logout_revokes_the_session_and_remember_token(app: Applicati
     app.get("/auth/logout.php")
         .with_cookies_from(&login)
         .await
-        .assert_redirect_to("/auth/login.php?unit=alta")
+        .assert_redirect_to("/login?unit=alta")
         .assert_cookie_expired("remember_login")
         .assert_guest();
     let token_count: i64 =
@@ -299,7 +299,7 @@ async fn incorrect_pin_does_not_create_an_authenticated_session(app: Application
                 "login_unit": "roxwood"
             }))
             .await
-            .assert_redirect_contains("/auth/login.php");
+            .assert_redirect_contains("/login");
     }
 
     app.post("/auth/login_process.php")
@@ -323,8 +323,33 @@ async fn invalid_pin_format_shows_the_four_digit_requirement(app: Application) {
             "login_unit": "roxwood"
         }))
         .await
-        .assert_redirect_contains("/auth/login.php")
+        .assert_redirect_contains("/login")
         .assert_session_has("error", "PIN harus 4 digit angka.");
+}
+
+#[laravel::test]
+async fn four_digit_pin_preserves_and_accepts_a_leading_zero(app: Application) -> laravel::Result<()> {
+    create_auth_tables().await?;
+    let pin = laravel::hash::make("0420").await?;
+    let full_name = "Synthetic Leading Zero Tester";
+    let role = "Staff";
+    let position = "trainee";
+    laravel::db::query!(
+        "INSERT INTO user_rh (full_name, pin, role, position, is_verified, is_active) VALUES ({full_name}, {pin}, {role}, {position}, 1, 1)"
+    )
+    .insert()
+    .await?;
+
+    app.post("/login/process")
+        .form(serde_json::json!({
+            "full_name": full_name,
+            "pin": "0420",
+            "login_unit": "roxwood"
+        }))
+        .await
+        .assert_redirect_to("/dashboard")
+        .assert_cookie_present("remember_login");
+    Ok(())
 }
 
 #[laravel::test]
@@ -361,7 +386,7 @@ async fn active_device_token_requires_confirmation_and_force_login_replaces_it(
         }))
         .await;
     pending
-        .assert_redirect_to("/auth/login.php?confirm=1&unit=roxwood")
+        .assert_redirect_to("/login?confirm=1&unit=roxwood")
         .assert_session_has("pending_login_user_id", user_id)
         .assert_guest();
 
@@ -376,7 +401,7 @@ async fn active_device_token_requires_confirmation_and_force_login_replaces_it(
         .form(serde_json::json!({"force_login": "1", "login_unit": "roxwood"}))
         .await;
     forced
-        .assert_redirect_to("/dashboard/index.php")
+        .assert_redirect_to("/dashboard")
         .assert_cookie_present("remember_login");
 
     let active_count = laravel::db::query!(

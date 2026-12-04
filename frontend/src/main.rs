@@ -3,8 +3,8 @@ mod button;
 use button::{Button, ButtonSize, ButtonVariant};
 use dioxus::prelude::*;
 use gloo_net::http::Request;
-use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 fn main() {
@@ -52,10 +52,10 @@ fn App() -> Element {
         .unwrap_or_default();
 
     match pathname.as_str() {
-        "/dashboard/index.php" => rsx! { DashboardPage {} },
-        "/dashboard/rekap_farmasi.php" => rsx! { PharmacyRecapPage {} },
-        "/dashboard/medical_center_records_monitor.php" => rsx! { MedicalCenterMonitorPage {} },
-        "/auth/register.php" => rsx! { RegistrationPage {} },
+        "/dashboard" | "/dashboard/index.php" => rsx! { DashboardPage {} },
+        "/pharmacy/recap" | "/dashboard/rekap_farmasi.php" => rsx! { PharmacyRecapPage {} },
+        "/medical-center/monitor" | "/dashboard/medical_center_records_monitor.php" => rsx! { MedicalCenterMonitorPage {} },
+        "/register" | "/auth/register.php" => rsx! { RegistrationPage {} },
         _ => rsx! { LoginPage {} },
     }
 }
@@ -121,8 +121,8 @@ fn LoginPage() -> Element {
                         h2 { "Perangkat lain terdeteksi" }
                         p { "Akun ini masih aktif di perangkat lain. Jika dilanjutkan, sesi di perangkat sebelumnya akan keluar." }
                         div { class: "confirm-actions",
-                            a { class: "nav-link", href: "/auth/login.php?unit={unit}", "Batal" }
-                            form { method: "post", action: "/auth/login_process.php",
+                            a { class: "nav-link", href: "/login?unit={unit}", "Batal" }
+                            form { method: "post", action: "/login/process",
                                 input { name: "_token", r#type: "hidden", value: "{csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default()}" }
                                 input { name: "force_login", r#type: "hidden", value: "1" }
                                 input { name: "login_unit", r#type: "hidden", value: unit }
@@ -131,7 +131,7 @@ fn LoginPage() -> Element {
                         }
                     }
                 }
-                form { class: "login-form", method: "post", action: "/auth/login_process.php",
+                form { class: "login-form", method: "post", action: "/login/process",
                     input { name: "_token", r#type: "hidden", value: "{csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default()}" }
                     label { class: "field",
                         "Nama lengkap"
@@ -163,7 +163,7 @@ fn LoginPage() -> Element {
                     Button { button_type: "submit", variant: ButtonVariant::Default, size: ButtonSize::Large, full_width: true, "Masuk" }
                 }
                 p { class: "register-prompt", "Belum punya akun? "
-                    a { href: "/auth/register.php?unit={unit}", "Daftar pegawai" }
+                    a { href: "/register?unit={unit}", "Daftar pegawai" }
                 }
             }
         }
@@ -197,7 +197,7 @@ fn RegistrationPage() -> Element {
                 if let Some(message) = &error {
                     p { class: "notice notice--error", role: "alert", "{message}" }
                 }
-                form { class: "registration-form", method: "post", action: "/auth/register_process.php", enctype: "multipart/form-data",
+                form { class: "registration-form", method: "post", action: "/register/process", enctype: "multipart/form-data",
                     input { name: "_token", r#type: "hidden", value: "{csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default()}" }
                     input { name: "unit_code", r#type: "hidden", value: unit }
                     label { class: "field", "Nama lengkap"
@@ -284,7 +284,7 @@ fn RegistrationPage() -> Element {
                         }
                     }
                     div { class: "registration-actions",
-                        a { class: "nav-link", href: "/auth/login.php?unit={unit}", "Kembali ke login" }
+                        a { class: "nav-link", href: "/login?unit={unit}", "Kembali ke login" }
                         Button { button_type: "submit", disabled: !csrf_token.read().as_ref().is_some_and(|token| token.is_ok()), size: ButtonSize::Large, "Daftar" }
                     }
                 }
@@ -352,7 +352,7 @@ fn DashboardPage() -> Element {
                             p { class: "login-eyebrow", "EMS2 • DASHBOARD" }
                             h1 { "Selamat datang, {data.user.name}" }
                         }
-                        form { method: "post", action: "/auth/logout.php",
+                        form { method: "post", action: "/logout",
                             input { name: "_token", r#type: "hidden", value: "{csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default()}" }
                             Button { button_type: "submit", variant: ButtonVariant::Outline, size: ButtonSize::Small, "Keluar" }
                         }
@@ -370,13 +370,13 @@ fn DashboardPage() -> Element {
                     if data.can_view_medical_center_monitor {
                         nav { class: "dashboard-nav", "aria-label": "Dashboard",
                             h2 { "Medis" }
-                            a { class: "nav-link", href: "/dashboard/medical_center_records_monitor.php", "Monitoring Rekam Medis GET" }
+                            a { class: "nav-link", href: "/medical-center/monitor", "Monitoring Rekam Medis GET" }
                         }
                     }
                     if data.can_view_pharmacy_recap {
                         nav { class: "dashboard-nav", "aria-label": "Farmasi",
                             h2 { "Farmasi" }
-                            a { class: "nav-link", href: "/dashboard/rekap_farmasi.php", "Rekap Farmasi" }
+                            a { class: "nav-link", href: "/pharmacy/recap", "Rekap Farmasi" }
                         }
                     }
                 }
@@ -444,6 +444,185 @@ struct PharmacySale {
     qty_painkiller: i32,
 }
 
+#[derive(Clone, Deserialize, PartialEq)]
+struct QuizEnvelope<T> {
+    success: bool,
+    data: Option<T>,
+    error: Option<String>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct QuizState {
+    has_active_session: bool,
+    session: Option<QuizSession>,
+    cooldown: QuizCooldown,
+    slot: QuizSlot,
+    ranking: Vec<QuizScore>,
+    history: Vec<QuizHistory>,
+    personal: QuizScore,
+    week: QuizWeek,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct QuizSession {
+    id: i64,
+    generated_at: String,
+    expires_at: String,
+    total_questions: i32,
+    answered_count: i32,
+    correct_count: i32,
+    wrong_count: i32,
+    pass_minimum: i32,
+    active_index: usize,
+    questions: Vec<QuizQuestion>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct QuizQuestion {
+    session_question_id: i64,
+    question_id: i64,
+    question_order: i32,
+    prompt: String,
+    category: String,
+    option_a: String,
+    option_b: String,
+    option_c: String,
+    option_d: String,
+    option_e: String,
+    correct_option: String,
+    selected_option: Option<String>,
+    is_correct: Option<bool>,
+    explanation: String,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct QuizCooldown {
+    active: bool,
+    next_available_at: String,
+    last_summary: Option<QuizSummary>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct QuizSummary {
+    generated_at: String,
+    expires_at: String,
+    completed_at: Option<String>,
+    score_correct: i32,
+    score_wrong: i32,
+    points: i32,
+    pass_status: String,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct QuizSlot {
+    code: String,
+    label: String,
+    start: String,
+    expires_at: String,
+    next_available_at: String,
+    schedule_text: String,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct QuizScore {
+    user_id: i64,
+    display_name: String,
+    points: i32,
+    correct_answers: i32,
+    wrong_answers: i32,
+    completed_sessions: i32,
+    passed_sessions: i32,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct QuizHistory {
+    season_label: String,
+    week_start: String,
+    week_end: String,
+    winner_user_id: i64,
+    winner_name: String,
+    points: i32,
+    correct_answers: i32,
+    wrong_answers: i32,
+    finalized_at: String,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct QuizWeek {
+    start: String,
+    end: String,
+    label: String,
+}
+
+#[derive(Serialize)]
+struct QuizAnswerInput {
+    session_question_id: i64,
+    selected_option: String,
+}
+
+async fn load_quiz_state() -> Result<QuizState, String> {
+    let response = Request::get("/actions/get_farmasi_quiz_state.php")
+        .send()
+        .await
+        .map_err(|_| "Kuis farmasi belum dapat dimuat.".to_owned())?;
+    let envelope = response
+        .json::<QuizEnvelope<QuizState>>()
+        .await
+        .map_err(|_| "Respons kuis farmasi tidak valid.".to_owned())?;
+    if !envelope.success {
+        return Err(envelope
+            .error
+            .unwrap_or_else(|| "Kuis farmasi belum dapat dimuat.".to_owned()));
+    }
+    envelope
+        .data
+        .ok_or_else(|| "Kuis farmasi belum dapat dimuat.".to_owned())
+}
+
+async fn submit_quiz_answer(csrf: &str, input: &QuizAnswerInput) -> Result<(), String> {
+    let request = Request::post("/actions/submit_farmasi_quiz_answer.php")
+        .header("X-CSRF-Token", csrf)
+        .json(input)
+        .map_err(|_| "Jawaban kuis tidak dapat dikirim.".to_owned())?;
+    let response = request
+        .send()
+        .await
+        .map_err(|_| "Jawaban kuis tidak dapat disimpan.".to_owned())?;
+    let envelope = response
+        .json::<QuizEnvelope<QuizActionResult>>()
+        .await
+        .map_err(|_| "Respons kuis farmasi tidak valid.".to_owned())?;
+    if !envelope.success || envelope.data.and_then(|data| data.state).is_none() {
+        return Err(envelope
+            .error
+            .unwrap_or_else(|| "Jawaban kuis tidak dapat disimpan.".to_owned()));
+    }
+    Ok(())
+}
+
+async fn finish_quiz(csrf: &str) -> Result<(), String> {
+    let response = Request::post("/actions/finish_farmasi_quiz_session.php")
+        .header("X-CSRF-Token", csrf)
+        .send()
+        .await
+        .map_err(|_| "Kuis tidak dapat diakhiri.".to_owned())?;
+    let envelope = response
+        .json::<QuizEnvelope<QuizActionResult>>()
+        .await
+        .map_err(|_| "Respons kuis farmasi tidak valid.".to_owned())?;
+    if !envelope.success || envelope.data.and_then(|data| data.state).is_none() {
+        return Err(envelope
+            .error
+            .unwrap_or_else(|| "Kuis tidak dapat diakhiri.".to_owned()));
+    }
+    Ok(())
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct QuizActionResult {
+    state: Option<QuizState>,
+}
+
 fn rupiah(value: i64) -> String {
     let digits = value.unsigned_abs().to_string();
     let mut grouped = String::new();
@@ -499,7 +678,7 @@ fn PharmacyRecapPage() -> Element {
                         h1 { "Rekap Farmasi" }
                         p { class: "content-copy", "Petugas online dan ringkasan transaksi hari ini." }
                     }
-                    a { class: "nav-link", href: "/dashboard/index.php", "Kembali ke dashboard" }
+                    a { class: "nav-link", href: "/dashboard", "Kembali ke dashboard" }
                 }
                 if let Some(message) = &error {
                     p { class: "notice notice--error", role: "alert", "{message}" }
@@ -524,6 +703,9 @@ fn PharmacyRecapPage() -> Element {
                             csrf_token: csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default(),
                         }
                     }
+                }
+                PharmacyQuizPanel {
+                    csrf_token: csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default(),
                 }
                 section { class: "pharmacy-export",
                     h2 { "Unduh laporan" }
@@ -561,7 +743,7 @@ fn PharmacyRecapPage() -> Element {
                 section { class: "pharmacy-sales",
                     div { class: "content-header",
                         h2 { "Riwayat transaksi" }
-                        form { class: "pharmacy-sales-filter", method: "get", action: "/dashboard/rekap_farmasi.php",
+                        form { class: "pharmacy-sales-filter", method: "get", action: "/pharmacy/recap",
                             label { class: "field", "Rentang tanggal"
                                 select { name: "range",
                                     option { value: "week4", selected: matches!(sales.read().as_ref(), Some(Ok(data)) if data.range == "week4") || sales.read().is_none(), "Minggu berjalan" }
@@ -587,9 +769,9 @@ fn PharmacyRecapPage() -> Element {
                             Button { button_type: "submit", variant: ButtonVariant::Outline, "Terapkan filter" }
                         }
                         if matches!(sales.read().as_ref(), Some(Ok(data)) if data.show_all) {
-                            a { class: "nav-link", href: "/dashboard/rekap_farmasi.php?range=week4", "Hanya transaksi saya" }
+                            a { class: "nav-link", href: "/pharmacy/recap?range=week4", "Hanya transaksi saya" }
                         } else {
-                            a { class: "nav-link", href: "/dashboard/rekap_farmasi.php?range=week4&show_all=1", "Tampilkan semua petugas" }
+                            a { class: "nav-link", href: "/pharmacy/recap?range=week4&show_all=1", "Tampilkan semua petugas" }
                         }
                     }
                     if sales.read().is_none() {
@@ -608,7 +790,7 @@ fn PharmacyRecapPage() -> Element {
                 section { class: "pharmacy-online",
                     div { class: "content-header",
                         h2 { "Petugas medis online" }
-                        a { class: "nav-link", href: "/dashboard/rekap_farmasi.php", "Muat ulang" }
+                        a { class: "nav-link", href: "/pharmacy/recap", "Muat ulang" }
                     }
                     if online.read().is_none() {
                         p { "Memuat status petugas…" }
@@ -722,6 +904,271 @@ fn PharmacySalesEntry(data: PharmacySalesFormData, csrf_token: String) -> Elemen
                 p { class: "content-copy", "Satu Citizen ID hanya dapat memiliki satu transaksi per hari. Batas harian: 30 bandage, 10 IFAKS, dan 10 painkiller." }
                 Button { button_type: "submit", disabled: csrf_token.is_empty(), variant: ButtonVariant::Success, "Simpan transaksi" }
             }
+        }
+    }
+}
+
+#[component]
+fn PharmacyQuizPanel(csrf_token: String) -> Element {
+    let quiz = use_resource(load_quiz_state);
+    let mut busy = use_signal(|| false);
+    let mut message = use_signal(|| None::<String>);
+    let mut review_question = use_signal(|| None::<i64>);
+
+    match quiz.read().as_ref() {
+        None => rsx! { section { class: "pharmacy-quiz-panel", p { "Memuat kuis farmasi…" } } },
+        Some(Err(_)) => rsx! {
+            section { class: "pharmacy-quiz-panel",
+                h2 { "Quiz EMS Mingguan" }
+                p { class: "notice notice--warning", role: "alert", "Kuis belum dapat dimuat. Periksa konfigurasi bank soal dan coba muat ulang halaman." }
+            }
+        },
+        Some(Ok(data)) => {
+            let active = data.session.as_ref();
+            let question = active.and_then(|session| {
+                review_question()
+                    .and_then(|id| session.questions.iter().find(|item| item.session_question_id == id))
+                    .or_else(|| session.questions.get(session.active_index))
+            });
+            let completed = !data.has_active_session;
+            let question_id = question
+                .map(|question| question.session_question_id)
+                .unwrap_or_default();
+            let options = question
+                .map(|question| {
+                    vec![
+                        (
+                            "a".to_owned(),
+                            question.option_a.clone(),
+                            question.selected_option.as_deref() == Some("a"),
+                        ),
+                        (
+                            "b".to_owned(),
+                            question.option_b.clone(),
+                            question.selected_option.as_deref() == Some("b"),
+                        ),
+                        (
+                            "c".to_owned(),
+                            question.option_c.clone(),
+                            question.selected_option.as_deref() == Some("c"),
+                        ),
+                        (
+                            "d".to_owned(),
+                            question.option_d.clone(),
+                            question.selected_option.as_deref() == Some("d"),
+                        ),
+                        (
+                            "e".to_owned(),
+                            question.option_e.clone(),
+                            question.selected_option.as_deref() == Some("e"),
+                        ),
+                    ]
+                })
+                .unwrap_or_default();
+            let quiz_for_action = quiz;
+            let csrf_for_answers = csrf_token.clone();
+            let on_answer = move |option: String| {
+                if busy() {
+                    return;
+                }
+                busy.set(true);
+                message.set(None);
+                let csrf = csrf_for_answers.clone();
+                let mut quiz = quiz_for_action;
+                let mut busy = busy;
+                let mut message = message;
+                let mut review_question = review_question;
+                spawn(async move {
+                    match submit_quiz_answer(
+                        &csrf,
+                        &QuizAnswerInput {
+                            session_question_id: question_id,
+                            selected_option: option,
+                        },
+                    )
+                    .await
+                    {
+                        Ok(()) => {
+                            review_question.set(Some(question_id));
+                            quiz.restart();
+                        }
+                        Err(error) => message.set(Some(error)),
+                    }
+                    busy.set(false);
+                });
+            };
+            rsx! {
+                section { class: "pharmacy-quiz-panel",
+                    header { class: "content-header",
+                        div {
+                            p { class: "login-eyebrow", "FARMASI • PELATIHAN" }
+                            h2 { "Quiz EMS Mingguan" }
+                            p { class: "content-copy", "10 soal per sesi, dua sesi per hari pada pukul 06.00 dan 18.00 WIB." }
+                        }
+                        span { class: "quiz-season", "{data.week.label}" }
+                    }
+                    if let Some(error) = message.read().as_ref() {
+                        p { class: "notice notice--error", role: "alert", "{error}" }
+                    }
+                    if let Some(session) = active {
+                        if let Some(question) = question {
+                            article { class: "quiz-question-card",
+                                div { class: "quiz-meta-row",
+                                    span { "Soal {question.question_order} dari {session.total_questions}" }
+                                    span { "{session.answered_count} terjawab · {data.personal.correct_answers} benar minggu ini" }
+                                }
+                                h3 { "{question.prompt}" }
+                                div { class: "quiz-option-list",
+                                    for option in options {
+                                        QuizOptionButton {
+                                            letter: option.0.clone(),
+                                            text: option.1,
+                                            selected: option.2,
+                                            disabled: question.selected_option.is_some() || busy() || csrf_token.is_empty(),
+                                            on_answer: on_answer.clone(),
+                                        }
+                                    }
+                                }
+                                if let Some(selected) = &question.selected_option {
+                                    div { class: if question.is_correct == Some(true) { "quiz-feedback quiz-feedback--correct" } else { "quiz-feedback quiz-feedback--wrong" },
+                                        strong { if question.is_correct == Some(true) { "Jawaban benar." } else { "Jawaban Anda salah." } }
+                                        p { "Jawaban benar: {question.correct_option.to_uppercase()}. {question.explanation}" }
+                                        p { class: "content-copy", "Pilihan Anda: {selected.to_uppercase()}" }
+                                    }
+                                    Button {
+                                        variant: ButtonVariant::Success,
+                                        onclick: move |_| review_question.set(None),
+                                        if session.answered_count >= session.total_questions { "Lihat hasil" } else { "Lanjutkan ke soal berikutnya" }
+                                    }
+                                } else {
+                                    div { class: "quiz-action-row",
+                                        span { class: "content-copy", "Pilih jawaban untuk melihat pembahasan." }
+                                        Button {
+                                            variant: ButtonVariant::Destructive,
+                                            disabled: busy() || csrf_token.is_empty(),
+                                            onclick: move |_| {
+                                                if busy() { return; }
+                                                busy.set(true);
+                                                message.set(None);
+                                                let csrf = csrf_token.clone();
+                                                let mut quiz = quiz_for_action;
+                                                let mut busy = busy;
+                                                let mut message = message;
+                                                spawn(async move {
+                                                    match finish_quiz(&csrf).await {
+                                                        Ok(()) => { review_question.set(None); quiz.restart(); }
+                                                        Err(error) => message.set(Some(error)),
+                                                    }
+                                                    busy.set(false);
+                                                });
+                                            },
+                                            "Akhiri sesi"
+                                        }
+                                    }
+                                }
+                                if session.answered_count > 0 {
+                                    div { class: "quiz-review-list",
+                                        span { class: "content-copy", "Tinjau jawaban:" }
+                                        for item in &session.questions {
+                                            if item.selected_option.is_some() {
+                                                QuizReviewButton {
+                                                    question_id: item.session_question_id,
+                                                    selected: review_question() == Some(item.session_question_id),
+                                                    size: ButtonSize::Small,
+                                                    label: format!("Soal {}", item.question_order),
+                                                    on_review: move |id| review_question.set(Some(id)),
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                p { class: "content-copy", "Kategori: {question.category} · Sesi berakhir {session.expires_at}" }
+                            }
+                        } else {
+                            p { class: "notice notice--warning", role: "status", "Belum ada soal pada sesi aktif." }
+                        }
+                    } else {
+                        if let Some(summary) = &data.cooldown.last_summary {
+                            div { class: "quiz-summary-card",
+                                h3 { if summary.pass_status == "passed" { "Sesi selesai · Lulus" } else { "Sesi selesai · Belum lulus" } }
+                                p { "Benar {summary.score_correct} · Salah {summary.score_wrong} · Poin minggu ini {data.personal.points}" }
+                            }
+                        } else {
+                            p { class: "notice notice--warning", role: "status", "Quiz menunggu jadwal sesi berikutnya." }
+                        }
+                        p { class: "content-copy", "{data.slot.schedule_text} Sesi berikutnya: {data.cooldown.next_available_at}" }
+                    }
+                    div { class: "quiz-columns",
+                        section { class: "quiz-side-card",
+                            h3 { "Ranking minggu ini" }
+                            if data.ranking.is_empty() {
+                                p { class: "content-copy", "Belum ada skor minggu ini." }
+                            } else {
+                                for (index, score) in data.ranking.iter().enumerate() {
+                                    div { class: "quiz-list-row", key: "{score.user_id}",
+                                        strong { "#{index + 1} · {score.display_name}" }
+                                        span { "{score.points} pts · {score.completed_sessions} sesi" }
+                                    }
+                                }
+                            }
+                            p { class: "content-copy", "Skor Anda: {data.personal.points} poin · {data.personal.correct_answers} benar · {data.personal.wrong_answers} salah." }
+                        }
+                        section { class: "quiz-side-card",
+                            h3 { "Riwayat season" }
+                            if data.history.is_empty() {
+                                p { class: "content-copy", "Riwayat pemenang muncul setelah minggu berganti." }
+                            } else {
+                                for item in &data.history {
+                                    div { class: "quiz-list-row", key: "{item.week_start}",
+                                        strong { "{item.season_label}" }
+                                        span { "{item.winner_name} · {item.points} pts" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if completed && data.cooldown.last_summary.is_none() {
+                        p { class: "content-copy", "Season berjalan: {data.week.label}" }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn QuizOptionButton(
+    letter: String,
+    text: String,
+    selected: bool,
+    disabled: bool,
+    on_answer: EventHandler<String>,
+) -> Element {
+    let answer = letter.clone();
+    rsx! {
+        Button {
+            variant: if selected { ButtonVariant::Success } else { ButtonVariant::Outline },
+            disabled,
+            onclick: move |_| on_answer.call(answer.clone()),
+            "{letter.to_uppercase()}. {text}"
+        }
+    }
+}
+
+#[component]
+fn QuizReviewButton(
+    question_id: i64,
+    selected: bool,
+    #[props(default)] size: ButtonSize,
+    label: String,
+    on_review: EventHandler<i64>,
+) -> Element {
+    rsx! {
+        Button {
+            variant: if selected { ButtonVariant::Default } else { ButtonVariant::Ghost },
+            size,
+            onclick: move |_| on_review.call(question_id),
+            "{label}"
         }
     }
 }
@@ -841,7 +1288,7 @@ fn MedicalCenterMonitorPage() -> Element {
                             p { class: "content-copy", "Belum ada hasil pull." }
                         }
                     }
-                    a { class: "nav-link", href: "/dashboard/index.php", "Kembali ke dashboard" }
+                    a { class: "nav-link", href: "/dashboard", "Kembali ke dashboard" }
                 }
             }
         },

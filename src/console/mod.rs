@@ -1,10 +1,11 @@
 mod cleanup_farmasi;
 mod cleanup_identity_temp;
 mod expire_leave;
+mod finalize_farmasi_quiz;
 mod inspire;
 mod medical_center_pull;
 
-use laravel::schedule::{self, Schedule};
+use laravel::schedule::{self, Schedule, Weekday};
 use laravel::time::ToSpan;
 
 #[schedule::tasks]
@@ -17,6 +18,10 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .command("farmasi:cleanup")
         .daily_at("17:10")
+        .without_overlapping_for(2.hours());
+    schedule
+        .command("farmasi:quiz-finalize-weekly")
+        .weekly_on(Weekday::Sunday, "23:30")
         .without_overlapping_for(2.hours());
     schedule
         .command("hr:expire-leave")

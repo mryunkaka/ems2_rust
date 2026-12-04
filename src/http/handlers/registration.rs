@@ -55,7 +55,7 @@ struct EncodedUpload {
 
 pub async fn store(input: ValidRequest<RegistrationInput>) -> laravel::Result<Redirect> {
     let (form, _) = input.into_parts();
-    let login_url = format!("/auth/login.php?unit={}", form.unit_code);
+    let login_url = format!("/login?unit={}", form.unit_code);
     let name = medical_base_name(&form.full_name);
     let citizen_id = form.citizen_id.trim().to_owned();
     let phone = form.no_hp_ic.trim().to_owned();
