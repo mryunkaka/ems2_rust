@@ -3,8 +3,8 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_pin, account_profile, auth, frontend, heartbeat, leave_requests, medical_center_pulls, pharmacy_quiz,
-    pharmacy_sales, profile_documents, registration,
+    account_pin, account_profile, auth, frontend, heartbeat, inbox, leave_requests, medical_center_pulls,
+    pharmacy_quiz, pharmacy_sales, profile_documents, registration,
 };
 
 pub fn routes(route: &mut Router) {
@@ -52,6 +52,9 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .post("/account/profile", account_profile::update)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post("/actions/delete_inbox.php", inbox::delete)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/dashboard/pengajuan_cuti_resign.php", leave_requests::page)
