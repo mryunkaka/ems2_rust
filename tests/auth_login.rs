@@ -209,6 +209,34 @@ async fn synthetic_user_can_log_in_and_open_the_protected_dashboard(app: Applica
 }
 
 #[laravel::test]
+async fn trainee_cannot_open_the_pharmacy_recap_page(app: Application) -> laravel::Result<()> {
+    create_auth_tables().await?;
+    let pin = laravel::hash::make("1234").await?;
+    let full_name = "Synthetic Trainee Recap Tester";
+    let role = "Staff";
+    let position = "trainee";
+    laravel::db::query!(
+        "INSERT INTO user_rh (full_name, pin, role, position, is_verified, is_active) VALUES ({full_name}, {pin}, {role}, {position}, 1, 1)"
+    )
+    .insert()
+    .await?;
+
+    let login = app
+        .post("/auth/login_process.php")
+        .form(serde_json::json!({
+            "full_name": full_name,
+            "pin": "1234",
+            "login_unit": "roxwood"
+        }))
+        .await;
+    app.get("/dashboard/rekap_farmasi.php")
+        .with_cookies_from(&login)
+        .await
+        .assert_status(403);
+    Ok(())
+}
+
+#[laravel::test]
 async fn legacy_get_logout_revokes_the_session_and_remember_token(app: Application) -> laravel::Result<()> {
     create_auth_tables().await?;
     let pin = laravel::hash::make("7531").await?;

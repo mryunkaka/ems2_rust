@@ -53,6 +53,7 @@ fn App() -> Element {
 
     match pathname.as_str() {
         "/dashboard/index.php" => rsx! { DashboardPage {} },
+        "/dashboard/rekap_farmasi.php" => rsx! { PharmacyRecapPage {} },
         "/dashboard/medical_center_records_monitor.php" => rsx! { MedicalCenterMonitorPage {} },
         "/auth/register.php" => rsx! { RegistrationPage {} },
         _ => rsx! { LoginPage {} },
@@ -279,6 +280,7 @@ fn RegistrationPage() -> Element {
 struct DashboardData {
     user: DashboardUser,
     can_view_medical_center_monitor: bool,
+    can_view_pharmacy_recap: bool,
     cuti_info: Option<CutiInfo>,
 }
 
@@ -353,9 +355,164 @@ fn DashboardPage() -> Element {
                             a { class: "nav-link", href: "/dashboard/medical_center_records_monitor.php", "Monitoring Rekam Medis GET" }
                         }
                     }
+                    if data.can_view_pharmacy_recap {
+                        nav { class: "dashboard-nav", "aria-label": "Farmasi",
+                            h2 { "Farmasi" }
+                            a { class: "nav-link", href: "/dashboard/rekap_farmasi.php", "Rekap Farmasi" }
+                        }
+                    }
                 }
             }
         },
+    }
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct OnlineMedic {
+    medic_name: String,
+    medic_role_label: String,
+    medic_division_label: String,
+    medic_position_label: String,
+    medic_batch: Option<i32>,
+    total_transaksi: u64,
+    total_pendapatan: i64,
+    bonus_40: i64,
+    total_transaksi_semua: u64,
+    weekly_transaksi: u64,
+    current_online_text: String,
+    join_duration_text: String,
+}
+
+fn rupiah(value: i64) -> String {
+    let digits = value.unsigned_abs().to_string();
+    let mut grouped = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index) % 3 == 0 {
+            grouped.push('.');
+        }
+        grouped.push(digit);
+    }
+    if value < 0 { format!("-Rp {grouped}") } else { format!("Rp {grouped}") }
+}
+
+#[cfg(test)]
+mod pharmacy_ui_tests {
+    use super::rupiah;
+
+    #[test]
+    fn formats_rupiah_with_indonesian_grouping() {
+        assert_eq!(rupiah(0), "Rp 0");
+        assert_eq!(rupiah(1_250_000), "Rp 1.250.000");
+        assert_eq!(rupiah(-42), "-Rp 42");
+    }
+}
+
+#[component]
+fn PharmacyRecapPage() -> Element {
+    let online = use_resource(|| load_json::<Vec<OnlineMedic>>("/actions/get_online_medics.php"));
+    let error = page_message("ems2-error");
+    let status = page_message("ems2-status");
+
+    rsx! {
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page",
+            section { class: "content-card pharmacy-page",
+                header { class: "content-header",
+                    div {
+                        p { class: "login-eyebrow", "OPERASIONAL • FARMASI" }
+                        h1 { "Rekap Farmasi" }
+                        p { class: "content-copy", "Petugas online dan ringkasan transaksi hari ini." }
+                    }
+                    a { class: "nav-link", href: "/dashboard/index.php", "Kembali ke dashboard" }
+                }
+                if let Some(message) = &error {
+                    p { class: "notice notice--error", role: "alert", "{message}" }
+                }
+                if let Some(message) = &status {
+                    p { class: "notice notice--success", role: "status", "{message}" }
+                }
+                section { class: "pharmacy-export",
+                    h2 { "Unduh laporan" }
+                    p { class: "content-copy", "File Excel mengikuti rentang tanggal pilihan. Data seluruh petugas mencakup informasi transaksi sensitif." }
+                    form { class: "pharmacy-export-form", method: "get", action: "/actions/export_rekap_farmasi.php",
+                        input { name: "export", r#type: "hidden", value: "medic" }
+                        label { class: "field", "Rentang tanggal"
+                            select { name: "range",
+                                option { value: "today", "Hari ini" }
+                                option { value: "yesterday", "Kemarin" }
+                                option { value: "last7", "7 hari terakhir" }
+                                option { value: "week1", "Minggu ini" }
+                                option { value: "week2", "Minggu lalu" }
+                                option { value: "week3", "2 minggu lalu" }
+                                option { value: "week4", "3 minggu lalu" }
+                                option { value: "month1", "Bulan ini" }
+                                option { value: "custom", "Rentang khusus" }
+                            }
+                        }
+                        label { class: "field", "Dari tanggal"
+                            input { name: "from", r#type: "date" }
+                        }
+                        label { class: "field", "Sampai tanggal"
+                            input { name: "to", r#type: "date" }
+                        }
+                        Button { button_type: "submit", "Unduh Excel" }
+                    }
+                    form { method: "get", action: "/actions/export_rekap_farmasi.php",
+                        input { name: "export", r#type: "hidden", value: "medic" }
+                        input { name: "show_all", r#type: "hidden", value: "1" }
+                        input { name: "range", r#type: "hidden", value: "today" }
+                        Button { button_type: "submit", variant: ButtonVariant::Outline, "Unduh transaksi semua petugas hari ini" }
+                    }
+                }
+                section { class: "pharmacy-online",
+                    div { class: "content-header",
+                        h2 { "Petugas medis online" }
+                        a { class: "nav-link", href: "/dashboard/rekap_farmasi.php", "Muat ulang" }
+                    }
+                    if online.read().is_none() {
+                        p { "Memuat status petugas…" }
+                    }
+                    if let Some(Err(_)) = online.read().as_ref() {
+                        p { class: "notice notice--error", role: "alert", "Data petugas belum dapat dimuat. Muat ulang halaman." }
+                    }
+                    if let Some(Ok(records)) = online.read().as_ref() {
+                        if records.is_empty() {
+                            p { class: "notice notice--warning", role: "status", "Belum ada petugas yang sedang online." }
+                        } else {
+                            div { class: "pharmacy-medic-list",
+                                for medic in records {
+                                    PharmacyMedicCard { medic: medic.clone() }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn PharmacyMedicCard(medic: OnlineMedic) -> Element {
+    let batch = medic.medic_batch.map(|value| value.to_string()).unwrap_or_else(|| "-".to_owned());
+    rsx! {
+        article { class: "pharmacy-medic-card",
+            div { class: "pharmacy-medic-heading",
+                div {
+                    h3 { "{medic.medic_name}" }
+                    p { "{medic.medic_position_label} • {medic.medic_role_label}" }
+                }
+                span { class: "pharmacy-online-badge", "Online · {medic.current_online_text}" }
+            }
+            p { class: "pharmacy-medic-meta", "{medic.medic_division_label} · Batch {batch} · Bergabung {medic.join_duration_text}" }
+            div { class: "data-grid data-grid--three",
+                DashboardValue { label: "Transaksi hari ini", value: medic.total_transaksi.to_string() }
+                DashboardValue { label: "Pendapatan hari ini", value: rupiah(medic.total_pendapatan) }
+                DashboardValue { label: "Bonus 40%", value: rupiah(medic.bonus_40) }
+                DashboardValue { label: "Transaksi semua", value: medic.total_transaksi_semua.to_string() }
+                DashboardValue { label: "Transaksi minggu ini", value: medic.weekly_transaksi.to_string() }
+            }
+        }
     }
 }
 

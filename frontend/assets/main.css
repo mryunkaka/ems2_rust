@@ -421,6 +421,116 @@ body {
     margin-top: 8px;
 }
 
+.dashboard-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.dashboard-nav h2 {
+    width: 100%;
+    margin: 0;
+    font-size: 16px;
+}
+
+.nav-link {
+    color: #047857;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.nav-link:hover {
+    text-decoration: underline;
+}
+
+.pharmacy-page {
+    width: min(100%, 1100px);
+}
+
+.pharmacy-export,
+.pharmacy-online {
+    margin-top: 28px;
+    padding-top: 22px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.pharmacy-export h2,
+.pharmacy-online h2 {
+    margin: 0;
+    font-size: 20px;
+}
+
+.pharmacy-export-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    align-items: end;
+    gap: 14px;
+    margin: 16px 0;
+}
+
+.pharmacy-export-form .field input,
+.pharmacy-export-form .field select {
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #fff;
+    color: #0f172a;
+    font: inherit;
+    font-weight: 400;
+}
+
+.pharmacy-medic-list {
+    display: grid;
+    gap: 14px;
+    margin-top: 16px;
+}
+
+.pharmacy-medic-card {
+    padding: 18px;
+    border: 1px solid #dbe4e8;
+    border-radius: 14px;
+    background: #fff;
+}
+
+.pharmacy-medic-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.pharmacy-medic-heading h3 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.pharmacy-medic-heading p,
+.pharmacy-medic-meta {
+    margin: 5px 0 0;
+    color: #475569;
+    font-size: 13px;
+}
+
+.pharmacy-online-badge {
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #166534;
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.pharmacy-medic-card .data-grid {
+    margin-top: 14px;
+}
+
 .register-prompt {
     margin: 18px 0 0;
     color: #475569;

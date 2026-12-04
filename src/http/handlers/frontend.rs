@@ -2,7 +2,7 @@ use laravel::auth::Auth;
 use laravel::prelude::*;
 use laravel::view::View;
 
-use crate::authorization::can_view_medical_center_monitor;
+use crate::authorization::{can_access_pharmacy_recap, can_view_medical_center_monitor};
 use crate::models::User;
 use laravel::rate_limit::{self, Limit};
 use std::time::Duration;
@@ -247,11 +247,41 @@ pub async fn medical_center_monitor(
     ))
 }
 
+pub async fn pharmacy_recap(
+    Authenticated(user): Authenticated<User>,
+    session: Session,
+) -> laravel::Result<laravel::view::Html> {
+    if !can_access_pharmacy_recap(user.position.as_deref()) {
+        laravel::abort!(403, "Posisi Trainee tidak dapat mengakses Rekap Farmasi.");
+    }
+    if crate::http::handlers::auth::user_is_on_cuti(user.id).await? {
+        laravel::abort!(403, "Akses Rekap Farmasi ditutup selama masa cuti.");
+    }
+    let has_visit_timestamp: i64 = laravel::db::query!(
+        "SELECT COUNT(*) AS total FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_rh' AND COLUMN_NAME = 'last_farmasi_web_login_at'"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    if has_visit_timestamp > 0 {
+        let user_id = user.id;
+        laravel::db::query!("UPDATE user_rh SET last_farmasi_web_login_at = NOW() WHERE id = {user_id}")
+            .update()
+            .await?;
+    }
+    Ok(shell(
+        session.get("error"),
+        session.get("success"),
+        session.get("status"),
+    ))
+}
+
 pub async fn dashboard_data(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<serde_json::Value>> {
     let unit = crate::http::handlers::auth::normalize_unit(user.unit_code.as_deref().unwrap_or("roxwood"));
     let position = crate::http::handlers::auth::normalize_position(user.position.as_deref());
     let division = crate::http::handlers::auth::resolve_division(user.division.as_deref(), &position);
     let can_view_monitor = can_view_medical_center_monitor(Some(&user.full_name), Some(&division));
+    let can_view_pharmacy_recap = can_access_pharmacy_recap(user.position.as_deref());
     let on_cuti = crate::http::handlers::auth::user_is_on_cuti(user.id).await?;
 
     Ok(Json(serde_json::json!({
@@ -264,6 +294,7 @@ pub async fn dashboard_data(Authenticated(user): Authenticated<User>) -> laravel
             "canViewAllUnits": user.can_view_all_units.unwrap_or(false),
         },
         "canViewMedicalCenterMonitor": can_view_monitor,
+        "canViewPharmacyRecap": can_view_pharmacy_recap && !on_cuti,
         "cutiInfo": if on_cuti { Some(serde_json::json!({
             "onCuti": true,
             "message": "Anda sedang dalam masa cuti. Sistem tetap dapat diakses."

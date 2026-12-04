@@ -32,6 +32,7 @@ pub fn routes(route: &mut Router) {
     route.get("/api/ui/dashboard", frontend::dashboard_data);
     route.get("/api/ui/medical-center-monitor", frontend::medical_center_monitor_data);
     route.get("/dashboard/index.php", frontend::dashboard);
+    route.get("/dashboard/rekap_farmasi.php", frontend::pharmacy_recap);
     route.get(
         "/dashboard/medical_center_records_monitor.php",
         frontend::medical_center_monitor,

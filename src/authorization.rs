@@ -42,9 +42,31 @@ pub fn can_view_medical_center_monitor(full_name: Option<&str>, division: Option
     )
 }
 
+/// EMS2's pharmacy recap is available to every authenticated position except trainees.
+pub fn can_access_pharmacy_recap(position: Option<&str>) -> bool {
+    let normalized = position
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
+    !normalized.is_empty() && !matches!(normalized.as_str(), "trainee" | "training")
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{can_view_medical_center_monitor, is_programmer_roxwood, programmer_has_full_dashboard_access};
+    use super::{
+        can_access_pharmacy_recap, can_view_medical_center_monitor, is_programmer_roxwood,
+        programmer_has_full_dashboard_access,
+    };
+
+    #[test]
+    fn pharmacy_recap_denies_trainees_but_allows_other_positions() {
+        assert!(!can_access_pharmacy_recap(Some("Trainee")));
+        assert!(!can_access_pharmacy_recap(Some(" training ")));
+        assert!(can_access_pharmacy_recap(Some("Medic")));
+        assert!(!can_access_pharmacy_recap(None));
+    }
 
     #[test]
     fn recognizes_the_programmer_account_without_a_title() {
