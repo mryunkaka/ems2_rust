@@ -14,6 +14,7 @@ pub fn routes(route: &mut Router) {
     route.get("/actions/get_fairness_status.php", frontend::farmasi_fairness);
     route.get("/actions/get_farmasi_settings.php", frontend::farmasi_settings);
     route.get("/actions/get_global_cooldown.php", frontend::global_cooldown);
+    route.get("/actions/get_online_medics.php", frontend::online_medics);
     route.post("/auth/login_process.php", auth::login);
     route.post("/auth/register_process.php", registration::store);
     route.get("/api/ui/dashboard", frontend::dashboard_data);

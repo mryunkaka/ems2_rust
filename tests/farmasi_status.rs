@@ -45,13 +45,13 @@ fn user() -> app::models::User {
 }
 
 async fn create_fixtures() -> laravel::Result<()> {
-    laravel::db::query!("DROP TABLE IF EXISTS farmasi_activities, user_farmasi_sessions, user_farmasi_status, farmasi_online_settings, user_rh")
+    laravel::db::query!("DROP TABLE IF EXISTS farmasi_activities, user_farmasi_sessions, user_farmasi_status, farmasi_online_settings, sales, user_rh")
         .update()
         .await?;
-    laravel::db::query!("CREATE TABLE user_rh (id INT NOT NULL PRIMARY KEY, full_name VARCHAR(100) NOT NULL)")
+    laravel::db::query!("CREATE TABLE user_rh (id INT NOT NULL PRIMARY KEY, full_name VARCHAR(100) NOT NULL, role VARCHAR(100) NOT NULL, division VARCHAR(150) NULL, unit_code VARCHAR(20) NULL, can_view_all_units TINYINT(1) NULL, position VARCHAR(100) NULL, batch INT NULL, tanggal_masuk DATE NULL)")
         .update()
         .await?;
-    laravel::db::query!("INSERT INTO user_rh (id, full_name) VALUES (42, 'Synthetic Pharmacy Status Tester')")
+    laravel::db::query!("INSERT INTO user_rh (id, full_name, role, division, unit_code, can_view_all_units, position, batch, tanggal_masuk) VALUES (42, 'Synthetic Pharmacy Status Tester', 'Staff', 'Medis', 'roxwood', 0, 'trainee', 3, '2020-01-01'), (43, 'Synthetic Alta Tester', 'Interviewer & Trainer', 'Medical', 'alta', 0, 'paramedic', 4, '2021-02-03')")
         .insert()
         .await?;
     laravel::db::query!("CREATE TABLE farmasi_online_settings (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, max_duty_minutes INT NULL DEFAULT 0)")
@@ -67,6 +67,9 @@ async fn create_fixtures() -> laravel::Result<()> {
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE farmasi_activities (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, activity_type VARCHAR(50) NOT NULL, medic_user_id INT UNSIGNED NULL, medic_name VARCHAR(255) NOT NULL, description TEXT NOT NULL, created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP)")
+        .update()
+        .await?;
+    laravel::db::query!("CREATE TABLE sales (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, medic_user_id INT NULL, medic_name VARCHAR(100) NOT NULL, unit_code VARCHAR(20) NULL, price INT NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         .update()
         .await?;
     Ok(())
@@ -105,12 +108,55 @@ async fn status_auto_offlines_expired_shift_and_records_one_activity(app: Applic
     .await?
     .unwrap_or_default();
     assert_eq!(activity_count, 1);
+
+    laravel::db::query!("UPDATE farmasi_online_settings SET max_duty_minutes = 60")
+        .update()
+        .await?;
+    laravel::db::query!(
+        "UPDATE user_farmasi_status SET status = 'online', current_session_number = 4 WHERE user_id = 42"
+    )
+    .update()
+    .await?;
+    laravel::db::query!(
+        "INSERT INTO user_farmasi_status (user_id, status, current_session_number) VALUES (43, 'online', 2)"
+    )
+    .insert()
+    .await?;
+    laravel::db::query!("INSERT INTO user_farmasi_sessions (user_id, medic_name, medic_jabatan, session_start, session_number) VALUES (42, 'Synthetic Pharmacy Status Tester', 'trainee', DATE_SUB(NOW(), INTERVAL 120 SECOND), 4), (43, 'Synthetic Alta Tester', 'paramedic', DATE_SUB(NOW(), INTERVAL 240 SECOND), 2)")
+        .insert()
+        .await?;
+    laravel::db::query!("INSERT INTO sales (medic_user_id, medic_name, unit_code, price, created_at) VALUES (42, 'Synthetic Pharmacy Status Tester', 'roxwood', 100, NOW()), (42, 'Synthetic Pharmacy Status Tester', 'roxwood', 50, DATE_SUB(NOW(), INTERVAL 10 DAY)), (43, 'Synthetic Alta Tester', 'alta', 500, NOW())")
+        .insert()
+        .await?;
+
+    let online = app.get("/actions/get_online_medics.php").acting_as(&user()).await;
+    online.assert_ok();
+    let medics = online.json();
+    assert_eq!(medics.as_array().map(Vec::len), Some(1));
+    assert_eq!(medics[0]["user_id"], 42);
+    assert_eq!(medics[0]["medic_role_label"], "Staff");
+    assert_eq!(medics[0]["medic_division_label"], "Medis");
+    assert_eq!(medics[0]["medic_position_label"], "Trainee");
+    assert_eq!(medics[0]["total_transaksi"], 1);
+    assert_eq!(medics[0]["total_transaksi_semua"], 2);
+    assert_eq!(medics[0]["weekly_transaksi"], 1);
+    assert_eq!(medics[0]["total_pendapatan"], 100);
+    assert_eq!(medics[0]["bonus_40"], 40);
+    assert!(
+        medics[0]["current_online_seconds"]
+            .as_i64()
+            .is_some_and(|value| value >= 120)
+    );
+    assert_ne!(medics[0]["join_duration_text"], "-");
     Ok(())
 }
 
 #[laravel::test]
 async fn status_requires_an_authenticated_session(app: Application) {
     app.get("/actions/get_farmasi_status.php")
+        .await
+        .assert_redirect_contains("/auth/login.php");
+    app.get("/actions/get_online_medics.php")
         .await
         .assert_redirect_contains("/auth/login.php");
 }

@@ -39,6 +39,49 @@ struct PharmacySettings {
     updated_at: Option<String>,
 }
 
+#[derive(laravel::db::FromRow)]
+struct OnlineMedicRecord {
+    user_id: i64,
+    medic_name: String,
+    medic_jabatan: Option<String>,
+    medic_role: String,
+    medic_division: Option<String>,
+    medic_batch: Option<i32>,
+    total_transaksi: u64,
+    total_pendapatan: i64,
+    bonus_40: i64,
+    total_transaksi_semua: u64,
+    weekly_transaksi: u64,
+    current_online_seconds: i64,
+    join_duration_text: String,
+}
+
+#[derive(serde::Serialize)]
+struct OnlineMedic {
+    user_id: i64,
+    medic_name: String,
+    medic_jabatan: Option<String>,
+    medic_role: String,
+    medic_division: Option<String>,
+    medic_batch: Option<i32>,
+    total_transaksi: u64,
+    total_pendapatan: i64,
+    bonus_40: i64,
+    total_transaksi_semua: u64,
+    weekly_transaksi: u64,
+    current_online_seconds: i64,
+    current_online_text: String,
+    join_duration_text: String,
+    medic_role_label: String,
+    medic_division_label: String,
+    medic_position_label: String,
+}
+
+#[laravel::query]
+pub struct OnlineMedicsQuery {
+    unit: Option<String>,
+}
+
 pub async fn csrf_token() -> View {
     view("csrf_token", ())
 }
@@ -254,6 +297,175 @@ pub async fn farmasi_status(Authenticated(user): Authenticated<User>) -> Respons
     };
 
     response.with_header("cache-control", "no-store, no-cache, must-revalidate")
+}
+
+pub async fn online_medics(
+    Authenticated(user): Authenticated<User>,
+    Query(query): Query<OnlineMedicsQuery>,
+    session: Session,
+) -> Response {
+    let response = async {
+        crate::pharmacy::auto_offline_expired_sessions(None).await?;
+
+        let user_unit = crate::http::handlers::auth::normalize_unit(user.unit_code.as_deref().unwrap_or("roxwood"));
+        let effective_unit = if user.can_view_all_units.unwrap_or(false) {
+            query
+                .unit
+                .as_deref()
+                .filter(|unit| !unit.is_empty())
+                .map(crate::http::handlers::auth::normalize_unit)
+                .or_else(|| {
+                    session
+                        .get::<String>("ems_active_unit")
+                        .map(|unit| crate::http::handlers::auth::normalize_unit(&unit))
+                })
+                .unwrap_or(user_unit)
+        } else {
+            user_unit
+        };
+        session.put("ems_active_unit", effective_unit);
+
+        let online = laravel::db::query!(
+            "SELECT ufs.user_id, ur.full_name AS medic_name, ur.position AS medic_jabatan, ur.role AS medic_role, ur.division AS medic_division, ur.batch AS medic_batch, COUNT(s.id) AS total_transaksi, COALESCE(SUM(s.price), 0) AS total_pendapatan, FLOOR(COALESCE(SUM(s.price), 0) * 0.4) AS bonus_40, (SELECT COUNT(*) FROM sales WHERE medic_user_id = ufs.user_id AND unit_code = {effective_unit}) AS total_transaksi_semua, (SELECT COUNT(*) FROM sales WHERE medic_user_id = ufs.user_id AND unit_code = {effective_unit} AND created_at >= DATE_FORMAT(NOW(), '%Y-%m-%d 00:00:00') - INTERVAL WEEKDAY(NOW()) DAY AND created_at < DATE_FORMAT(NOW(), '%Y-%m-%d 23:59:59') + INTERVAL (6 - WEEKDAY(NOW())) DAY) AS weekly_transaksi, (SELECT COALESCE(TIMESTAMPDIFF(SECOND, session_start, NOW()), 0) FROM user_farmasi_sessions WHERE user_id = ufs.user_id AND session_end IS NULL ORDER BY session_start DESC LIMIT 1) AS current_online_seconds, CASE WHEN ur.tanggal_masuk IS NULL OR ur.tanggal_masuk > CURDATE() THEN '-' WHEN TIMESTAMPDIFF(MONTH, ur.tanggal_masuk, CURDATE()) >= 1 THEN CONCAT(TIMESTAMPDIFF(MONTH, ur.tanggal_masuk, CURDATE()), ' bulan ', DATEDIFF(CURDATE(), DATE_ADD(ur.tanggal_masuk, INTERVAL TIMESTAMPDIFF(MONTH, ur.tanggal_masuk, CURDATE()) MONTH)), ' hari') WHEN DATEDIFF(CURDATE(), ur.tanggal_masuk) >= 1 THEN CONCAT(DATEDIFF(CURDATE(), ur.tanggal_masuk), ' hari') ELSE CONCAT(HOUR(NOW()), ' jam') END AS join_duration_text FROM user_farmasi_status ufs JOIN user_rh ur ON ur.id = ufs.user_id LEFT JOIN sales s ON s.medic_user_id = ufs.user_id AND DATE(s.created_at) = CURDATE() AND s.unit_code = {effective_unit} WHERE ufs.status = 'online' AND COALESCE(ur.unit_code, 'roxwood') = {effective_unit} GROUP BY ufs.user_id, ur.full_name, ur.position, ur.role, ur.division, ur.batch, ur.tanggal_masuk ORDER BY total_transaksi ASC, total_pendapatan ASC"
+        )
+        .select_as::<OnlineMedicRecord>()
+        .await?;
+
+        let online = online
+            .into_iter()
+            .map(|medic| {
+                let seconds = medic.current_online_seconds;
+                let hours = seconds / 3600;
+                let minutes = (seconds % 3600) / 60;
+                let remainder = seconds % 60;
+                OnlineMedic {
+                    user_id: medic.user_id,
+                    medic_name: medic.medic_name,
+                    medic_role_label: pharmacy_role_label(&medic.medic_role),
+                    medic_division_label: pharmacy_division_label(medic.medic_division.as_deref()),
+                    medic_position_label: pharmacy_position_label(medic.medic_jabatan.as_deref()),
+                    current_online_text: format!("{hours}j {minutes}m {remainder}d"),
+                    medic_jabatan: medic.medic_jabatan,
+                    medic_role: medic.medic_role,
+                    medic_division: medic.medic_division,
+                    medic_batch: medic.medic_batch,
+                    total_transaksi: medic.total_transaksi,
+                    total_pendapatan: medic.total_pendapatan,
+                    bonus_40: medic.bonus_40,
+                    total_transaksi_semua: medic.total_transaksi_semua,
+                    weekly_transaksi: medic.weekly_transaksi,
+                    current_online_seconds: medic.current_online_seconds,
+                    join_duration_text: medic.join_duration_text,
+                }
+            })
+            .collect::<Vec<_>>();
+        Ok::<_, laravel::Error>(online)
+    }
+    .await;
+
+    match response {
+        Ok(online) => Json(online).into_response(),
+        Err(_) => {
+            tracing::error!("Online pharmacy medic query failed; details redacted.");
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Failed to load online medics",
+                "items": [],
+            }))
+            .with_status(503)
+            .into_response()
+        }
+    }
+    .with_header("cache-control", "no-store, no-cache, must-revalidate")
+}
+
+fn pharmacy_role_label(role: &str) -> String {
+    match role
+        .trim()
+        .to_ascii_lowercase()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .as_str()
+    {
+        "staff" => "Staff".to_owned(),
+        "interviewer & trainer" | "interviewer and trainer" | "interviewer trainer" | "i&t" | "i & t" | "it" => {
+            "Interviewer & Trainer".to_owned()
+        }
+        "probation manager" | "probation_manager" => "Probation Manager".to_owned(),
+        "staff manager" | "assistant manager" | "assisten manager" => "Assisten Manager".to_owned(),
+        "lead manager" => "Lead Manager".to_owned(),
+        "manager" | "head manager" => "Head Manager".to_owned(),
+        "vice director" => "Vice Director".to_owned(),
+        "director" => "Director".to_owned(),
+        _ => role
+            .split_whitespace()
+            .map(|word| {
+                let mut characters = word.chars();
+                characters
+                    .next()
+                    .map(|first| first.to_uppercase().chain(characters).collect::<String>())
+                    .unwrap_or_default()
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
+    }
+}
+
+fn pharmacy_division_label(division: Option<&str>) -> String {
+    let Some(division) = division else {
+        return "-".to_owned();
+    };
+    let normalized = division
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
+    match normalized.as_str() {
+        "medis" | "medical" | "devisi medis" | "divisi medis" | "division medis" => "Medis".to_owned(),
+        "executive" | "devisi executive" | "divisi executive" | "division executive" => "Executive".to_owned(),
+        "secretary" | "sekertaris" | "sekretaris" | "devisi sekertaris" | "divisi sekertaris"
+        | "division secretary" => "Secretary".to_owned(),
+        "human capital" | "devisi human capital" | "divisi human capital" | "division human capital" => {
+            "Human Capital".to_owned()
+        }
+        "human resource" | "devisi human resource" | "divisi human resource" | "division human resource" => {
+            "Human Resource".to_owned()
+        }
+        "disciplinary committee"
+        | "discipline committee"
+        | "disiplin committee"
+        | "disiplin committe"
+        | "deivisi disiplin committe"
+        | "devisi disiplin committe"
+        | "divisi disiplin committe"
+        | "division disciplinary committee" => "Disciplinary Committee".to_owned(),
+        "general affair" | "devisi general affair" | "divisi general affair" | "division general affair" => {
+            "General Affair".to_owned()
+        }
+        "medical affair"
+        | "devisi medical affair"
+        | "divisi medical affair"
+        | "division medical affair"
+        | "specialist medical authority"
+        | "devisi specialist medical authority"
+        | "divisi specialist medical authority"
+        | "division specialist medical authority" => "Medical Affair".to_owned(),
+        "forensic" | "forensik" | "devisi forensic" | "divisi forensic" | "division forensic" => "Forensic".to_owned(),
+        _ => division.trim().to_owned(),
+    }
+}
+
+fn pharmacy_position_label(position: Option<&str>) -> String {
+    match crate::http::handlers::auth::normalize_position(position).as_str() {
+        "trainee" => "Trainee".to_owned(),
+        "paramedic" => "Paramedic".to_owned(),
+        "co_asst" => "Co. Asst".to_owned(),
+        "general_practitioner" => "Dokter Umum".to_owned(),
+        "specialist" => "Dokter Spesialis".to_owned(),
+        "" => "-".to_owned(),
+        _ => position.unwrap_or_default().to_owned(),
+    }
 }
 
 #[derive(laravel::db::FromRow)]
