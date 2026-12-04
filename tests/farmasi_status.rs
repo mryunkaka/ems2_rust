@@ -78,7 +78,7 @@ async fn create_fixtures() -> laravel::Result<()> {
     laravel::db::query!("CREATE TABLE user_farmasi_notifications (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, type VARCHAR(50) NOT NULL, message VARCHAR(255) NOT NULL, is_read TINYINT(1) NOT NULL DEFAULT 0, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         .update()
         .await?;
-    laravel::db::query!("CREATE TABLE sales (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, medic_user_id INT NULL, medic_name VARCHAR(100) NOT NULL, unit_code VARCHAR(20) NULL, price INT NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+    laravel::db::query!("CREATE TABLE sales (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, consumer_name VARCHAR(100) NOT NULL DEFAULT '', medic_user_id INT NULL, medic_name VARCHAR(100) NOT NULL, medic_jabatan VARCHAR(50) NOT NULL DEFAULT '', package_name VARCHAR(100) NOT NULL DEFAULT '', unit_code VARCHAR(20) NULL, price INT NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         .update()
         .await?;
     Ok(())
@@ -516,6 +516,40 @@ async fn status_auto_offlines_expired_shift_and_records_one_activity(app: Applic
     .await?
     .expect("auto-offline closes the current shift");
     assert_eq!(auto_offline_session_reason, "auto_offline");
+
+    laravel::db::query!("INSERT INTO sales (consumer_name, medic_user_id, medic_name, medic_jabatan, package_name, unit_code, price, created_at) VALUES (' ab-123456-xy ', 42, 'Synthetic Pharmacy Status Tester', 'trainee', '<b>Detox</b>', 'roxwood', 250, NOW())")
+        .insert()
+        .await?;
+    let medic_export = app
+        .get("/actions/export_rekap_farmasi.php?export=medic&range=today")
+        .acting_as(&user())
+        .await;
+    medic_export.assert_ok();
+    assert_eq!(
+        medic_export.header("content-type"),
+        Some("application/vnd.ms-excel; charset=utf-8")
+    );
+    assert!(
+        medic_export
+            .header("content-disposition")
+            .unwrap_or_default()
+            .contains("rekap_farmasi_")
+    );
+    let medic_export_body = medic_export.text();
+    assert!(medic_export_body.contains("AB123456XY"));
+    assert!(medic_export_body.contains("&lt;b&gt;Detox&lt;/b&gt;"));
+    assert!(!medic_export_body.contains("Synthetic Alta Tester"));
+    let all_export = app
+        .get("/actions/export_rekap_farmasi.php?export=medic&show_all=1&range=today")
+        .acting_as(&user())
+        .await;
+    all_export.assert_ok();
+    assert!(all_export.text().contains("Synthetic Alta Tester"));
+    let invalid_export = app
+        .get("/actions/export_rekap_farmasi.php?export=invalid")
+        .acting_as(&user())
+        .await;
+    assert_eq!(invalid_export.text(), "Export tidak valid");
     Ok(())
 }
 

@@ -1,5 +1,7 @@
 use laravel::db;
 
+pub mod export;
+
 #[derive(laravel::db::FromRow)]
 struct ExpiredPharmacyUser {
     user_id: i64,

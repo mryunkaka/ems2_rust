@@ -16,6 +16,7 @@ pub fn routes(route: &mut Router) {
     route.get("/actions/get_farmasi_settings.php", frontend::farmasi_settings);
     route.get("/actions/get_global_cooldown.php", frontend::global_cooldown);
     route.get("/actions/get_online_medics.php", frontend::online_medics);
+    route.get("/actions/export_rekap_farmasi.php", frontend::export_pharmacy_recap);
     route.get("/actions/check_farmasi_duty_limits.php", frontend::farmasi_duty_limits);
     route
         .post("/actions/ping_farmasi_activity.php", frontend::ping_farmasi_activity)

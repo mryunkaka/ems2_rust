@@ -89,8 +89,140 @@ pub struct OnlineMedicsQuery {
     unit: Option<String>,
 }
 
+#[laravel::query]
+pub struct PharmacyExportQuery {
+    export: Option<String>,
+    show_all: Option<String>,
+    range: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
+}
+
+#[derive(laravel::db::FromRow)]
+struct PharmacyExportSale {
+    created_at: String,
+    consumer_name: String,
+    medic_name: String,
+    medic_jabatan: String,
+    package_name: String,
+    price: i64,
+}
+
 pub async fn csrf_token() -> View {
     view("csrf_token", ())
+}
+
+pub async fn export_pharmacy_recap(
+    Authenticated(user): Authenticated<User>,
+    Query(query): Query<PharmacyExportQuery>,
+) -> laravel::Result<Response> {
+    let export = query.export.as_deref().unwrap_or_default();
+    if !matches!(export, "medic" | "all") {
+        return Ok("Export tidak valid".into_response());
+    }
+    let now = time::OffsetDateTime::now_utc();
+    let range = match crate::pharmacy::export::date_range(
+        query.range.as_deref(),
+        query.from.as_deref(),
+        query.to.as_deref(),
+        now,
+    ) {
+        Ok(range) => range,
+        Err(_) => return Ok("Rentang tanggal tidak valid".into_response().with_status(400)),
+    };
+    let start = range.start;
+    let end = range.end;
+    let show_all = query.show_all.as_deref() == Some("1");
+    let rows = if export == "medic" && !show_all && !user.full_name.is_empty() {
+        let medic_name = user.full_name;
+        laravel::db::query!(
+            "SELECT DATE_FORMAT(created_at, '%d-%m-%Y %H:%i') AS created_at, consumer_name, medic_name, medic_jabatan, package_name, price FROM sales WHERE created_at BETWEEN {start} AND {end} AND medic_name = {medic_name} ORDER BY created_at ASC"
+        )
+        .select_as::<PharmacyExportSale>()
+        .await
+    } else {
+        laravel::db::query!(
+            "SELECT DATE_FORMAT(created_at, '%d-%m-%Y %H:%i') AS created_at, consumer_name, medic_name, medic_jabatan, package_name, price FROM sales WHERE created_at BETWEEN {start} AND {end} ORDER BY created_at ASC"
+        )
+        .select_as::<PharmacyExportSale>()
+        .await
+    };
+    let rows = match rows {
+        Ok(rows) => rows,
+        Err(_) => {
+            tracing::error!("Pharmacy recap export failed; details redacted.");
+            return Ok("Export gagal".into_response().with_status(503));
+        }
+    };
+
+    let mut document = String::from(
+        "<!doctype html><html><head><meta charset=\"utf-8\"></head><body><table border='1'><tr><th>Waktu</th><th>Citizen ID Konsumen / Data Lama</th><th>Nama Medis</th><th>Jabatan</th><th>Paket</th><th>Harga</th></tr>",
+    );
+    for row in rows {
+        let consumer = export_consumer_display(&row.consumer_name);
+        document.push_str("<tr><td>");
+        document.push_str(&escape_export_html(&row.created_at));
+        document.push_str("</td><td>");
+        document.push_str(&escape_export_html(&consumer));
+        document.push_str("</td><td>");
+        document.push_str(&escape_export_html(&row.medic_name));
+        document.push_str("</td><td>");
+        document.push_str(&escape_export_html(&row.medic_jabatan));
+        document.push_str("</td><td>");
+        document.push_str(&escape_export_html(&row.package_name));
+        document.push_str("</td><td>");
+        document.push_str(&row.price.to_string());
+        document.push_str("</td></tr>");
+    }
+    document.push_str("</table></body></html>");
+
+    let jakarta = time::UtcOffset::from_hms(7, 0, 0).unwrap_or(time::UtcOffset::UTC);
+    let timestamp = now.to_offset(jakarta);
+    let filename = format!(
+        "rekap_farmasi_{:04}{:02}{:02}_{:02}{:02}{:02}.xls",
+        timestamp.year(),
+        u8::from(timestamp.month()),
+        timestamp.day(),
+        timestamp.hour(),
+        timestamp.minute(),
+        timestamp.second()
+    );
+    Ok(document
+        .into_response()
+        .with_header("content-type", "application/vnd.ms-excel; charset=utf-8")
+        .with_header("content-disposition", format!("attachment; filename=\"{filename}\""))
+        .with_header("pragma", "no-cache")
+        .with_header("expires", "0"))
+}
+
+fn export_consumer_display(value: &str) -> String {
+    let raw = value.trim();
+    let normalized: String = raw
+        .chars()
+        .flat_map(char::to_uppercase)
+        .filter(|character| character.is_ascii_alphanumeric())
+        .collect();
+    let looks_like_identifier = !normalized.is_empty()
+        && !normalized.bytes().all(|byte| byte.is_ascii_digit())
+        && (6..=20).contains(&normalized.len());
+    if looks_like_identifier {
+        normalized
+    } else {
+        raw.to_owned()
+    }
+}
+
+fn escape_export_html(value: &str) -> String {
+    let formula_safe = match value.trim_start().chars().next() {
+        Some('=' | '+' | '-' | '@') => format!("'{value}"),
+        _ => value.to_owned(),
+    };
+    formula_safe
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
 }
 
 pub async fn dashboard(Authenticated(_user): Authenticated<User>, session: Session) -> laravel::view::Html {
@@ -898,7 +1030,10 @@ fn escape_attribute(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{LatestCooldownSale, escape_attribute, global_cooldown_payload, is_pharmacy_peak_hour};
+    use super::{
+        LatestCooldownSale, escape_attribute, escape_export_html, export_consumer_display, global_cooldown_payload,
+        is_pharmacy_peak_hour,
+    };
 
     #[test]
     fn flash_messages_are_safe_for_html_attributes() {
@@ -906,6 +1041,14 @@ mod tests {
             escape_attribute("<b title=\"x\">A & B</b>"),
             "&lt;b title=&quot;x&quot;&gt;A &amp; B&lt;/b&gt;"
         );
+    }
+
+    #[test]
+    fn pharmacy_export_normalizes_legacy_identifiers_and_escapes_formula_or_html_content() {
+        assert_eq!(export_consumer_display(" ab-123456-xy "), "AB123456XY");
+        assert_eq!(export_consumer_display("1234567890"), "1234567890");
+        assert_eq!(escape_export_html("<img src=x>"), "&lt;img src=x&gt;");
+        assert_eq!(escape_export_html(" =1+1"), "&#39; =1+1");
     }
 
     #[test]
