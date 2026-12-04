@@ -53,6 +53,41 @@ pub fn can_access_pharmacy_recap(position: Option<&str>) -> bool {
     !normalized.is_empty() && !matches!(normalized.as_str(), "trainee" | "training")
 }
 
+/// Mirrors ems_require_division_access(['Human Resource']) including the
+/// cross-division grants and Programmer Roxwood bypass in the legacy helper.
+pub fn can_view_hr_history(full_name: Option<&str>, division: Option<&str>) -> bool {
+    if is_programmer_roxwood(full_name) {
+        return true;
+    }
+    let division = division
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
+    matches!(
+        division.as_str(),
+        "executive"
+            | "devisi executive"
+            | "divisi executive"
+            | "division executive"
+            | "secretary"
+            | "sekertaris"
+            | "sekretaris"
+            | "devisi sekertaris"
+            | "divisi sekertaris"
+            | "division secretary"
+            | "human resource"
+            | "devisi human resource"
+            | "divisi human resource"
+            | "division human resource"
+            | "human capital"
+            | "devisi human capital"
+            | "divisi human capital"
+            | "division human capital"
+    )
+}
+
 /// Mirrors EMS2's role aliases for cuti/resign approval and history correction.
 pub fn can_approve_cuti_resign(role: Option<&str>) -> bool {
     let role = role
@@ -79,8 +114,8 @@ pub fn can_approve_cuti_resign(role: Option<&str>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        can_access_pharmacy_recap, can_approve_cuti_resign, can_view_medical_center_monitor, is_programmer_roxwood,
-        programmer_has_full_dashboard_access,
+        can_access_pharmacy_recap, can_approve_cuti_resign, can_view_hr_history, can_view_medical_center_monitor,
+        is_programmer_roxwood, programmer_has_full_dashboard_access,
     };
 
     #[test]
@@ -109,6 +144,22 @@ mod tests {
         }
         assert!(!can_approve_cuti_resign(Some("Staff")));
         assert!(!can_approve_cuti_resign(None));
+    }
+
+    #[test]
+    fn hr_history_matches_division_grants_and_programmer_bypass() {
+        for division in [
+            "Human Resource",
+            "Divisi Human Resource",
+            "Human Capital",
+            "Executive",
+            "Secretary",
+        ] {
+            assert!(can_view_hr_history(Some("Synthetic Viewer"), Some(division)));
+        }
+        assert!(can_view_hr_history(Some("Dr. Programmer Roxwood"), Some("Medis")));
+        assert!(!can_view_hr_history(Some("Synthetic Viewer"), Some("Medis")));
+        assert!(!can_view_hr_history(None, None));
     }
 
     #[test]

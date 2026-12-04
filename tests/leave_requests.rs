@@ -54,7 +54,7 @@ async fn create_tables() -> laravel::Result<()> {
     laravel::db::query!("DROP TABLE IF EXISTS account_logs, remember_tokens, cuti_requests, resign_requests, user_rh")
         .update()
         .await?;
-    laravel::db::query!("CREATE TABLE user_rh (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, full_name VARCHAR(100) NOT NULL, role VARCHAR(100) NOT NULL DEFAULT 'Staff', position VARCHAR(100) NULL, batch INT NULL, is_active TINYINT(1) NOT NULL DEFAULT 1, cuti_status ENUM('active','inactive') NULL, cuti_start_date DATE NULL, cuti_end_date DATE NULL, cuti_days_total INT NULL, cuti_original_days INT NULL, cuti_approved_by INT NULL, cuti_approved_at DATETIME NULL, cuti_ended_at DATETIME NULL, cuti_ended_by INT NULL, resign_reason TEXT NULL, resigned_by INT NULL, resigned_at DATETIME NULL)")
+    laravel::db::query!("CREATE TABLE user_rh (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, full_name VARCHAR(100) NOT NULL, role VARCHAR(100) NOT NULL DEFAULT 'Staff', division VARCHAR(150) NULL, position VARCHAR(100) NULL, batch INT NULL, is_active TINYINT(1) NOT NULL DEFAULT 1, cuti_status ENUM('active','inactive') NULL, cuti_start_date DATE NULL, cuti_end_date DATE NULL, cuti_days_total INT NULL, cuti_original_days INT NULL, cuti_approved_by INT NULL, cuti_approved_at DATETIME NULL, cuti_ended_at DATETIME NULL, cuti_ended_by INT NULL, resign_reason TEXT NULL, resigned_by INT NULL, resigned_at DATETIME NULL)")
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE cuti_requests (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, request_code VARCHAR(50) NULL, start_date DATE NOT NULL, end_date DATE NOT NULL, actual_end_date DATE NULL, days_total INT NOT NULL, actual_days_used INT NULL, reason_ic TEXT NULL, reason_ooc TEXT NULL, manager_approval_reply TEXT NULL, status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending', approved_by INT NULL, approved_at DATETIME NULL, returned_to_work_at DATETIME NULL, returned_to_work_by INT NULL, rejection_reason TEXT NULL, status_change_reason TEXT NULL, status_changed_by INT NULL, status_changed_at DATETIME NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY request_code (request_code), KEY idx_user_id (user_id), KEY idx_status (status), KEY idx_dates (start_date,end_date), KEY idx_approved_by (approved_by), KEY idx_cuti_requests_returned_to_work_at (returned_to_work_at))")
@@ -523,11 +523,260 @@ async fn manager_can_return_staff_from_leave_early_and_audit_it_atomically(app: 
         .unwrap_or_default();
     assert_eq!(audit_count, 1);
 
-    app.post("/actions/leave-tracking")
+    app.post("/dashboard/tracking_cuti_resign_action.php")
         .acting_as(&manager("Manager"))
-        .form([("action", "return_cuti"), ("user_id", "42"), ("ajax", "1")])
+        .form([("action", "return_cuti"), ("user_id", "42")])
         .await
         .assert_status(409)
         .assert_json(json!({"success": false, "message": "Pegawai tidak sedang dalam status cuti aktif."}));
+    Ok(())
+}
+
+#[laravel::test(app = leave_test_app)]
+async fn hr_history_is_division_scoped_and_reports_early_return_and_resign_rows(
+    app: Application,
+) -> laravel::Result<()> {
+    create_tables().await?;
+    let staff_name = "Synthetic HR History Staff";
+    let staff_role = "Staff";
+    let batch = 7;
+    let start = future_date(-3);
+    let end = future_date(1);
+    let total_days = 5;
+    laravel::db::query!(
+        "INSERT INTO user_rh (id, full_name, role, division, position, batch, is_active, cuti_status, cuti_start_date, cuti_end_date, cuti_days_total, cuti_original_days, cuti_ended_at, cuti_ended_by) VALUES (42, {staff_name}, {staff_role}, 'Medis', 'Medic', {batch}, 1, 'inactive', {start}, {end}, 2, {total_days}, NOW(), 99)"
+    )
+    .insert()
+    .await?;
+    let manager_name = "Synthetic HR History Manager";
+    let manager_role = "Manager";
+    laravel::db::query!(
+        "INSERT INTO user_rh (id, full_name, role, division, position) VALUES (99, {manager_name}, {manager_role}, 'Human Resource', 'Manager')"
+    )
+    .insert()
+    .await?;
+    let cuti_code = "CT-SYNTH-HISTORY";
+    let reason = "Synthetic history reason";
+    laravel::db::query!(
+        "INSERT INTO cuti_requests (user_id, request_code, start_date, end_date, actual_end_date, days_total, actual_days_used, reason_ic, reason_ooc, status, approved_by, approved_at, returned_to_work_at, returned_to_work_by, status_change_reason, status_changed_by, status_changed_at) VALUES (42, {cuti_code}, {start}, {end}, {start}, 5, 2, {reason}, {reason}, 'approved', 99, NOW(), NOW(), 99, 'Synthetic audited correction', 99, NOW())"
+    )
+    .insert()
+    .await?;
+    let resign_code = "RS-SYNTH-HISTORY";
+    laravel::db::query!(
+        "INSERT INTO resign_requests (user_id, request_code, reason_ic, reason_ooc, status, rejection_reason) VALUES (42, {resign_code}, {reason}, {reason}, 'rejected', 'Synthetic test rejection')"
+    )
+    .insert()
+    .await?;
+
+    let staff_response = app.get("/api/ui/leave-history").acting_as(&staff()).await;
+    staff_response.assert_forbidden();
+    let hr_user = User {
+        division: Some("Human Resource".to_owned()),
+        role: "Manager".to_owned(),
+        ..staff()
+    };
+    let history = app
+        .get("/api/ui/leave-history")
+        .acting_as(&hr_user)
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(history["stats"]["total_requesters"], 1);
+    assert_eq!(history["stats"]["total_requests"], 1);
+    assert_eq!(history["stats"]["approved"], 1);
+    assert_eq!(history["stats"]["early_returns"], 1);
+    assert_eq!(history["cuti"][0]["is_early_return"], true);
+    assert_eq!(history["cuti"][0]["days_used_after_return"], 2);
+    assert_eq!(history["cuti"][0]["returned_by_name"], manager_name);
+    assert_eq!(history["resign"][0]["status"], "rejected");
+    assert_eq!(history["can_edit_status"], true);
+    Ok(())
+}
+
+#[laravel::test(app = leave_test_app)]
+async fn manager_status_correction_updates_request_account_tokens_and_audit_atomically(
+    app: Application,
+) -> laravel::Result<()> {
+    create_tables().await?;
+    let staff_name = "Synthetic Status Correction Staff";
+    let staff_role = "Staff";
+    let position = "Medic";
+    laravel::db::query!(
+        "INSERT INTO user_rh (id, full_name, role, position) VALUES (42, {staff_name}, {staff_role}, {position})"
+    )
+    .insert()
+    .await?;
+    let start = future_date(4);
+    let end = future_date(6);
+    let reason = "Synthetic status correction reason";
+    let cuti_code = "CT-SYNTH-CORRECTION";
+    laravel::db::query!(
+        "INSERT INTO cuti_requests (user_id, request_code, start_date, end_date, days_total, reason_ic, reason_ooc, status) VALUES (42, {cuti_code}, {start}, {end}, 3, {reason}, {reason}, 'pending')"
+    )
+    .insert()
+    .await?;
+    let cuti_id: i64 = laravel::db::query!("SELECT id FROM cuti_requests WHERE request_code = {cuti_code}")
+        .scalar()
+        .await?
+        .expect("synthetic cuti correction request exists");
+    let resign_code = "RS-SYNTH-CORRECTION";
+    laravel::db::query!(
+        "INSERT INTO resign_requests (user_id, request_code, reason_ic, reason_ooc, status) VALUES (42, {resign_code}, {reason}, {reason}, 'pending')"
+    )
+    .insert()
+    .await?;
+    let resign_id: i64 = laravel::db::query!("SELECT id FROM resign_requests WHERE request_code = {resign_code}")
+        .scalar()
+        .await?
+        .expect("synthetic resign correction request exists");
+    let token_hash = "synthetic-remember-token-hash";
+    laravel::db::query!(
+        "INSERT INTO remember_tokens (user_id, token_hash, expired_at) VALUES (42, {token_hash}, DATE_ADD(NOW(), INTERVAL 1 DAY))"
+    )
+    .insert()
+    .await?;
+
+    app.post("/actions/leave-requests")
+        .acting_as(&staff())
+        .form([
+            ("action", "edit_cuti_status"),
+            ("request_id", &cuti_id.to_string()),
+            ("status", "approved"),
+            ("status_change_reason", "Synthetic unauthorized correction"),
+            ("ajax", "1"),
+        ])
+        .await
+        .assert_status(403);
+    app.post("/actions/leave-requests")
+        .acting_as(&manager("Manager"))
+        .form([
+            ("action", "edit_cuti_status"),
+            ("request_id", &cuti_id.to_string()),
+            ("status", "approved"),
+            ("status_change_reason", ""),
+            ("ajax", "1"),
+        ])
+        .await
+        .assert_status(422);
+
+    app.post("/actions/leave-requests")
+        .acting_as(&manager("Manager"))
+        .form([
+            ("action", "edit_cuti_status"),
+            ("request_id", &cuti_id.to_string()),
+            ("status", "approved"),
+            ("status_change_reason", "Synthetic manager correction approval"),
+            ("ajax", "1"),
+        ])
+        .await
+        .assert_json(
+            json!({"success": true, "message": "Status CT-SYNTH-CORRECTION diubah dari pending menjadi approved."}),
+        );
+    let cuti_state = laravel::db::query!(
+        "SELECT c.status, c.approved_by, c.status_change_reason, u.cuti_status, DATE_FORMAT(u.cuti_start_date, '%Y-%m-%d') AS start_date, u.cuti_days_total FROM cuti_requests c JOIN user_rh u ON u.id = c.user_id WHERE c.id = {cuti_id}"
+    )
+    .select_one_as::<(String, i64, String, String, String, i32)>()
+    .await?
+    .expect("cuti correction state exists");
+    assert_eq!(
+        cuti_state,
+        (
+            "approved".to_owned(),
+            99,
+            "Synthetic manager correction approval".to_owned(),
+            "active".to_owned(),
+            start.clone(),
+            3
+        )
+    );
+
+    app.post("/actions/leave-requests")
+        .acting_as(&manager("Manager"))
+        .form([
+            ("action", "edit_cuti_status"),
+            ("request_id", &cuti_id.to_string()),
+            ("status", "rejected"),
+            ("status_change_reason", "Synthetic correction reversed approval"),
+            ("ajax", "1"),
+        ])
+        .await
+        .assert_json(
+            json!({"success": true, "message": "Status CT-SYNTH-CORRECTION diubah dari approved menjadi rejected."}),
+        );
+    let cuti_reversed = laravel::db::query!(
+        "SELECT c.status, c.rejection_reason, c.status_change_reason, u.cuti_status, u.cuti_start_date FROM cuti_requests c JOIN user_rh u ON u.id = c.user_id WHERE c.id = {cuti_id}"
+    )
+    .select_one_as::<(String, String, String, String, Option<String>)>()
+    .await?
+    .expect("reversed cuti state exists");
+    assert_eq!(
+        cuti_reversed,
+        (
+            "rejected".to_owned(),
+            "Synthetic correction reversed approval".to_owned(),
+            "Synthetic correction reversed approval".to_owned(),
+            "inactive".to_owned(),
+            None,
+        )
+    );
+
+    app.post("/actions/leave-requests")
+        .acting_as(&manager("Manager"))
+        .form([
+            ("action", "edit_resign_status"),
+            ("request_id", &resign_id.to_string()),
+            ("status", "approved"),
+            ("status_change_reason", "Synthetic manager correction approval"),
+            ("ajax", "1"),
+        ])
+        .await
+        .assert_json(
+            json!({"success": true, "message": "Status RS-SYNTH-CORRECTION diubah dari pending menjadi approved."}),
+        );
+    let resign_state = laravel::db::query!(
+        "SELECT r.status, r.approved_by, r.status_change_reason, u.is_active FROM resign_requests r JOIN user_rh u ON u.id = r.user_id WHERE r.id = {resign_id}"
+    )
+    .select_one_as::<(String, i64, String, i32)>()
+    .await?
+    .expect("resign correction state exists");
+    assert_eq!(
+        resign_state,
+        (
+            "approved".to_owned(),
+            99,
+            "Synthetic manager correction approval".to_owned(),
+            0
+        )
+    );
+    let remaining_tokens: i64 = laravel::db::query!("SELECT COUNT(*) FROM remember_tokens WHERE user_id = 42")
+        .scalar()
+        .await?
+        .unwrap_or_default();
+    assert_eq!(remaining_tokens, 0);
+
+    app.post("/actions/leave-requests")
+        .acting_as(&manager("Manager"))
+        .form([
+            ("action", "edit_resign_status"),
+            ("request_id", &resign_id.to_string()),
+            ("status", "pending"),
+            ("status_change_reason", "Synthetic manager correction reversal"),
+            ("ajax", "1"),
+        ])
+        .await
+        .assert_json(
+            json!({"success": true, "message": "Status RS-SYNTH-CORRECTION diubah dari approved menjadi pending."}),
+        );
+    let restored: i32 = laravel::db::query!("SELECT is_active FROM user_rh WHERE id = 42")
+        .scalar()
+        .await?
+        .expect("synthetic user remains");
+    assert_eq!(restored, 1);
+    let audit_count: i64 = laravel::db::query!("SELECT COUNT(*) FROM account_logs WHERE user_id = 42")
+        .scalar()
+        .await?
+        .unwrap_or_default();
+    assert_eq!(audit_count, 4);
     Ok(())
 }

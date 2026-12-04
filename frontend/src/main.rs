@@ -57,6 +57,7 @@ fn App() -> Element {
         "/medical-center/monitor" | "/dashboard/medical_center_records_monitor.php" => rsx! { MedicalCenterMonitorPage {} },
         "/hr/leave-requests" | "/dashboard/pengajuan_cuti_resign.php" => rsx! { LeaveRequestsPage {} },
         "/hr/leave-tracking" | "/dashboard/tracking_cuti_resign.php" => rsx! { LeaveTrackingPage {} },
+        "/hr/leave-history" | "/dashboard/history_cuti_resign.php" => rsx! { LeaveHistoryPage {} },
         "/register" | "/auth/register.php" => rsx! { RegistrationPage {} },
         _ => rsx! { LoginPage {} },
     }
@@ -396,6 +397,7 @@ struct LeaveRequestsData {
     cuti: Vec<CutiRequestSummary>,
     resign: Vec<ResignRequestSummary>,
     can_approve: bool,
+    can_view_history: bool,
     pending_cuti: Vec<PendingCutiRequest>,
     pending_resign: Vec<PendingResignRequest>,
 }
@@ -405,6 +407,7 @@ struct LeaveTrackingData {
     users: Vec<LeaveTrackingUser>,
     batches: Vec<i32>,
     stats: LeaveTrackingStats,
+    can_view_history: bool,
 }
 
 #[derive(Clone, Deserialize, PartialEq)]
@@ -432,6 +435,62 @@ struct LeaveTrackingUser {
     total_cuti_approved: i64,
     total_resign_approved: i64,
     can_return_early: bool,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct LeaveHistoryData {
+    cuti: Vec<LeaveHistoryCuti>,
+    resign: Vec<LeaveHistoryResign>,
+    stats: LeaveHistoryStats,
+    can_edit_status: bool,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct LeaveHistoryStats {
+    total_requesters: usize,
+    total_requests: usize,
+    approved: usize,
+    early_returns: usize,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct LeaveHistoryCuti {
+    id: i64,
+    request_code: Option<String>,
+    full_name: String,
+    division: Option<String>,
+    position: Option<String>,
+    start_date: String,
+    end_date: String,
+    days_total: i32,
+    status: String,
+    created_at: Option<String>,
+    approved_by_name: Option<String>,
+    rejection_reason: Option<String>,
+    status_change_reason: Option<String>,
+    status_changed_at: Option<String>,
+    manager_approval_reply: Option<String>,
+    is_early_return: bool,
+    returned_effective_date: Option<String>,
+    returned_by_name: Option<String>,
+    days_used_after_return: Option<i32>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct LeaveHistoryResign {
+    id: i64,
+    request_code: Option<String>,
+    full_name: String,
+    division: Option<String>,
+    position: Option<String>,
+    reason_ic: Option<String>,
+    reason_ooc: Option<String>,
+    status: String,
+    created_at: Option<String>,
+    approved_by_name: Option<String>,
+    rejection_reason: Option<String>,
+    status_change_reason: Option<String>,
+    status_changed_at: Option<String>,
 }
 
 async fn load_leave_tracking(endpoint: String) -> Result<LeaveTrackingData, String> {
@@ -628,6 +687,9 @@ fn LeaveRequestsPage() -> Element {
                     if requests.read().as_ref().and_then(|result| result.as_ref().ok()).is_some_and(|data| data.can_approve) {
                         a { class: "nav-link", href: "/hr/leave-tracking", "Monitoring cuti & resign" }
                     }
+                    if requests.read().as_ref().and_then(|result| result.as_ref().ok()).is_some_and(|data| data.can_view_history) {
+                        a { class: "nav-link", href: "/hr/leave-history", "History cuti & resign" }
+                    }
                 p { class: "content-copy", "Ajukan permohonan dan pantau status pengajuan Anda." }
                 a { class: "nav-link", href: "/dashboard", "Kembali ke dashboard" }
                 if let Some(message) = &error { p { class: "notice notice--error", role: "alert", "{message}" } }
@@ -726,6 +788,9 @@ fn LeaveTrackingPage() -> Element {
                     None => rsx! { p { "Memuat monitoring pegawai…" } },
                     Some(Err(_)) => rsx! { p { class: "notice notice--error", role: "alert", "Monitoring tidak dapat dimuat atau akun tidak memiliki akses manager." } },
                     Some(Ok(data)) => rsx! {
+                        if data.can_view_history {
+                            a { class: "nav-link", href: "/hr/leave-history", "History cuti & resign" }
+                        }
                         div { class: "data-grid",
                             DashboardValue { label: "Pegawai ditampilkan", value: data.stats.total.to_string() }
                             DashboardValue { label: "Aktif", value: data.stats.active.to_string() }
@@ -782,6 +847,128 @@ fn LeaveTrackingPage() -> Element {
                                 }
                             }
                             if data.users.is_empty() { p { "Tidak ada pegawai untuk filter ini." } }
+                        }
+                    },
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn LeaveHistoryPage() -> Element {
+    let history = use_resource(|| load_json::<LeaveHistoryData>("/api/ui/leave-history"));
+    let csrf_token = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
+    let token = csrf_token.read().as_ref().and_then(|result| result.as_ref().ok()).cloned().unwrap_or_default();
+    let error = page_message("ems2-error");
+    let success = page_message("ems2-success");
+
+    rsx! {
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page",
+            section { class: "content-card",
+                p { class: "login-eyebrow", "EMS2 • SUMBER DAYA MANUSIA" }
+                h1 { "History cuti & resign" }
+                p { class: "content-copy", "Riwayat permohonan cuti medis, status, tanggal kembali kerja, dan alasan koreksi." }
+                nav { class: "dashboard-nav", "aria-label": "Sumber daya manusia",
+                    a { class: "nav-link", href: "/hr/leave-tracking", "Monitoring cuti" }
+                    a { class: "nav-link", href: "/hr/leave-requests?tab=approval", "Persetujuan pengajuan" }
+                }
+                if let Some(message) = &error { p { class: "notice notice--error", role: "alert", "{message}" } }
+                if let Some(message) = &success { p { class: "notice notice--success", role: "status", "{message}" } }
+                match history.read().as_ref() {
+                    None => rsx! { p { "Memuat history cuti dan resign…" } },
+                    Some(Err(_)) => rsx! { p { class: "notice notice--error", role: "alert", "History tidak dapat dimuat atau akun tidak memiliki akses division." } },
+                    Some(Ok(data)) => rsx! {
+                        div { class: "data-grid",
+                            DashboardValue { label: "Total pengaju cuti", value: data.stats.total_requesters.to_string() }
+                            DashboardValue { label: "Total pengajuan cuti", value: data.stats.total_requests.to_string() }
+                            DashboardValue { label: "Cuti disetujui", value: data.stats.approved.to_string() }
+                            DashboardValue { label: "Kembali lebih awal", value: data.stats.early_returns.to_string() }
+                        }
+                        section {
+                            h2 { "History cuti" }
+                            for row in &data.cuti {
+                                article { class: "content-card leave-request-entry",
+                                    h3 { "{row.request_code.as_deref().unwrap_or(\"Tanpa kode\")} · {row.full_name}" }
+                                    p { "{row.division.as_deref().unwrap_or(\"Tanpa division\")} · {row.position.as_deref().unwrap_or(\"Tanpa posisi\")}" }
+                                    p { "Periode: {row.start_date} – {row.end_date} · {row.days_total} hari · Status: {row.status}" }
+                                    if let Some(created_at) = &row.created_at { p { class: "content-copy", "Diajukan {created_at}" } }
+                                    if let Some(approver) = &row.approved_by_name { p { "Diproses oleh: {approver}" } }
+                                    if row.is_early_return {
+                                        p { class: "notice notice--warning", "Kembali lebih awal pada {row.returned_effective_date.as_deref().unwrap_or(\"-\")}; digunakan {row.days_used_after_return.unwrap_or_default()} hari; dikonfirmasi oleh {row.returned_by_name.as_deref().unwrap_or(\"-\")}." }
+                                    }
+                                    if let Some(reply) = &row.manager_approval_reply { p { "Balasan manager: {reply}" } }
+                                    if let Some(reason) = row.status_change_reason.as_ref().or(row.rejection_reason.as_ref()) {
+                                        p { "Alasan koreksi/penolakan: {reason}" }
+                                    }
+                                    if let Some(changed_at) = &row.status_changed_at { p { class: "content-copy", "Status terakhir diubah {changed_at}" } }
+                                    if data.can_edit_status {
+                                        form { class: "leave-request-form", method: "post", action: "/actions/leave-requests",
+                                            input { name: "_token", r#type: "hidden", value: "{token}" }
+                                            input { name: "action", r#type: "hidden", value: "edit_cuti_status" }
+                                            input { name: "request_id", r#type: "hidden", value: "{row.id}" }
+                                            label { class: "field", "Status baru"
+                                                select { name: "status", required: true,
+                                                    option { value: "pending", selected: row.status == "pending", "Menunggu" }
+                                                    option { value: "approved", selected: row.status == "approved", "Disetujui" }
+                                                    option { value: "rejected", selected: row.status == "rejected", "Ditolak" }
+                                                }
+                                            }
+                                            label { class: "field", "Alasan perubahan status"
+                                                textarea { name: "status_change_reason", required: true, rows: "3", placeholder: "Jelaskan alasan perubahan status…" }
+                                            }
+                                            Button { button_type: "submit", variant: ButtonVariant::Outline, "Simpan koreksi status cuti" }
+                                        }
+                                    }
+                                }
+                            }
+                            if data.cuti.is_empty() { p { "Belum ada history pengajuan cuti." } }
+                        }
+                        section {
+                            h2 { "History resign" }
+                            for row in &data.resign {
+                                article { class: "content-card leave-request-entry",
+                                    h3 { "{row.request_code.as_deref().unwrap_or(\"Tanpa kode\")} · {row.full_name}" }
+                                    p { "{row.division.as_deref().unwrap_or(\"Tanpa division\")} · {row.position.as_deref().unwrap_or(\"Tanpa posisi\")}" }
+                                    p { "Status: {row.status}" }
+                                    if let Some(created_at) = &row.created_at { p { class: "content-copy", "Diajukan {created_at}" } }
+                                    if let Some(reason) = &row.reason_ic { p { "Alasan IC: {reason}" } }
+                                    if let Some(reason) = &row.reason_ooc { p { "Alasan OOC: {reason}" } }
+                                    if let Some(approver) = &row.approved_by_name { p { "Diproses oleh: {approver}" } }
+                                    if let Some(reason) = row.status_change_reason.as_ref().or(row.rejection_reason.as_ref()) {
+                                        p { "Alasan koreksi/penolakan: {reason}" }
+                                    }
+                                    if let Some(changed_at) = &row.status_changed_at { p { class: "content-copy", "Status terakhir diubah {changed_at}" } }
+                                    if data.can_edit_status {
+                                        form { class: "leave-request-form", method: "post", action: "/actions/leave-requests",
+                                            input { name: "_token", r#type: "hidden", value: "{token}" }
+                                            input { name: "action", r#type: "hidden", value: "edit_resign_status" }
+                                            input { name: "request_id", r#type: "hidden", value: "{row.id}" }
+                                            label { class: "field", "Status baru"
+                                                select { name: "status", required: true,
+                                                    option { value: "pending", selected: row.status == "pending", "Menunggu" }
+                                                    option { value: "approved", selected: row.status == "approved", "Disetujui" }
+                                                    option { value: "rejected", selected: row.status == "rejected", "Ditolak" }
+                                                }
+                                            }
+                                            label { class: "field", "Alasan perubahan status"
+                                                textarea { name: "status_change_reason", required: true, rows: "3", placeholder: "Jelaskan alasan perubahan status…" }
+                                            }
+                                            Button { button_type: "submit", variant: ButtonVariant::Outline, "Simpan koreksi status resign" }
+                                        }
+                                    }
+                                }
+                            }
+                            if data.resign.is_empty() { p { "Belum ada history pengajuan resign." } }
                         }
                     },
                 }

@@ -2,7 +2,7 @@ use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 use serde::Serialize;
 
-use crate::authorization::can_approve_cuti_resign;
+use crate::authorization::{can_approve_cuti_resign, can_view_hr_history};
 use crate::models::User;
 
 #[laravel::input]
@@ -11,6 +11,8 @@ pub struct StoreLeaveRequest {
     action: String,
     request_id: Option<i64>,
     user_id: Option<i64>,
+    status: Option<String>,
+    status_change_reason: Option<String>,
     start_date: Option<String>,
     end_date: Option<String>,
     reason_ic: Option<String>,
@@ -112,6 +114,54 @@ struct EarlyReturnTarget {
     cuti_status: Option<String>,
 }
 
+#[derive(Serialize, laravel::db::FromRow)]
+struct HistoryCutiRow {
+    id: i64,
+    user_id: i64,
+    request_code: Option<String>,
+    full_name: String,
+    division: Option<String>,
+    position: Option<String>,
+    start_date: String,
+    end_date: String,
+    days_total: i32,
+    status: String,
+    created_at: Option<String>,
+    approved_by_name: Option<String>,
+    rejection_reason: Option<String>,
+    status_change_reason: Option<String>,
+    status_changed_at: Option<String>,
+    manager_approval_reply: Option<String>,
+    actual_end_date: Option<String>,
+    actual_days_used: Option<i32>,
+    returned_to_work_by_name: Option<String>,
+    cuti_ended_at: Option<String>,
+    cuti_original_days: Option<i32>,
+    cuti_ended_by_name: Option<String>,
+    is_early_return: bool,
+    returned_effective_date: Option<String>,
+    returned_by_name: Option<String>,
+    days_used_after_return: Option<i32>,
+}
+
+#[derive(Serialize, laravel::db::FromRow)]
+struct HistoryResignRow {
+    id: i64,
+    user_id: i64,
+    request_code: Option<String>,
+    full_name: String,
+    division: Option<String>,
+    position: Option<String>,
+    reason_ic: Option<String>,
+    reason_ooc: Option<String>,
+    status: String,
+    created_at: Option<String>,
+    approved_by_name: Option<String>,
+    rejection_reason: Option<String>,
+    status_change_reason: Option<String>,
+    status_changed_at: Option<String>,
+}
+
 #[derive(laravel::db::FromRow)]
 struct LockedCutiRequest {
     user_id: i64,
@@ -176,6 +226,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         "cuti": cuti,
         "resign": resign,
         "can_approve": can_approve_cuti_resign(Some(&user.role)),
+        "can_view_history": can_view_hr_history(Some(&user.full_name), user.division.as_deref()),
         "pending_cuti": pending_cuti,
         "pending_resign": pending_resign,
     }))
@@ -269,6 +320,84 @@ pub async fn tracking(
         "users": rows,
         "batches": batches,
         "stats": {"total": total, "resigned": resigned, "on_cuti": on_cuti, "active": total.saturating_sub(resigned + on_cuti)},
+        "can_view_history": can_view_hr_history(Some(&user.full_name), user.division.as_deref()),
+    }))
+    .into_response()
+    .with_header("cache-control", "no-store, no-cache, must-revalidate"))
+}
+
+pub async fn history(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
+    if !can_view_hr_history(Some(&user.full_name), user.division.as_deref()) {
+        return Ok(Json(serde_json::json!({"message": "Akses division ditolak."}))
+            .into_response()
+            .with_status(403)
+            .with_header("cache-control", "no-store"));
+    }
+
+    let mut cuti = laravel::db::query!(
+        "SELECT c.id, c.user_id, c.request_code, u.full_name, u.division, u.position, DATE_FORMAT(c.start_date, '%Y-%m-%d') AS start_date, DATE_FORMAT(c.end_date, '%Y-%m-%d') AS end_date, c.days_total, c.status, DATE_FORMAT(c.created_at, '%Y-%m-%d %H:%i:%s') AS created_at, approver.full_name AS approved_by_name, c.rejection_reason, c.status_change_reason, DATE_FORMAT(c.status_changed_at, '%Y-%m-%d %H:%i:%s') AS status_changed_at, c.manager_approval_reply, DATE_FORMAT(c.actual_end_date, '%Y-%m-%d') AS actual_end_date, c.actual_days_used, returned_by.full_name AS returned_to_work_by_name, DATE_FORMAT(u.cuti_ended_at, '%Y-%m-%d %H:%i:%s') AS cuti_ended_at, u.cuti_original_days, returner.full_name AS cuti_ended_by_name, 0 AS is_early_return, NULL AS returned_effective_date, NULL AS returned_by_name, NULL AS days_used_after_return FROM cuti_requests c INNER JOIN user_rh u ON u.id = c.user_id LEFT JOIN user_rh approver ON approver.id = c.approved_by LEFT JOIN user_rh returned_by ON returned_by.id = c.returned_to_work_by LEFT JOIN user_rh returner ON returner.id = u.cuti_ended_by ORDER BY c.created_at DESC, c.id DESC"
+    )
+    .select_as::<HistoryCutiRow>()
+    .await?;
+
+    for row in &mut cuti {
+        if row.status != "approved" {
+            continue;
+        }
+        let approved_days = row.days_total;
+        let actual_days = row.actual_days_used.unwrap_or_default();
+        let mut early = false;
+        let mut returned_date = None;
+        let mut returned_by = None;
+        if let Some(actual_end) = row.actual_end_date.as_ref() {
+            returned_date = Some(actual_end.clone());
+            returned_by = row.returned_to_work_by_name.clone();
+            early = actual_days > 0 && approved_days > 0 && actual_days < approved_days;
+        } else if row.cuti_ended_at.is_some()
+            && row.cuti_original_days.unwrap_or_default() > 0
+            && row.cuti_original_days == Some(approved_days)
+            && let (Some(start), Some(end)) = (parse_date(&row.start_date), parse_date(&row.end_date))
+        {
+            let used_days = (end - start).whole_days() as i32 + 1;
+            early = used_days > 0 && used_days < approved_days;
+            if early {
+                returned_date = Some(row.end_date.clone());
+                returned_by = row.cuti_ended_by_name.clone();
+            }
+        }
+        row.is_early_return = early;
+        row.returned_effective_date = returned_date;
+        row.returned_by_name = returned_by;
+        row.days_used_after_return = if early && actual_days > 0 {
+            Some(actual_days)
+        } else {
+            None
+        };
+    }
+
+    let resign = laravel::db::query!(
+        "SELECT r.id, r.user_id, r.request_code, u.full_name, u.division, u.position, r.reason_ic, r.reason_ooc, r.status, DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i:%s') AS created_at, approver.full_name AS approved_by_name, r.rejection_reason, r.status_change_reason, DATE_FORMAT(r.status_changed_at, '%Y-%m-%d %H:%i:%s') AS status_changed_at FROM resign_requests r INNER JOIN user_rh u ON u.id = r.user_id LEFT JOIN user_rh approver ON approver.id = r.approved_by ORDER BY r.created_at DESC, r.id DESC"
+    )
+    .select_as::<HistoryResignRow>()
+    .await?;
+    let total_requesters = cuti
+        .iter()
+        .map(|row| row.user_id)
+        .collect::<std::collections::HashSet<_>>()
+        .len();
+    let approved = cuti.iter().filter(|row| row.status == "approved").count();
+    let early_returns = cuti.iter().filter(|row| row.is_early_return).count();
+    let total_requests = cuti.len();
+    Ok(Json(serde_json::json!({
+        "cuti": cuti,
+        "resign": resign,
+        "stats": {
+            "total_requesters": total_requesters,
+            "total_requests": total_requests,
+            "approved": approved,
+            "early_returns": early_returns,
+        },
+        "can_edit_status": can_approve_cuti_resign(Some(&user.role)),
     }))
     .into_response()
     .with_header("cache-control", "no-store, no-cache, must-revalidate"))
@@ -279,7 +408,9 @@ pub async fn process(
     input: ValidRequest<StoreLeaveRequest>,
 ) -> laravel::Result<Response> {
     let (form, request) = input.into_parts();
-    let wants_json = form.ajax.as_deref() == Some("1")
+    let legacy_tracking_json = request.path() == "/dashboard/tracking_cuti_resign_action.php";
+    let wants_json = legacy_tracking_json
+        || form.ajax.as_deref() == Some("1")
         || request
             .header("accept")
             .is_some_and(|accept| accept.contains("application/json"))
@@ -291,6 +422,9 @@ pub async fn process(
         "approve_cuti" | "reject_cuti" | "approve_resign" | "reject_resign"
     ) {
         return process_decision(&user, &form, wants_json).await;
+    }
+    if matches!(form.action.as_str(), "edit_cuti_status" | "edit_resign_status") {
+        return process_status_correction(&user, &form, wants_json).await;
     }
     if form.action == "return_cuti" {
         return process_early_return(&user, &form, wants_json).await;
@@ -689,6 +823,165 @@ async fn write_account_log(
     .insert()
     .await?;
     Ok(())
+}
+
+async fn process_status_correction(
+    user: &User,
+    form: &StoreLeaveRequest,
+    wants_json: bool,
+) -> laravel::Result<Response> {
+    if !can_approve_cuti_resign(Some(&user.role)) {
+        return Ok(history_action_response(
+            wants_json,
+            false,
+            403,
+            "Anda tidak berwenang mengubah status.",
+        ));
+    }
+    let Some(request_id) = form.request_id.filter(|id| *id > 0) else {
+        return Ok(history_action_response(
+            wants_json,
+            false,
+            400,
+            "Request ID tidak valid.",
+        ));
+    };
+    let Some(new_status) = form
+        .status
+        .as_deref()
+        .filter(|status| matches!(*status, "pending" | "approved" | "rejected"))
+    else {
+        return Ok(history_action_response(
+            wants_json,
+            false,
+            400,
+            "Status baru tidak valid.",
+        ));
+    };
+    let change_reason = form.status_change_reason.as_deref().unwrap_or_default().trim();
+    if change_reason.is_empty() {
+        return Ok(history_action_response(
+            wants_json,
+            false,
+            422,
+            "Alasan perubahan status wajib diisi.",
+        ));
+    }
+
+    let actor_id = user.id;
+    let action = form.action.as_str();
+    let connection = laravel::db::default_connection()?;
+    let result = connection
+        .transaction(async |tx| {
+            match action {
+                "edit_cuti_status" => {
+                    let request = laravel::db::query!(
+                        tx,
+                        "SELECT c.user_id, c.request_code, DATE_FORMAT(c.start_date, '%Y-%m-%d') AS start_date, DATE_FORMAT(c.end_date, '%Y-%m-%d') AS end_date, c.days_total, c.status, u.full_name, u.position FROM cuti_requests c INNER JOIN user_rh u ON u.id = c.user_id WHERE c.id = {request_id} FOR UPDATE"
+                    )
+                    .select_one_as::<LockedCutiRequest>()
+                    .await?;
+                    let Some(request) = request else {
+                        return Ok(Err(DecisionFailure::NotFound));
+                    };
+                    let old_status = request.status.as_str();
+                    laravel::db::query!(
+                        tx,
+                        "UPDATE cuti_requests SET status = {new_status}, approved_by = IF({new_status} = 'approved', {actor_id}, NULL), approved_at = IF({new_status} = 'approved', NOW(), NULL), rejection_reason = IF({new_status} = 'rejected', {change_reason}, NULL), status_change_reason = {change_reason}, status_changed_by = {actor_id}, status_changed_at = NOW(), updated_at = NOW() WHERE id = {request_id}"
+                    )
+                    .update()
+                    .await?;
+                    let target_user_id = request.user_id;
+                    if new_status == "approved" {
+                        laravel::db::query!(
+                            tx,
+                            "UPDATE user_rh SET cuti_start_date = {request.start_date}, cuti_end_date = {request.end_date}, cuti_days_total = {request.days_total}, cuti_status = 'active', cuti_approved_by = {actor_id}, cuti_approved_at = NOW() WHERE id = {target_user_id}"
+                        )
+                        .update()
+                        .await?;
+                    } else if old_status == "approved" {
+                        laravel::db::query!(
+                            tx,
+                            "UPDATE user_rh SET cuti_start_date = NULL, cuti_end_date = NULL, cuti_days_total = NULL, cuti_status = 'inactive', cuti_approved_by = NULL, cuti_approved_at = NULL WHERE id = {target_user_id} AND cuti_status = 'active' AND cuti_start_date = {request.start_date} AND cuti_end_date = {request.end_date}"
+                        )
+                        .update()
+                        .await?;
+                    }
+                    write_account_log(tx, &request.full_name, request.position.as_deref(), target_user_id).await?;
+                    let code = request.request_code.as_deref().unwrap_or("(tanpa kode)");
+                    Ok(Ok(format!("Status {code} diubah dari {old_status} menjadi {new_status}.")))
+                }
+                "edit_resign_status" => {
+                    let request = laravel::db::query!(
+                        tx,
+                        "SELECT r.user_id, r.request_code, r.reason_ic, r.reason_ooc, r.status, u.full_name, u.position FROM resign_requests r INNER JOIN user_rh u ON u.id = r.user_id WHERE r.id = {request_id} FOR UPDATE"
+                    )
+                    .select_one_as::<LockedResignRequest>()
+                    .await?;
+                    let Some(request) = request else {
+                        return Ok(Err(DecisionFailure::NotFound));
+                    };
+                    let old_status = request.status.as_str();
+                    laravel::db::query!(
+                        tx,
+                        "UPDATE resign_requests SET status = {new_status}, approved_by = IF({new_status} = 'approved', {actor_id}, NULL), approved_at = IF({new_status} = 'approved', NOW(), NULL), rejection_reason = IF({new_status} = 'rejected', {change_reason}, NULL), status_change_reason = {change_reason}, status_changed_by = {actor_id}, status_changed_at = NOW(), updated_at = NOW() WHERE id = {request_id}"
+                    )
+                    .update()
+                    .await?;
+                    let target_user_id = request.user_id;
+                    let resign_reason = format!(
+                        "IC: {}\nOOC: {}",
+                        request.reason_ic.as_deref().unwrap_or_default(),
+                        request.reason_ooc.as_deref().unwrap_or_default()
+                    );
+                    if new_status == "approved" {
+                        laravel::db::query!(
+                            tx,
+                            "UPDATE user_rh SET is_active = 0, resign_reason = {resign_reason}, resigned_by = {actor_id}, resigned_at = NOW() WHERE id = {target_user_id}"
+                        )
+                        .update()
+                        .await?;
+                        laravel::db::query!(tx, "DELETE FROM remember_tokens WHERE user_id = {target_user_id}")
+                            .delete()
+                            .await?;
+                    } else if old_status == "approved" {
+                        laravel::db::query!(
+                            tx,
+                            "UPDATE user_rh SET is_active = 1, resign_reason = NULL, resigned_by = NULL, resigned_at = NULL WHERE id = {target_user_id} AND is_active = 0 AND resign_reason = {resign_reason}"
+                        )
+                        .update()
+                        .await?;
+                    }
+                    write_account_log(tx, &request.full_name, request.position.as_deref(), target_user_id).await?;
+                    let code = request.request_code.as_deref().unwrap_or("(tanpa kode)");
+                    Ok(Ok(format!("Status {code} diubah dari {old_status} menjadi {new_status}.")))
+                }
+                _ => Ok(Err(DecisionFailure::InvalidRequest)),
+            }
+        })
+        .await?;
+    match result {
+        Ok(message) => Ok(history_action_response(wants_json, true, 200, &message)),
+        Err(failure) => {
+            let (status, message) = match failure {
+                DecisionFailure::InvalidRequest => (400, "Jenis perubahan status tidak valid."),
+                DecisionFailure::NotFound => (404, "Pengajuan tidak ditemukan."),
+                DecisionFailure::AlreadyProcessed => (409, "Pengajuan sudah diproses."),
+            };
+            Ok(history_action_response(wants_json, false, status, message))
+        }
+    }
+}
+
+fn history_action_response(wants_json: bool, success: bool, status: u16, message: &str) -> Response {
+    if wants_json {
+        return Json(serde_json::json!({"success": success, "message": message}))
+            .into_response()
+            .with_status(status)
+            .with_header("cache-control", "no-store");
+    }
+    let key = if success { "success" } else { "error" };
+    Redirect::to("/hr/leave-history").with(key, message).into_response()
 }
 
 fn decision_response(wants_json: bool, success: bool, status: u16, message: &str) -> Response {
