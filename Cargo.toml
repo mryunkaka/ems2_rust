@@ -10,7 +10,7 @@ publish = false
 name = "app"
 
 [dependencies]
-laravel-rust = { version = "0.2", features = ["database-mysql"] }
+laravel-rust = { version = "0.2", default-features = false, features = ["database-mysql", "minijinja"] }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 getrandom = "0.3.4"
 mimalloc = "0.1"

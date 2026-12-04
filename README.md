@@ -1,6 +1,6 @@
 # EMS2 Rust migration
 
-EMS2 is being migrated from its PHP application to a Rust backend built with Laravel for Rust, with React, TypeScript, and Inertia for the frontend. Node.js is used for frontend dependencies and asset builds only. Do not add a PHP/Composer runtime, a Node backend, or a Node SSR service.
+EMS2 is being migrated from its PHP application to a Rust application built with Laravel for Rust. The frontend is written in Rust with Dioxus, using the Rust/UI design system as its visual reference. Do not add React, TypeScript, Inertia, Node.js, PHP, or Composer to the application source or build workflow. Dioxus may emit JavaScript glue as a generated WebAssembly build artifact; application logic and UI source remain Rust.
 
 ## Migration status
 
@@ -12,12 +12,12 @@ The restored schema is documented in [`docs/migration/EMS2_SCHEMA_BASELINE.md`](
 
 - Rust `1.100.1` with `rustfmt` and `clippy`, pinned in `rust-toolchain.toml`.
 - Laravel for Rust `0.2.0`, with dependencies pinned by `Cargo.lock`. This framework release is beta; review its version-matched documentation under the installed crate before using APIs.
-- Node `24.22.1` pinned in `.nvmrc`, with frontend dependencies pinned by `package-lock.json`.
+- Dioxus `0.7.10` for the Rust web frontend; the Dioxus CLI must match this version.
 - MySQL driver enabled. Use a MySQL/MariaDB version compatible with the source schema and verify the production host engine before deployment.
 
 ## Local development
 
-Copy `.env.example` to `.env` and set credentials for a dedicated local database. Never use production credentials or point tests at production. Build frontend assets with `npm ci && npm run build`; run the Rust application with `cargo run`. Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` against an isolated test database.
+Copy `.env.example` to `.env` and set credentials for a dedicated local database. Never use production credentials or point tests at production. Build frontend assets from `frontend/` with `dx build --platform web --release`; run the Rust application with `cargo run`. Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` against an isolated test database, and `cargo test --locked` plus `cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings` in `frontend/`.
 
 ## Deployment
 

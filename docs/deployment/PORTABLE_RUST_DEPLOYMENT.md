@@ -18,15 +18,14 @@ The host must provide Linux for the selected target architecture and compatible 
 cargo build --release --locked --target-dir target
 ```
 
-Build only frontend assets with Node:
+Build the Rust frontend with the Dioxus CLI matching the pinned Dioxus `0.7.10` crate:
 
 ```sh
-npm ci
-npm run types:check
-npm run build
+cd frontend
+dx build --platform web --release
 ```
 
-The production service must execute the Rust binary directly. Do not run PHP/Composer, a Node SSR service, or a Node reverse proxy. Serve built assets from the Rust application or a static web server configured by the host. The app health route is `/up` in the current scaffold.
+The production service must execute the Rust binary directly. Do not run PHP/Composer, Node.js, or a separate SSR/reverse-proxy runtime. Dioxus emits the browser glue and WebAssembly assets at build time; the app serves those static assets. The app health route is `/up` in the current scaffold.
 
 ## Local release smoke check
 

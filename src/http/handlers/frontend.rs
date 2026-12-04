@@ -4,6 +4,23 @@ use laravel::view::View;
 use crate::authorization::can_view_medical_center_monitor;
 use crate::models::User;
 
+#[derive(Clone, laravel::db::FromRow, serde::Serialize)]
+pub(crate) struct MedicalCenterRun {
+    pub(crate) status: String,
+    pub(crate) pages_fetched: u32,
+    pub(crate) records_received: u32,
+    pub(crate) records_stored: u32,
+    pub(crate) records_skipped: u32,
+    pub(crate) started_at: Option<String>,
+    pub(crate) finished_at: Option<String>,
+}
+
+#[derive(Clone, laravel::db::FromRow, serde::Serialize)]
+pub(crate) struct MedicalCenterCount {
+    pub(crate) sync_state: String,
+    pub(crate) total: u64,
+}
+
 pub async fn csrf_token() -> View {
     view("csrf_token", ())
 }
@@ -64,12 +81,12 @@ pub async fn medical_center_monitor_data(
     let latest = laravel::db::query!(
         "SELECT status, pages_fetched, records_received, records_stored, records_skipped, DATE_FORMAT(started_at, '%Y-%m-%d %H:%i:%s') AS started_at, DATE_FORMAT(finished_at, '%Y-%m-%d %H:%i:%s') AS finished_at FROM medical_record_api_sync_runs WHERE provider = 'medical_center' AND hospital_code = 'roxwood' ORDER BY id DESC LIMIT 1"
     )
-    .select_one_as::<crate::http::handlers::auth::MedicalCenterRun>()
+    .select_one_as::<MedicalCenterRun>()
     .await;
     let counts = laravel::db::query!(
         "SELECT sync_state, COUNT(*) AS total FROM medical_record_integrations WHERE provider = 'medical_center' AND hospital_code = 'roxwood' GROUP BY sync_state"
     )
-    .select_as::<crate::http::handlers::auth::MedicalCenterCount>()
+    .select_as::<MedicalCenterCount>()
     .await;
 
     let monitoring_available = latest.is_ok() && counts.is_ok();

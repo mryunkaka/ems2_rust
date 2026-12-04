@@ -5,7 +5,7 @@ description: Preserve EMS2 behavior and protect hospital data while migrating fe
 
 # EMS2 migration rules
 
-- Keep the target backend entirely in Rust with Laravel for Rust. Node.js is only for frontend dependencies and asset builds; do not add a Node server, PHP runtime, Composer, or PHP proxy.
+- Keep the application and frontend source entirely in Rust with Laravel for Rust and Dioxus. Do not add React, TypeScript, Inertia, Node.js, PHP, Composer, or a proxy runtime.
 - Treat medical records, HR, recruitment, pharmacy, authentication, uploads, AI, reports, scheduled work, and integrations as sensitive. Use synthetic fixtures only. Never print, log, commit, upload, or send patient or employee data to external services.
 - Do not change production data or schema during migration. Restore the supplied SQL dump only into an isolated staging database. Make schema changes forward-only and additive unless a reviewed compatibility plan proves otherwise.
 - Preserve existing URLs, request and response behavior, validation, sessions, role checks, business rules, and side effects. Verify reads and writes, not only that pages render.

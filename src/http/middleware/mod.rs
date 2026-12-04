@@ -1,5 +1,3 @@
-mod handle_inertia_requests;
-
 use laravel::auth::Auth;
 use laravel::hash::{self, PasswordHash};
 use laravel::http::{Method, Next, middleware};
@@ -7,8 +5,6 @@ use laravel::prelude::*;
 use std::collections::HashSet;
 
 use crate::models::User;
-
-pub use handle_inertia_requests::HandleInertiaRequests;
 
 #[middleware]
 pub async fn example_middleware(

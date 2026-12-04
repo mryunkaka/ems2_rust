@@ -2,17 +2,8 @@
 /target
 /frontend/target
 
-# Node and Vite
-/node_modules
-/.vite
-
-# Vite build output and dev server hot file
-/public/build
+# Dioxus web build output
 /public/dioxus
-/public/hot
-
-# Vite SSR bundle
-/bootstrap/ssr
 
 # Local environment
 .env

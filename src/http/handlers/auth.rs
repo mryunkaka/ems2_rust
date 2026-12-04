@@ -1,8 +1,6 @@
 use laravel::auth::Auth;
-use laravel::auth::Authenticated;
 use laravel::cookie::{Cookie, SameSite};
 use laravel::hash::{self, Password, PasswordHash};
-use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::time::ToSpan;
@@ -12,7 +10,6 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::time::Duration;
 
-use crate::authorization::can_view_medical_center_monitor;
 use crate::models::User;
 
 #[laravel::input]
@@ -45,30 +42,6 @@ pub async fn show_login(Query(query): Query<LoginQuery>, session: Session) -> Ht
         session.forget("pending_login_unit");
     }
     crate::http::handlers::frontend::shell(session.get("error"), session.get("success"), None)
-}
-
-pub async fn dashboard(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    let unit = normalize_unit(user.unit_code.as_deref().unwrap_or("roxwood"));
-    let position = normalize_position(user.position.as_deref());
-    let division = resolve_division(user.division.as_deref(), &position);
-    let can_view_monitor = can_view_medical_center_monitor(Some(&user.full_name), Some(&division));
-    let on_cuti = user_is_on_cuti(user.id).await?;
-    Ok(inertia::render(
-        "Dashboard",
-        props! { user => serde_json::json!({
-            "name": user.full_name,
-            "role": user.role,
-            "unit": unit,
-            "division": division,
-            "position": position,
-            "canViewAllUnits": user.can_view_all_units.unwrap_or(false),
-        }), canViewMedicalCenterMonitor => can_view_monitor,
-            cutiInfo => if on_cuti { Some(serde_json::json!({
-                "onCuti": true,
-                "message": "Anda sedang dalam masa cuti. Sistem tetap dapat diakses."
-            })) } else { None },
-        },
-    ))
 }
 
 pub async fn check_session(auth: Auth<User>, session: Session, request: Request) -> laravel::Result<Response> {
@@ -140,57 +113,6 @@ pub(crate) async fn user_is_on_cuti(user_id: i64) -> laravel::Result<bool> {
     .await?
     .unwrap_or_default();
     Ok(active > 0)
-}
-
-#[derive(Clone, laravel::db::FromRow, serde::Serialize)]
-pub(crate) struct MedicalCenterRun {
-    pub(crate) status: String,
-    pub(crate) pages_fetched: u32,
-    pub(crate) records_received: u32,
-    pub(crate) records_stored: u32,
-    pub(crate) records_skipped: u32,
-    pub(crate) started_at: Option<String>,
-    pub(crate) finished_at: Option<String>,
-}
-
-#[derive(Clone, laravel::db::FromRow, serde::Serialize)]
-pub(crate) struct MedicalCenterCount {
-    pub(crate) sync_state: String,
-    pub(crate) total: u64,
-}
-
-pub async fn medical_center_monitor(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    if !can_view_medical_center_monitor(Some(&user.full_name), user.division.as_deref()) {
-        laravel::abort!(403, "Akses monitoring ditolak.");
-    }
-
-    let latest = laravel::db::query!(
-        "SELECT status, pages_fetched, records_received, records_stored, records_skipped, DATE_FORMAT(started_at, '%Y-%m-%d %H:%i:%s') AS started_at, DATE_FORMAT(finished_at, '%Y-%m-%d %H:%i:%s') AS finished_at FROM medical_record_api_sync_runs WHERE provider = 'medical_center' AND hospital_code = 'roxwood' ORDER BY id DESC LIMIT 1"
-    )
-    .select_one_as::<MedicalCenterRun>()
-    .await;
-    let counts = laravel::db::query!(
-        "SELECT sync_state, COUNT(*) AS total FROM medical_record_integrations WHERE provider = 'medical_center' AND hospital_code = 'roxwood' GROUP BY sync_state"
-    )
-    .select_as::<MedicalCenterCount>()
-    .await;
-
-    let monitoring_available = latest.is_ok() && counts.is_ok();
-    let latest = latest.ok().flatten();
-    let counts = counts.unwrap_or_default();
-    let state_counts: serde_json::Map<String, serde_json::Value> = counts
-        .into_iter()
-        .map(|count| (count.sync_state, serde_json::json!(count.total)))
-        .collect();
-
-    Ok(inertia::render(
-        "Dashboard/MedicalCenterMonitor",
-        props! {
-            monitoringAvailable => monitoring_available,
-            latest => latest,
-            stateCounts => state_counts,
-        },
-    ))
 }
 
 pub async fn login(auth: Auth<User>, session: Session, input: ValidRequest<LoginInput>) -> laravel::Result<Redirect> {
