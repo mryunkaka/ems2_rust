@@ -39,6 +39,8 @@ The source `AGENTS.md` requires Programmer Roxwood to have full dashboard access
 
 The login contract reads `user_rh`, normalizes the submitted name, verifies that exactly one matching account passes PHP `password_verify`, and applies a 5-failure/15-minute rate limit by IP and name/IP. It then checks verification, active/resigned state, records leave information, handles active `remember_tokens`/other-device confirmation, writes `user_rh` session state, and enforces profile prerequisites on protected pages. Registration accepts identity/contact fields and unit-specific identity-document uploads. Logout revokes remember-login state and destroys the session. Shared guards cover CSRF, session/remember cookies, trainee position restrictions, and request throttling. See the nine `auth/` rows in the feature matrix for pending details.
 
+The Rust scaffold now has a minimal `UserProvider` mapped to `user_rh`, a session guard that re-queries verified, active, non-resigned accounts, and no longer creates the unrelated scaffold `users` table or generic seed account. This is only an identity-provider foundation: there is no login route, rate limiting, normalized candidate matching, registration, profile gate, or EMS2-compatible multi-device token flow yet. Framework remember-token updates intentionally return an error because EMS2 stores hashed, expiring device tokens separately; do not enable remember-login until that contract is implemented. These limitations keep all auth feature-matrix rows pending.
+
 Without displaying any hashes or row values, an aggregate check against the isolated restored baseline classified all stored `user_rh.pin` hashes as bcrypt formats supported by Laravel for Rust. A synthetic PHP-style `$2y$` fixture is covered by a Rust test. This does not change existing hashes. The confirmation flow currently stores the submitted PIN in the server session; the Rust implementation must review this behavior and avoid exposing it in logs or client props, with any safer reauthentication change documented.
 
 ## Database baseline
@@ -47,7 +49,7 @@ The supplied `database/fouf9972_ems.sql` exists (113,530,142 bytes) and has MySQ
 
 Do not run target migrations against the restored baseline until the schema diff is reviewed. Do not use real patient data in test assertions or visible output. A schema-preservation and checksum report must be generated after the import is complete.
 
-The untouched scaffold currently defines extra `users` and `sessions` tables, plus the Laravel cache and queue table sets. The EMS2 baseline uses `user_rh` for accounts and has no `users` table. The scaffold `users` table is not an approved schema addition and must be removed when auth is mapped to EMS2. Keep session/cache/queue tables only if the selected production drivers require them, after their additive schema and operational impact are explicitly reviewed. None of these migrations has been run against the restored EMS2 baseline.
+The scaffold's unrelated `users` table and generic account seeder have been removed; its session table migration remains. The EMS2 baseline uses `user_rh` for accounts and has no `users` table. Keep session/cache/queue tables only if the selected production drivers require them, after their additive schema and operational impact are explicitly reviewed. None of these migrations has been run against the restored EMS2 baseline.
 
 ## Runtime and dependency baseline
 
