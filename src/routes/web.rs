@@ -8,6 +8,10 @@ pub fn routes(route: &mut Router) {
     route.get("/auth/login.php", auth::show_login);
     route.post("/auth/login_process.php", auth::login);
     route.get("/dashboard/index.php", auth::dashboard);
+    route.get(
+        "/dashboard/medical_center_records_monitor.php",
+        auth::medical_center_monitor,
+    );
     route.post("/auth/logout.php", auth::logout);
 
     route

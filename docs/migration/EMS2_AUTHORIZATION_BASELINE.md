@@ -31,7 +31,7 @@ Unit scope uses `roxwood` and `alta`; `can_view_all_units` allows switching betw
 
 ## Required Programmer Roxwood invariant
 
-`ems_current_user_is_programmer_roxwood()` normalizes an optional `dr.` prefix and grants the account a bypass in the shared division/page guards. The sidebar also contains Programmer Roxwood-specific visibility. Rust must apply the same identity normalization to every protected request and sidebar projection; this access is independent of division and unit. Current Rust code contains a tested identity predicate only. It is not yet wired into routes, policies, actions, or navigation.
+`ems_current_user_is_programmer_roxwood()` normalizes an optional `dr.` prefix and grants the account a bypass in the shared division/page guards. The sidebar also contains Programmer Roxwood-specific visibility. Rust now applies a shared policy to the Medical Center records monitor: Programmer Roxwood bypasses division, Executive users are also allowed, and other divisions are denied. The same policy controls the dashboard navigation item and the server route, with tests for an unrelated/empty Programmer division, Executive, and a denied division. The broader page/action matrix is still pending; this one route does not establish dashboard-wide parity.
 
 ## Parity work still required
 

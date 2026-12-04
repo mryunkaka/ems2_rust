@@ -1,10 +1,12 @@
 import { router } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 
 type Props = {
     user: { name: string; role: string; unit: string };
+    canViewMedicalCenterMonitor: boolean;
 };
 
-export default function Dashboard({ user }: Props) {
+export default function Dashboard({ user, canViewMedicalCenterMonitor }: Props) {
     return (
         <main className="min-h-screen bg-slate-100 p-6 text-slate-900 md:p-12">
             <section className="mx-auto max-w-5xl rounded-2xl bg-white p-8 shadow-sm">
@@ -30,6 +32,17 @@ export default function Dashboard({ user }: Props) {
                         <dd className="mt-1 font-semibold">{user.unit}</dd>
                     </div>
                 </dl>
+                {canViewMedicalCenterMonitor && (
+                    <nav aria-label="Dashboard" className="mt-8 border-t border-slate-200 pt-6">
+                        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Medis</h2>
+                        <Link
+                            href="/dashboard/medical_center_records_monitor.php"
+                            className="mt-3 inline-flex rounded-lg bg-sky-50 px-4 py-3 font-semibold text-sky-900 hover:bg-sky-100"
+                        >
+                            Monitoring Rekam Medis GET
+                        </Link>
+                    </nav>
+                )}
             </section>
         </main>
     );

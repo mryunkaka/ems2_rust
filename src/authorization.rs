@@ -23,9 +23,28 @@ pub fn programmer_has_full_dashboard_access(full_name: Option<&str>, _division: 
     is_programmer_roxwood(full_name)
 }
 
+/// The medical-center read-only monitor is shared with Executive, while Programmer Roxwood
+/// bypasses the division condition exactly as in the PHP page and sidebar.
+pub fn can_view_medical_center_monitor(full_name: Option<&str>, division: Option<&str>) -> bool {
+    if programmer_has_full_dashboard_access(full_name, division) {
+        return true;
+    }
+
+    let division = division
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
+    matches!(
+        division.as_str(),
+        "executive" | "devisi executive" | "divisi executive" | "division executive"
+    )
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{is_programmer_roxwood, programmer_has_full_dashboard_access};
+    use super::{can_view_medical_center_monitor, is_programmer_roxwood, programmer_has_full_dashboard_access};
 
     #[test]
     fn recognizes_the_programmer_account_without_a_title() {
@@ -50,6 +69,31 @@ mod tests {
         assert!(programmer_has_full_dashboard_access(
             Some("Dr. Programmer Roxwood"),
             Some("Medical Records")
+        ));
+    }
+
+    #[test]
+    fn programmer_monitor_access_bypasses_any_division_but_other_users_need_executive() {
+        assert!(can_view_medical_center_monitor(
+            Some("Dr. Programmer Roxwood"),
+            Some("General Affair")
+        ));
+        assert!(can_view_medical_center_monitor(Some("Programmer Roxwood"), None));
+        assert!(can_view_medical_center_monitor(
+            Some("Executive Staff"),
+            Some("Division Executive")
+        ));
+        assert!(!can_view_medical_center_monitor(
+            Some("General Staff"),
+            Some("General Affair")
+        ));
+        assert!(can_view_medical_center_monitor(
+            Some("Programmer Alta"),
+            Some("Executive")
+        ));
+        assert!(!can_view_medical_center_monitor(
+            Some("Programmer Alta"),
+            Some("General Affair")
         ));
     }
 }

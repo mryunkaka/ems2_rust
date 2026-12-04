@@ -41,6 +41,10 @@ The login contract reads `user_rh`, normalizes the submitted name, verifies that
 
 The Rust target now has an `user_rh` provider, Inertia login screen, compatibility POST URL, normalized-name bcrypt matching, 5/15-minute IP and name/IP rate limits, authenticated dashboard placeholder, and session logout. Synthetic MySQL HTTP tests cover a successful login/dashboard request and a wrong PIN. The logout URL uses POST to retain CSRF protection; the PHP version accepts GET. EMS2 registration/uploads, remember-device tokens and other-device confirmation, cuti state, intended-event redirects, profile prerequisites, detailed session projection, and full dashboard/page guards remain unimplemented. Remember-login cookies are not issued. Do not treat authentication as parity-complete; corresponding feature-matrix rows remain partial.
 
+## Programmer Roxwood authorization slice
+
+The Medical Center records monitor uses one shared Rust policy for server access and dashboard navigation: Programmer Roxwood is allowed regardless of division, Executive is allowed, and other divisions are denied. The read-only page selects only sync-run metadata and aggregate sync-state counts; it does not select patient names, payloads, or error text. Synthetic MySQL tests exercise the policy through both the dashboard projection and direct route, including Programmer Roxwood with an unrelated division. The PHP page's manual GET-pull action and the rest of its dashboard/sidebar permission matrix are not implemented yet; see the feature matrix.
+
 Without displaying any hashes or row values, an aggregate check against the isolated restored baseline classified all stored `user_rh.pin` hashes as bcrypt formats supported by Laravel for Rust. A synthetic PHP-style `$2y$` fixture is covered by a Rust test. This does not change existing hashes. The confirmation flow currently stores the submitted PIN in the server session; the Rust implementation must review this behavior and avoid exposing it in logs or client props, with any safer reauthentication change documented.
 
 ## Database baseline
@@ -65,12 +69,12 @@ The scaffold's unrelated `users` table and generic account seeder have been remo
 
 - `cargo fmt --check`: passed.
 - `cargo clippy --all-targets -- -D warnings`: passed.
-- `cargo test`: passed (5 unit tests, 1 API test, 2 synthetic login/session/lockout HTTP tests, 1 synthetic bcrypt-compatibility test, and 2 login-page/root-route HTTP tests) using `ems2_test` on the isolated local MySQL instance. No PHI assertions are used.
+- `cargo test`: passed (6 unit tests, 1 API test, 2 synthetic login/session/lockout HTTP tests, 2 Medical Center authorization/aggregate HTTP tests, 1 synthetic bcrypt-compatibility test, and 2 login-page/root-route HTTP tests) on the isolated MySQL test database.
 - `npm run types:check`: passed.
 - `npm run check`: passed (format, lint, and type checks).
 - `npm run build`: passed.
-- Development server smoke: clean startup and SIGINT shutdown; `/up`, `/auth/login.php?unit=alta`, and built JS/CSS assets returned HTTP 200; `/` redirected to the login page and an unauthenticated dashboard request redirected to login. This is not a release build or target-host test.
-- An earlier scaffold-only release binary built on local x86_64 Linux/glibc 2.39. The current authentication changes have not yet had a fresh release build.
+- Current release build: `cargo build --release --locked --target-dir /tmp/ems2-migration-staging/build` passed on local x86_64 Linux/glibc 2.39.
+- Release server smoke: clean startup and SIGINT shutdown; `/up`, login page, and built CSS returned HTTP 200; `/` and unauthenticated dashboard/monitor requests redirected to login. This is not a target-host test.
 
 These results validate the login slice and current scaffold only. They are not EMS2 parity, role/page authorization matrix, registration/upload/export/job, browser automation, migration compatibility, comprehensive security, or production-host tests. Those gates remain pending for every feature in the matrix.
 
