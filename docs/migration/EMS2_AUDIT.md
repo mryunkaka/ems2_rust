@@ -118,6 +118,10 @@ For every entrypoint and shared helper, add one row with: legacy file and URL/ac
 
 `GET /actions/heartbeat.php` preserves the legacy response contract: guests and offline users receive `{ "active": false }`; an online authenticated pharmacy user receives `{ "active": true, "time": "YYYY-MM-DD HH:MM:SS" }`. Activity is written only while the caller is online, and both the stored value and response timestamp use the legacy Asia/Jakarta `+07:00` default. The route has a per-user 120-request-per-minute throttle. Synthetic MySQL HTTP tests cover guest/offline/online behavior, the stored timestamp, and the 121st request being throttled. The broader pharmacy page and session workflows remain pending.
 
+## Pharmacy check-online cron audit
+
+The PHP cron runs every few minutes under a non-blocking file lock. It performs max-duty auto-offline transitions, creates a two-minute warning deadline for online users idle at least 30 minutes, processes expired deadlines, writes inbox/activity/notification rows, closes sessions, removes notifications for offline users, calls the separate activity/quiz retention cleanup, and sends VAPID Web Push after the transaction. Rust currently covers selected max-duty checks during requests and has a separate daily cleanup command; it does not provide this end-to-end scheduled lifecycle or its push delivery. This row remains pending, with implementation and synthetic staging scenarios enumerated in the feature matrix.
+
 ## Pharmacy sales cooldown slice
 
 `GET /actions/get_global_cooldown.php` now reads the latest current-day sale for authenticated users and reports a 60-second cooldown only when that sale belongs to the caller and is still within the cooldown window. It suppresses cooldown during the legacy Jakarta peak windows (15:00–18:00 and 21:00–03:00), preserves `last_by`, `server_now`, and `cooldown_until` on the active response, and sends no-store headers. Database/query errors return a redacted 503 payload. Synthetic tests cover peak boundaries, ownership, expiry, empty-day state, and authentication. The sale creation/workflow and broader pharmacy parity remain pending.
