@@ -23,6 +23,14 @@ pub(crate) struct MedicalCenterCount {
     pub(crate) total: u64,
 }
 
+#[derive(laravel::db::FromRow)]
+struct OnlinePharmacyMedic {
+    user_id: i64,
+    medic_name: String,
+    medic_jabatan: Option<String>,
+    total_transaksi: u64,
+}
+
 pub async fn csrf_token() -> View {
     view("csrf_token", ())
 }
@@ -131,6 +139,43 @@ pub async fn farmasi_deadline(Authenticated(user): Authenticated<User>) -> larav
         Json(serde_json::json!({ "active": false }))
             .with_header("cache-control", "no-store, no-cache, must-revalidate"),
     )
+}
+
+pub async fn farmasi_fairness(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
+    let user_id = user.id;
+    let self_status: Option<String> =
+        laravel::db::query!("SELECT status FROM user_farmasi_status WHERE user_id = {user_id} LIMIT 1")
+            .scalar()
+            .await?;
+    let self_status = self_status.unwrap_or_else(|| "offline".to_owned());
+    let online_users = laravel::db::query!(
+        "SELECT fs.user_id, ur.full_name AS medic_name, ur.position AS medic_jabatan, COUNT(s.id) AS total_transaksi FROM user_farmasi_status fs INNER JOIN user_rh ur ON ur.id = fs.user_id LEFT JOIN sales s ON s.medic_user_id = fs.user_id AND DATE(s.created_at) = CURDATE() WHERE fs.status = 'online' GROUP BY fs.user_id, ur.full_name, ur.position"
+    )
+    .select_as::<OnlinePharmacyMedic>()
+    .await?;
+
+    let mut payload = serde_json::json!({
+        "blocked": false,
+        "selisih": 0,
+        "threshold": 10,
+        "user_status": self_status,
+    });
+
+    if online_users.len() >= 2
+        && let Some(lowest) = online_users.iter().min_by_key(|row| (row.total_transaksi, row.user_id))
+        && let Some(current) = online_users.iter().find(|row| row.user_id == user_id)
+    {
+        let diff = current.total_transaksi.saturating_sub(lowest.total_transaksi);
+        payload["selisih"] = serde_json::json!(diff);
+        if diff >= 10 && lowest.user_id != user_id {
+            payload["blocked"] = serde_json::json!(true);
+            payload["medic_name"] = serde_json::json!(lowest.medic_name);
+            payload["medic_jabatan"] = serde_json::json!(lowest.medic_jabatan);
+            payload["total_transaksi"] = serde_json::json!(lowest.total_transaksi);
+        }
+    }
+
+    Ok(Json(payload).with_header("cache-control", "no-store, no-cache, must-revalidate"))
 }
 
 pub(crate) fn shell(error: Option<String>, success: Option<String>, status: Option<String>) -> laravel::view::Html {

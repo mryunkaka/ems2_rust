@@ -99,3 +99,7 @@ For every entrypoint and shared helper, add one row with: legacy file and URL/ac
 ## Pharmacy auto-offline countdown slice
 
 `GET /actions/get_farmasi_deadline.php` now has a Rust handler for authenticated staff. It reads only the caller's `user_farmasi_status` row, applies a 30-per-minute user rate limit, and returns positive remaining seconds only for an online session with a future auto-offline deadline. Offline, missing, and expired deadlines return `{ "active": false }`; the timestamp itself is never sent. Responses carry `Cache-Control: no-store, no-cache, must-revalidate`. Synthetic MySQL HTTP tests cover authenticated/unauthenticated access, active/offline/expired states, payload shape, and cache headers. This closes the countdown endpoint row only; pharmacy pages and related status/session workflows remain pending.
+
+## Pharmacy fairness status slice
+
+`GET /actions/get_fairness_status.php` is ported as a read-only Rust JSON handler. It scopes the status field to the authenticated user, aggregates current-day sales for online pharmacy users, and reports `blocked=true` only when the caller is online and at least ten transactions ahead of the lowest-count online user. The threshold and conditional response fields match the legacy endpoint, and the response is marked no-store. Synthetic MySQL tests cover the threshold, below-threshold behavior, offline caller, response data, and session guard. Pharmacy status changes, sales, and fairness workflows beyond this endpoint remain pending.
