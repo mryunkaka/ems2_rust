@@ -35,6 +35,12 @@ The source also contains requirements and operational docs under `docs/`, includ
 
 The source `AGENTS.md` requires Programmer Roxwood to have full dashboard access regardless of division. The identity predicate is `ems_current_user_is_programmer_roxwood()` and handles an optional `dr.` prefix. The target now has a normalized Rust identity predicate with unit tests. Server-side route/action guards and sidebar visibility tests are not implemented yet; the predicate alone does not satisfy the invariant.
 
+## Authentication audit
+
+The login contract reads `user_rh`, normalizes the submitted name, verifies that exactly one matching account passes PHP `password_verify`, and applies a 5-failure/15-minute rate limit by IP and name/IP. It then checks verification, active/resigned state, records leave information, handles active `remember_tokens`/other-device confirmation, writes `user_rh` session state, and enforces profile prerequisites on protected pages. Registration accepts identity/contact fields and unit-specific identity-document uploads. Logout revokes remember-login state and destroys the session. Shared guards cover CSRF, session/remember cookies, trainee position restrictions, and request throttling. See the nine `auth/` rows in the feature matrix for pending details.
+
+Without displaying any hashes or row values, an aggregate check against the isolated restored baseline classified all stored `user_rh.pin` hashes as bcrypt formats supported by Laravel for Rust. A synthetic PHP-style `$2y$` fixture is covered by a Rust test. This does not change existing hashes. The confirmation flow currently stores the submitted PIN in the server session; the Rust implementation must review this behavior and avoid exposing it in logs or client props, with any safer reauthentication change documented.
+
 ## Database baseline
 
 The supplied `database/fouf9972_ems.sql` exists (113,530,142 bytes) and has MySQL/MariaDB-style DDL. It was successfully restored into a newly initialized, isolated local MySQL 8.0.46 staging instance, not a pre-existing or production database. The schema inventory is recorded in [`EMS2_SCHEMA_BASELINE.md`](EMS2_SCHEMA_BASELINE.md). Exact row counts and per-table SHA-256 checksums were recorded in permission-restricted local files, not the repository. Production engine/version and hosting database version are not yet verified.
@@ -54,7 +60,7 @@ Do not run target migrations against the restored baseline until the schema diff
 
 - `cargo fmt --check`: passed.
 - `cargo clippy --all-targets -- -D warnings`: passed.
-- `cargo test`: passed (4 predicate unit tests and 2 scaffold HTTP feature tests) using a dedicated MySQL test database on the isolated staging instance.
+- `cargo test`: passed (4 predicate unit tests, 1 synthetic bcrypt-compatibility feature test, and 2 scaffold HTTP feature tests) using a dedicated MySQL test database on the isolated staging instance.
 - `npm run types:check`: passed.
 - `npm run build`: passed.
 
