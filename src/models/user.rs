@@ -42,12 +42,12 @@ impl UserProvider for EmsUsers {
 
     async fn find(&self, id: &i64) -> laravel::Result<Option<User>> {
         let id = *id;
-        db::query!("SELECT id, full_name, pin, role, division, unit_code, can_view_all_units, position, is_verified, is_active, NULL AS remember_token FROM user_rh WHERE id = {id} AND is_verified = 1 AND is_active = 1 AND resigned_at IS NULL")
+        db::query!("SELECT id, full_name, pin, role, division, unit_code, can_view_all_units, position, is_verified, is_active, NULL AS remember_token FROM user_rh WHERE id = {id} AND is_verified = 1 AND is_active = 1")
             .select_one_as().await
     }
 
     async fn find_for_login(&self, login: &str) -> laravel::Result<Option<User>> {
-        db::query!("SELECT id, full_name, pin, role, division, unit_code, can_view_all_units, position, is_verified, is_active, NULL AS remember_token FROM user_rh WHERE full_name = {login} AND is_verified = 1 AND is_active = 1 AND resigned_at IS NULL")
+        db::query!("SELECT id, full_name, pin, role, division, unit_code, can_view_all_units, position, is_verified, is_active, NULL AS remember_token FROM user_rh WHERE full_name = {login} AND is_verified = 1 AND is_active = 1")
             .select_one_as().await
     }
 
@@ -61,9 +61,8 @@ impl UserProvider for EmsUsers {
 
     async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
         // EMS2 stores device tokens in `remember_tokens`, with hashed values and expiry. The
-        // framework's single-token interface cannot safely represent that table's semantics.
-        Err(laravel::Error::msg(
-            "EMS2 device-token authentication is not implemented yet",
-        ))
+        // framework's single-token remember flow stays disabled until that contract is ported.
+        // Session logout still succeeds; it does not issue or persist a remember cookie.
+        Ok(())
     }
 }

@@ -11,6 +11,9 @@ pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
+        .with_services(|services| {
+            services.instance(EmsUsers);
+        })
         .with_auth(|auth, _| {
             auth.session::<EmsUsers>();
         })

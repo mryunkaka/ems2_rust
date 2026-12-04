@@ -1,0 +1,36 @@
+import { router } from '@inertiajs/react';
+
+type Props = {
+    user: { name: string; role: string; unit: string };
+};
+
+export default function Dashboard({ user }: Props) {
+    return (
+        <main className="min-h-screen bg-slate-100 p-6 text-slate-900 md:p-12">
+            <section className="mx-auto max-w-5xl rounded-2xl bg-white p-8 shadow-sm">
+                <header className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                        <p className="text-sm font-semibold uppercase tracking-widest text-sky-700">EMS2</p>
+                        <h1 className="mt-2 text-3xl font-bold">Selamat datang, {user.name}</h1>
+                    </div>
+                    <button
+                        onClick={() => router.post('/auth/logout.php')}
+                        className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50"
+                    >
+                        Keluar
+                    </button>
+                </header>
+                <dl className="mt-8 grid gap-4 sm:grid-cols-2">
+                    <div className="rounded-xl bg-slate-50 p-4">
+                        <dt className="text-sm text-slate-500">Peran</dt>
+                        <dd className="mt-1 font-semibold">{user.role}</dd>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-4">
+                        <dt className="text-sm text-slate-500">Unit</dt>
+                        <dd className="mt-1 font-semibold">{user.unit}</dd>
+                    </div>
+                </dl>
+            </section>
+        </main>
+    );
+}

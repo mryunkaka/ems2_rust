@@ -37,9 +37,9 @@ The source `AGENTS.md` requires Programmer Roxwood to have full dashboard access
 
 ## Authentication audit
 
-The login contract reads `user_rh`, normalizes the submitted name, verifies that exactly one matching account passes PHP `password_verify`, and applies a 5-failure/15-minute rate limit by IP and name/IP. It then checks verification, active/resigned state, records leave information, handles active `remember_tokens`/other-device confirmation, writes `user_rh` session state, and enforces profile prerequisites on protected pages. Registration accepts identity/contact fields and unit-specific identity-document uploads. Logout revokes remember-login state and destroys the session. Shared guards cover CSRF, session/remember cookies, trainee position restrictions, and request throttling. See the nine `auth/` rows in the feature matrix for pending details.
+The login contract reads `user_rh`, normalizes the submitted name, verifies that exactly one matching account passes PHP `password_verify`, and applies a 5-failure/15-minute rate limit by IP and name/IP. It then checks verification and the administrator-controlled `is_active` flag, records leave information, handles active `remember_tokens`/other-device confirmation, writes `user_rh` session state, and enforces profile prerequisites on protected pages. The source access helper explicitly treats `is_active` as authoritative; resignation fields are historical and must not override reactivation. Registration accepts identity/contact fields and unit-specific identity-document uploads. Logout revokes remember-login state and destroys the session. Shared guards cover CSRF, session/remember cookies, trainee position restrictions, and request throttling. See the nine `auth/` rows in the feature matrix for pending details.
 
-The Rust scaffold now has a minimal `UserProvider` mapped to `user_rh`, a session guard that re-queries verified, active, non-resigned accounts, and no longer creates the unrelated scaffold `users` table or generic seed account. This is only an identity-provider foundation: there is no login route, rate limiting, normalized candidate matching, registration, profile gate, or EMS2-compatible multi-device token flow yet. Framework remember-token updates intentionally return an error because EMS2 stores hashed, expiring device tokens separately; do not enable remember-login until that contract is implemented. These limitations keep all auth feature-matrix rows pending.
+The Rust target now has an `user_rh` provider, Inertia login screen, compatibility POST URL, normalized-name bcrypt matching, 5/15-minute IP and name/IP rate limits, authenticated dashboard placeholder, and session logout. Synthetic MySQL HTTP tests cover a successful login/dashboard request and a wrong PIN. The logout URL uses POST to retain CSRF protection; the PHP version accepts GET. EMS2 registration/uploads, remember-device tokens and other-device confirmation, cuti state, intended-event redirects, profile prerequisites, detailed session projection, and full dashboard/page guards remain unimplemented. Remember-login cookies are not issued. Do not treat authentication as parity-complete; corresponding feature-matrix rows remain partial.
 
 Without displaying any hashes or row values, an aggregate check against the isolated restored baseline classified all stored `user_rh.pin` hashes as bcrypt formats supported by Laravel for Rust. A synthetic PHP-style `$2y$` fixture is covered by a Rust test. This does not change existing hashes. The confirmation flow currently stores the submitted PIN in the server session; the Rust implementation must review this behavior and avoid exposing it in logs or client props, with any safer reauthentication change documented.
 
@@ -61,18 +61,18 @@ The scaffold's unrelated `users` table and generic account seeder have been remo
 - PHP and Composer happen to be installed on the developer host, but must not be introduced as target build, test, or runtime dependencies.
 - A read-only request to the production domain returned HTTP 200 and LiteSpeed/PHP response headers. The actual hosting package is not identified. Node.js support alone does not establish persistent Rust binary, process supervision, MySQL, worker, cron, or TLS support. See [`PORTABLE_RUST_DEPLOYMENT.md`](../deployment/PORTABLE_RUST_DEPLOYMENT.md); deployment readiness is unverified.
 
-## Checks run on the current scaffold
+## Checks run on the current working tree
 
 - `cargo fmt --check`: passed.
 - `cargo clippy --all-targets -- -D warnings`: passed.
-- `cargo test`: passed (4 predicate unit tests, 1 synthetic bcrypt-compatibility feature test, and 2 scaffold HTTP feature tests) using a dedicated MySQL test database on the isolated staging instance.
+- `cargo test`: passed (5 unit tests, 1 API test, 2 synthetic login/session/lockout HTTP tests, 1 synthetic bcrypt-compatibility test, and 2 login-page/root-route HTTP tests) using `ems2_test` on the isolated local MySQL instance. No PHI assertions are used.
 - `npm run types:check`: passed.
 - `npm run check`: passed (format, lint, and type checks).
 - `npm run build`: passed.
-- `cargo build --release --locked --target-dir /tmp/ems2-migration-staging/build`: passed on local x86_64 Linux/glibc 2.39.
-- Release smoke check: two startup/shutdown cycles passed; `/up`, `/`, and a built CSS asset returned HTTP 200 on localhost.
+- Development server smoke: clean startup and SIGINT shutdown; `/up`, `/auth/login.php?unit=alta`, and built JS/CSS assets returned HTTP 200; `/` redirected to the login page and an unauthenticated dashboard request redirected to login. This is not a release build or target-host test.
+- An earlier scaffold-only release binary built on local x86_64 Linux/glibc 2.39. The current authentication changes have not yet had a fresh release build.
 
-These results validate only the current scaffold and the identity predicate. They are not EMS2 parity, authorization matrix, upload/export/job, browser, migration-compatibility, security, or production-host tests. Those gates remain pending for every feature in the matrix.
+These results validate the login slice and current scaffold only. They are not EMS2 parity, role/page authorization matrix, registration/upload/export/job, browser automation, migration compatibility, comprehensive security, or production-host tests. Those gates remain pending for every feature in the matrix.
 
 ## Required per-feature matrix
 
