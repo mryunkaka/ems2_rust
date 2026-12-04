@@ -142,11 +142,11 @@ pub async fn login(auth: Auth<User>, session: Session, input: ValidRequest<Login
         user
     } else {
         let Some(pin) = form.pin.as_ref().map(Password::as_str) else {
-            return Ok(Redirect::to(login_url).with("error", "Nama atau PIN salah"));
+            return Ok(Redirect::to(login_url).with("error", "PIN harus terdiri dari tepat 4 angka."));
         };
         let full_name = form.full_name.as_deref().unwrap_or_default().trim();
         if pin.len() != 4 || !pin.bytes().all(|byte| byte.is_ascii_digit()) {
-            return Ok(Redirect::to(login_url).with("error", "Nama atau PIN salah"));
+            return Ok(Redirect::to(login_url).with("error", "PIN harus terdiri dari tepat 4 angka."));
         }
         let name_key = normalize_login_name(full_name);
         if name_key.is_empty() {

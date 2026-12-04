@@ -83,10 +83,10 @@ The scaffold's unrelated `users` table and generic account seeder have been remo
 
 ## Checks run on the current working tree
 
-- `cargo fmt --check`: passed.
+- `cargo fmt --all --check`: passed.
 - `cargo clippy --all-targets -- -D warnings`: passed.
-- `DB_CONNECTION=mysql DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_test cargo test --locked -- --test-threads=1`: passed (48 tests: 18 unit tests, 1 API test, 13 synthetic login/session/device/lockout/redirect/cuti/profile/check-session/logout HTTP tests, 1 synthetic leave-expiration CLI/MySQL test, 1 synthetic identity-temp cleanup CLI test, 1 synthetic pharmacy cleanup CLI/MySQL test, 1 synthetic registration/upload MySQL HTTP test, 3 synthetic Medical Center API client tests, 2 synthetic MySQL import/manual-pull tests, 3 Medical Center authorization/aggregate/manual-action HTTP tests, 1 synthetic staff-resolution MySQL test, 1 bcrypt-compatibility test, and 2 login-page/root-route HTTP tests).
-- Earlier frontend checks covered the superseded TypeScript implementation and are not validation of the Rust-only frontend.
+- `APP_ENV=testing DB_CONNECTION=mysql DATABASE_URL=mysql://root@127.0.0.1:34306/ems2_test cargo test --locked -- --test-threads=1`: passed (61 tests across unit, auth, registration, pharmacy, cleanup, Medical Center integration/import/authorization, and route coverage; all database fixtures are synthetic).
+- Rust frontend checks passed: `cd frontend && cargo test --locked`, `cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings`, and `dx build --platform web --release` using Dioxus CLI 0.7.10.
 - Current release build: `cargo build --release --locked --target-dir /tmp/ems2-migration-staging/build` passed on local x86_64 Linux/glibc 2.39.
 - Release server smoke: clean startup and SIGINT shutdown; `/up`, login page, and built CSS returned HTTP 200; `/` and unauthenticated dashboard/monitor requests redirected to login. This is not a target-host test.
 
@@ -107,3 +107,7 @@ For every entrypoint and shared helper, add one row with: legacy file and URL/ac
 ## Pharmacy settings read slice
 
 `GET /actions/get_farmasi_settings.php` now returns the first global pharmacy settings row and the legacy `can_edit` division decision. The Rust implementation preserves the no-row defaults and `HH:MM:00` duration projection, and performs no writes. Synthetic MySQL tests verify returned values, missing-row defaults, all four allowed division labels, a denied division, and the login guard. Pharmacy settings update and online status operations remain pending.
+
+## Pharmacy sales cooldown slice
+
+`GET /actions/get_global_cooldown.php` now reads the latest current-day sale for authenticated users and reports a 60-second cooldown only when that sale belongs to the caller and is still within the cooldown window. It suppresses cooldown during the legacy Jakarta peak windows (15:00–18:00 and 21:00–03:00), preserves `last_by`, `server_now`, and `cooldown_until` on the active response, and sends no-store headers. Database/query errors return a redacted 503 payload. Synthetic tests cover peak boundaries, ownership, expiry, empty-day state, and authentication. The sale creation/workflow and broader pharmacy parity remain pending.

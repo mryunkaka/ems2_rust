@@ -224,6 +224,88 @@ pub async fn farmasi_settings(Authenticated(user): Authenticated<User>) -> larav
     })))
 }
 
+#[derive(laravel::db::FromRow)]
+struct LatestCooldownSale {
+    medic_user_id: i64,
+    medic_name: String,
+    created_at_epoch: Option<i64>,
+}
+
+pub async fn global_cooldown(Authenticated(user): Authenticated<User>) -> Response {
+    let now = laravel::now();
+    let response = match now.in_tz("Asia/Jakarta") {
+        Ok(jakarta_now) => {
+            let hour = jakarta_now.format("%H").parse::<u8>().unwrap_or_default();
+            if is_pharmacy_peak_hour(hour) {
+                Json(serde_json::json!({ "active": false, "reason": "peak_hours" })).into_response()
+            } else {
+                let user_id = user.id;
+                match laravel::db::query!(
+                    "SELECT medic_user_id, medic_name, UNIX_TIMESTAMP(created_at) AS created_at_epoch FROM sales WHERE DATE(created_at) = CURDATE() ORDER BY created_at DESC LIMIT 1"
+                )
+                .select_one_as::<LatestCooldownSale>()
+                .await
+                {
+                    Ok(sale) => {
+                        Json(global_cooldown_payload(hour, user_id, now.timestamp().as_second(), sale)).into_response()
+                    }
+                    Err(_) => {
+                        tracing::error!("Farmasi cooldown query failed; details redacted.");
+                        Json(serde_json::json!({
+                            "success": false,
+                            "error": "Failed to load cooldown status",
+                            "active": false,
+                        }))
+                        .with_status(503)
+                        .into_response()
+                    }
+                }
+            }
+        }
+        Err(_) => {
+            tracing::error!("Jakarta timezone conversion failed for farmasi cooldown.");
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Failed to load cooldown status",
+                "active": false,
+            }))
+            .with_status(503)
+            .into_response()
+        }
+    };
+
+    response.with_header("cache-control", "no-store, no-cache, must-revalidate")
+}
+
+fn is_pharmacy_peak_hour(hour: u8) -> bool {
+    (15..18).contains(&hour) || !(3..21).contains(&hour)
+}
+
+fn global_cooldown_payload(hour: u8, user_id: i64, now: i64, sale: Option<LatestCooldownSale>) -> serde_json::Value {
+    if is_pharmacy_peak_hour(hour) {
+        return serde_json::json!({ "active": false, "reason": "peak_hours" });
+    }
+
+    let Some(sale) = sale else {
+        return serde_json::json!({ "active": false });
+    };
+    let Some(sale_epoch) = sale.created_at_epoch else {
+        return serde_json::json!({ "active": false });
+    };
+    let remain = 60 - (now - sale_epoch);
+    if remain <= 0 || sale.medic_user_id != user_id {
+        return serde_json::json!({ "active": false });
+    }
+
+    serde_json::json!({
+        "active": true,
+        "remain": remain,
+        "last_by": sale.medic_name,
+        "server_now": now,
+        "cooldown_until": sale_epoch + 60,
+    })
+}
+
 fn can_access_farmasi_settings(division: &str) -> bool {
     let compact: String = division
         .trim()
@@ -265,7 +347,7 @@ fn escape_attribute(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::escape_attribute;
+    use super::{LatestCooldownSale, escape_attribute, global_cooldown_payload, is_pharmacy_peak_hour};
 
     #[test]
     fn flash_messages_are_safe_for_html_attributes() {
@@ -273,5 +355,57 @@ mod tests {
             escape_attribute("<b title=\"x\">A & B</b>"),
             "&lt;b title=&quot;x&quot;&gt;A &amp; B&lt;/b&gt;"
         );
+    }
+
+    #[test]
+    fn pharmacy_peak_hours_cover_the_legacy_windows() {
+        for hour in [0, 2, 15, 16, 17, 21, 23] {
+            assert!(is_pharmacy_peak_hour(hour));
+        }
+        for hour in [3, 14, 18, 20] {
+            assert!(!is_pharmacy_peak_hour(hour));
+        }
+    }
+
+    #[test]
+    fn global_cooldown_payload_preserves_owner_and_expiry_rules() {
+        let active = global_cooldown_payload(
+            10,
+            42,
+            1_800,
+            Some(LatestCooldownSale {
+                medic_user_id: 42,
+                medic_name: "Synthetic Medic".to_owned(),
+                created_at_epoch: Some(1_750),
+            }),
+        );
+        assert_eq!(active["active"], true);
+        assert_eq!(active["remain"], 10);
+        assert_eq!(active["cooldown_until"], 1_810);
+        assert_eq!(active["server_now"], 1_800);
+
+        let other_medic = global_cooldown_payload(
+            10,
+            7,
+            1_800,
+            Some(LatestCooldownSale {
+                medic_user_id: 42,
+                medic_name: "Synthetic Medic".to_owned(),
+                created_at_epoch: Some(1_750),
+            }),
+        );
+        assert_eq!(other_medic, serde_json::json!({ "active": false }));
+
+        let expired = global_cooldown_payload(
+            10,
+            42,
+            1_811,
+            Some(LatestCooldownSale {
+                medic_user_id: 42,
+                medic_name: "Synthetic Medic".to_owned(),
+                created_at_epoch: Some(1_750),
+            }),
+        );
+        assert_eq!(expired, serde_json::json!({ "active": false }));
     }
 }

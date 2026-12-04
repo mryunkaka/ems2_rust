@@ -287,6 +287,19 @@ async fn incorrect_pin_does_not_create_an_authenticated_session(app: Application
 }
 
 #[laravel::test]
+async fn invalid_pin_format_shows_the_four_digit_requirement(app: Application) {
+    app.post("/auth/login_process.php")
+        .form(serde_json::json!({
+            "full_name": "Synthetic Tester",
+            "pin": "12a4",
+            "login_unit": "roxwood"
+        }))
+        .await
+        .assert_redirect_contains("/auth/login.php")
+        .assert_session_has("error", "PIN harus terdiri dari tepat 4 angka.");
+}
+
+#[laravel::test]
 async fn active_device_token_requires_confirmation_and_force_login_replaces_it(
     app: Application,
 ) -> laravel::Result<()> {
