@@ -7,7 +7,9 @@ use std::io;
 use url::Url;
 
 mod normalize;
+mod sync;
 pub use normalize::{NormalizedRecord, normalize_record};
+pub use sync::{ImportReport, import_records};
 
 #[derive(Clone, laravel::db::FromRow)]
 struct LocalStaff {
