@@ -18,3 +18,13 @@ async fn the_ems2_login_page_renders(app: Application) {
 async fn duplicate_dioxus_path_redirects_to_the_static_entrypoint(app: Application) {
     app.get("/dioxus/dioxus").await.assert_redirect_to("/dioxus/");
 }
+
+#[laravel::test]
+async fn guest_redirect_keeps_https_when_requested_through_a_trusted_local_proxy(app: Application) {
+    app.get("/hr/leave-requests")
+        .with_ip([127, 0, 0, 1])
+        .header("x-forwarded-proto", "https")
+        .header("x-forwarded-host", "ems2-preview.example.test")
+        .await
+        .assert_redirect_to("https://ems2-preview.example.test/login");
+}

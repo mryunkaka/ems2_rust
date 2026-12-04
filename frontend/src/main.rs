@@ -394,6 +394,9 @@ fn DashboardPage() -> Element {
 struct LeaveRequestsData {
     cuti: Vec<CutiRequestSummary>,
     resign: Vec<ResignRequestSummary>,
+    can_approve: bool,
+    pending_cuti: Vec<PendingCutiRequest>,
+    pending_resign: Vec<PendingResignRequest>,
 }
 
 #[derive(Clone, Deserialize, PartialEq)]
@@ -422,6 +425,35 @@ struct ResignRequestSummary {
     approved_by_name: Option<String>,
 }
 
+#[derive(Clone, Deserialize, PartialEq)]
+struct PendingCutiRequest {
+    id: i64,
+    request_code: Option<String>,
+    start_date: String,
+    end_date: String,
+    days_total: i32,
+    reason_ic: Option<String>,
+    reason_ooc: Option<String>,
+    created_at: Option<String>,
+    full_name: String,
+    position: Option<String>,
+    role: String,
+    batch: Option<i32>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct PendingResignRequest {
+    id: i64,
+    request_code: Option<String>,
+    reason_ic: Option<String>,
+    reason_ooc: Option<String>,
+    created_at: Option<String>,
+    full_name: String,
+    position: Option<String>,
+    role: String,
+    batch: Option<i32>,
+}
+
 #[component]
 fn LeaveRequestsPage() -> Element {
     let tab = web_sys::window()
@@ -432,7 +464,7 @@ fn LeaveRequestsPage() -> Element {
                 .find_map(|part| part.strip_prefix("?tab=").or_else(|| part.strip_prefix("tab=")))
                 .map(str::to_owned)
         })
-        .filter(|tab| tab == "resign")
+        .filter(|tab| tab == "resign" || tab == "approval")
         .unwrap_or_else(|| "cuti".to_owned());
     let requests = use_resource(|| load_json::<LeaveRequestsData>("/api/ui/leave-requests"));
     let csrf_token = use_resource(|| async {
@@ -466,6 +498,65 @@ fn LeaveRequestsPage() -> Element {
             }
             if data.cuti.is_empty() { p { "Belum ada pengajuan cuti." } }
         } },
+        Some(Ok(data)) if tab == "approval" && data.can_approve => rsx! { section {
+            h2 { "Persetujuan pengajuan" }
+            h3 { "Pengajuan cuti menunggu" }
+            for request in &data.pending_cuti {
+                article { class: "content-card leave-request-entry",
+                    h3 { "{request.request_code.as_deref().unwrap_or_default()} · {request.full_name}" }
+                    p { "{request.start_date} – {request.end_date} • {request.days_total} hari" }
+                    p { class: "content-copy", "{request.position.as_deref().unwrap_or_default()} • {request.role} • Batch {request.batch.unwrap_or_default()}" }
+                    if let Some(reason) = &request.reason_ic { p { "Alasan IC: {reason}" } }
+                    if let Some(reason) = &request.reason_ooc { p { "Alasan OOC: {reason}" } }
+                    form { class: "leave-request-form", method: "post", action: "/actions/leave-requests",
+                        input { name: "_token", r#type: "hidden", value: "{token}" }
+                        input { name: "action", r#type: "hidden", value: "approve_cuti" }
+                        input { name: "request_id", r#type: "hidden", value: "{request.id}" }
+                        label { class: "field", "Balasan persetujuan (minimal 20 karakter)"
+                            textarea { name: "manager_approval_reply", required: true, minlength: "20", rows: "3" }
+                        }
+                        Button { button_type: "submit", size: ButtonSize::Large, "Setujui cuti" }
+                    }
+                    form { class: "leave-request-form", method: "post", action: "/actions/leave-requests",
+                        input { name: "_token", r#type: "hidden", value: "{token}" }
+                        input { name: "action", r#type: "hidden", value: "reject_cuti" }
+                        input { name: "request_id", r#type: "hidden", value: "{request.id}" }
+                        label { class: "field", "Alasan penolakan"
+                            textarea { name: "rejection_reason", required: true, rows: "2" }
+                        }
+                        Button { button_type: "submit", variant: ButtonVariant::Warning, "Tolak cuti" }
+                    }
+                }
+            }
+            if data.pending_cuti.is_empty() { p { "Tidak ada pengajuan cuti yang menunggu." } }
+            h3 { "Pengajuan resign menunggu" }
+            for request in &data.pending_resign {
+                article { class: "content-card leave-request-entry",
+                    h3 { "{request.request_code.as_deref().unwrap_or_default()} · {request.full_name}" }
+                    p { class: "content-copy", "{request.position.as_deref().unwrap_or_default()} • {request.role} • Batch {request.batch.unwrap_or_default()}" }
+                    if let Some(reason) = &request.reason_ic { p { "Alasan IC: {reason}" } }
+                    if let Some(reason) = &request.reason_ooc { p { "Alasan OOC: {reason}" } }
+                    form { class: "leave-request-form", method: "post", action: "/actions/leave-requests",
+                        input { name: "_token", r#type: "hidden", value: "{token}" }
+                        input { name: "action", r#type: "hidden", value: "approve_resign" }
+                        input { name: "request_id", r#type: "hidden", value: "{request.id}" }
+                        p { class: "notice notice--warning", "Persetujuan akan menonaktifkan akun dan mencabut token ingat perangkat." }
+                        Button { button_type: "submit", variant: ButtonVariant::Warning, "Setujui resign" }
+                    }
+                    form { class: "leave-request-form", method: "post", action: "/actions/leave-requests",
+                        input { name: "_token", r#type: "hidden", value: "{token}" }
+                        input { name: "action", r#type: "hidden", value: "reject_resign" }
+                        input { name: "request_id", r#type: "hidden", value: "{request.id}" }
+                        label { class: "field", "Alasan penolakan"
+                            textarea { name: "rejection_reason", required: true, rows: "2" }
+                        }
+                        Button { button_type: "submit", variant: ButtonVariant::Warning, "Tolak resign" }
+                    }
+                }
+            }
+            if data.pending_resign.is_empty() { p { "Tidak ada pengajuan resign yang menunggu." } }
+        } },
+        Some(Ok(data)) if tab == "approval" => rsx! { p { class: "notice notice--error", role: "alert", "Anda tidak berwenang melihat antrean approval." } },
         Some(Ok(data)) => rsx! { section {
             h2 { "Riwayat pengajuan resign" }
             for request in &data.resign {
@@ -496,9 +587,12 @@ fn LeaveRequestsPage() -> Element {
                 nav { class: "dashboard-nav", "aria-label": "Jenis pengajuan",
                     a { class: "nav-link", href: "/hr/leave-requests?tab=cuti", "Pengajuan cuti" }
                     a { class: "nav-link", href: "/hr/leave-requests?tab=resign", "Pengajuan resign" }
+                    if let Some(Ok(data)) = requests.read().as_ref() {
+                        if data.can_approve { a { class: "nav-link", href: "/hr/leave-requests?tab=approval", "Persetujuan manager" } }
+                    }
                 }
                 if tab == "cuti" {
-                    form { class: "login-form leave-request-form", method: "post", action: "/actions/pengajuan_cuti_resign_action.php",
+                    form { class: "login-form leave-request-form", method: "post", action: "/actions/leave-requests",
                         input { name: "_token", r#type: "hidden", value: "{token}" }
                         input { name: "csrf_token", r#type: "hidden", value: "{token}" }
                         input { name: "action", r#type: "hidden", value: "submit_cuti" }
@@ -516,8 +610,8 @@ fn LeaveRequestsPage() -> Element {
                         }
                         Button { button_type: "submit", size: ButtonSize::Large, "Ajukan cuti" }
                     }
-                } else {
-                    form { class: "login-form leave-request-form", method: "post", action: "/actions/pengajuan_cuti_resign_action.php",
+                } else if tab == "resign" {
+                    form { class: "login-form leave-request-form", method: "post", action: "/actions/leave-requests",
                         input { name: "_token", r#type: "hidden", value: "{token}" }
                         input { name: "csrf_token", r#type: "hidden", value: "{token}" }
                         input { name: "action", r#type: "hidden", value: "submit_resign" }

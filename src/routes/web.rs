@@ -29,7 +29,8 @@ pub fn routes(route: &mut Router) {
     route.get("/hr/leave-requests", leave_requests::page);
     route.get("/dashboard/pengajuan_cuti_resign.php", leave_requests::page);
     route.get("/api/ui/leave-requests", leave_requests::index);
-    route.post("/actions/pengajuan_cuti_resign_action.php", leave_requests::store);
+    route.post("/actions/leave-requests", leave_requests::process);
+    route.post("/actions/pengajuan_cuti_resign_action.php", leave_requests::process);
     route.get("/auth/login.php", auth::redirect_legacy_login);
     route.get("/auth/register.php", frontend::registration);
     route.get("/auth/csrf-token", frontend::csrf_token);

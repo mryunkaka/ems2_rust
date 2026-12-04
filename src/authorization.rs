@@ -53,10 +53,33 @@ pub fn can_access_pharmacy_recap(position: Option<&str>) -> bool {
     !normalized.is_empty() && !matches!(normalized.as_str(), "trainee" | "training")
 }
 
+/// Mirrors EMS2's role aliases for cuti/resign approval and history correction.
+pub fn can_approve_cuti_resign(role: Option<&str>) -> bool {
+    let role = role
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
+    matches!(
+        role.as_str(),
+        "probation manager"
+            | "probation_manager"
+            | "staff manager"
+            | "assistant manager"
+            | "assisten manager"
+            | "lead manager"
+            | "manager"
+            | "head manager"
+            | "vice director"
+            | "director"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        can_access_pharmacy_recap, can_view_medical_center_monitor, is_programmer_roxwood,
+        can_access_pharmacy_recap, can_approve_cuti_resign, can_view_medical_center_monitor, is_programmer_roxwood,
         programmer_has_full_dashboard_access,
     };
 
@@ -66,6 +89,26 @@ mod tests {
         assert!(!can_access_pharmacy_recap(Some(" training ")));
         assert!(can_access_pharmacy_recap(Some("Medic")));
         assert!(!can_access_pharmacy_recap(None));
+    }
+
+    #[test]
+    fn leave_approval_matches_manager_aliases_and_denies_other_roles() {
+        for role in [
+            "Probation Manager",
+            "probation_manager",
+            "Staff Manager",
+            "Assistant Manager",
+            "Assisten Manager",
+            "Lead Manager",
+            "Manager",
+            "Head Manager",
+            "Vice Director",
+            "Director",
+        ] {
+            assert!(can_approve_cuti_resign(Some(role)), "{role}");
+        }
+        assert!(!can_approve_cuti_resign(Some("Staff")));
+        assert!(!can_approve_cuti_resign(None));
     }
 
     #[test]

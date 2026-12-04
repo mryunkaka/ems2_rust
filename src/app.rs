@@ -26,6 +26,9 @@ pub fn configure() -> ApplicationBuilder {
                 .health("/up");
         })
         .with_middleware(|middleware, _| {
+            // The app is bound to loopback behind Cloudflared or the host's local reverse proxy.
+            // Trust forwarded scheme/host headers only from those local proxy addresses.
+            middleware.trust_proxies(["127.0.0.1", "::1"]);
             middleware.replace(EncryptCookies::except(["remember_login"]));
             middleware.web(|web| {
                 web.append(example_middleware);
