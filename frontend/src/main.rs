@@ -144,6 +144,8 @@ fn LoginPage() -> Element {
                             r#type: "password",
                             placeholder: "4 digit",
                             inputmode: "numeric",
+                            pattern: "[0-9]{4}",
+                            minlength: "4",
                             autocapitalize: "off",
                             autocorrect: "off",
                             // This is a numeric PIN, not a saved account password. Avoid
@@ -209,6 +211,8 @@ fn RegistrationPage() -> Element {
                                 required: true,
                                 maxlength: "4",
                                 inputmode: "numeric",
+                                pattern: "[0-9]{4}",
+                                minlength: "4",
                                 autocapitalize: "off",
                                 autocorrect: "off",
                                 autocomplete: "off",

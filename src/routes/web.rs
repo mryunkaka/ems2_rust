@@ -6,6 +6,11 @@ use crate::http::handlers::{auth, frontend, medical_center_pulls, pharmacy_sales
 pub fn routes(route: &mut Router) {
     route.redirect("/", "/auth/login.php");
     route.redirect("/dioxus/dioxus", "/dioxus/");
+    // Dioxus serves the same Rust/WASM shell at its base URL so browser refreshes
+    // and Cloudflare tunnel requests do not fall through to the 404 handler.
+    route.get("/dioxus/", async || {
+        crate::http::handlers::frontend::shell(None, None, None)
+    });
     route.get("/auth/login.php", auth::show_login);
     route.get("/auth/register.php", frontend::registration);
     route.get("/auth/csrf-token", frontend::csrf_token);
