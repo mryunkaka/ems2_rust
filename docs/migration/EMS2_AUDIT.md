@@ -139,3 +139,7 @@ For every entrypoint and shared helper, add one row with: legacy file and URL/ac
 ## Pharmacy activity heartbeat slice
 
 `POST /actions/ping_farmasi_activity.php` now updates only the authenticated user's `last_activity_at` field and returns an empty 204 response. Guests also receive 204 without a write, matching the legacy heartbeat. CSRF middleware is excluded for this route because the existing same-origin heartbeat request does not send a token. Synthetic tests verify the timestamp write and both authenticated and guest responses.
+
+## Pharmacy duty confirmation and offline selection slices
+
+`POST /actions/confirm_farmasi_online.php` now transactionally keeps the caller online, resets confirmation/activity timestamps, clears `auto_offline_at`, and marks only `check_online` notifications as read. `POST /actions/set_farmasi_offline.php` transactionally sets status offline, records `auto_offline_at`, and deletes all caller notifications, preserving the legacy session-row behavior. Both return plain-text `OK` on success and empty 401/500 responses for unauthenticated or failed requests. Synthetic MySQL tests verify selective notification updates/deletion, status timestamps, responses, and authentication.

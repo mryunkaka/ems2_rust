@@ -402,6 +402,47 @@ pub async fn save_settings(
     Ok(())
 }
 
+pub async fn confirm_online(user_id: i64) -> laravel::Result<()> {
+    let connection = db::default_connection()?;
+    connection
+        .transaction(async |tx| {
+            db::query!(
+                tx,
+                "UPDATE user_farmasi_status SET status = 'online', last_confirm_at = NOW(), last_activity_at = NOW(), auto_offline_at = NULL, updated_at = NOW() WHERE user_id = {user_id}"
+            )
+            .update()
+            .await?;
+            db::query!(
+                tx,
+                "UPDATE user_farmasi_notifications SET is_read = 1 WHERE user_id = {user_id} AND type = 'check_online'"
+            )
+            .update()
+            .await?;
+            Ok(())
+        })
+        .await?;
+    Ok(())
+}
+
+pub async fn set_offline(user_id: i64) -> laravel::Result<()> {
+    let connection = db::default_connection()?;
+    connection
+        .transaction(async |tx| {
+            db::query!(
+                tx,
+                "UPDATE user_farmasi_status SET status = 'offline', auto_offline_at = NOW() WHERE user_id = {user_id}"
+            )
+            .update()
+            .await?;
+            db::query!(tx, "DELETE FROM user_farmasi_notifications WHERE user_id = {user_id}")
+                .delete()
+                .await?;
+            Ok(())
+        })
+        .await?;
+    Ok(())
+}
+
 fn escape_html(value: &str) -> String {
     value
         .replace('&', "&amp;")

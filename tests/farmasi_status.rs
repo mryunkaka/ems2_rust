@@ -45,7 +45,7 @@ fn user() -> app::models::User {
 }
 
 async fn create_fixtures() -> laravel::Result<()> {
-    laravel::db::query!("DROP TABLE IF EXISTS user_inbox, user_farmasi_force_logs, farmasi_activities, user_farmasi_sessions, user_farmasi_status, farmasi_online_settings, sales, user_rh")
+    laravel::db::query!("DROP TABLE IF EXISTS user_farmasi_notifications, user_inbox, user_farmasi_force_logs, farmasi_activities, user_farmasi_sessions, user_farmasi_status, farmasi_online_settings, sales, user_rh")
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE user_rh (id INT NOT NULL PRIMARY KEY, full_name VARCHAR(100) NOT NULL, role VARCHAR(100) NOT NULL, division VARCHAR(150) NULL, unit_code VARCHAR(20) NULL, can_view_all_units TINYINT(1) NULL, position VARCHAR(100) NULL, batch INT NULL, tanggal_masuk DATE NULL)")
@@ -73,6 +73,9 @@ async fn create_fixtures() -> laravel::Result<()> {
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE user_inbox (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, title VARCHAR(150) NOT NULL, message MEDIUMTEXT NOT NULL, type VARCHAR(50) NULL, is_read TINYINT(1) NULL DEFAULT 0, created_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP)")
+        .update()
+        .await?;
+    laravel::db::query!("CREATE TABLE user_farmasi_notifications (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, type VARCHAR(50) NOT NULL, message VARCHAR(255) NOT NULL, is_read TINYINT(1) NOT NULL DEFAULT 0, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE sales (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, medic_user_id INT NULL, medic_name VARCHAR(100) NOT NULL, unit_code VARCHAR(20) NULL, price INT NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)")
@@ -421,6 +424,59 @@ async fn status_auto_offlines_expired_shift_and_records_one_activity(app: Applic
     .await?
     .unwrap_or_default();
     assert_eq!(settings_activity, 1);
+
+    laravel::db::query!(
+        "UPDATE user_farmasi_status SET auto_offline_at = NOW(), last_activity_at = NULL, last_confirm_at = NULL WHERE user_id = 42"
+    )
+    .update()
+    .await?;
+    laravel::db::query!("INSERT INTO user_farmasi_notifications (user_id, type, message, is_read) VALUES (42, 'check_online', 'Synthetic confirmation reminder', 0), (42, 'other', 'Synthetic unrelated reminder', 0)")
+        .insert()
+        .await?;
+    let confirmed = app.post("/actions/confirm_farmasi_online.php").acting_as(&user()).await;
+    confirmed.assert_ok();
+    assert_eq!(confirmed.text(), "OK");
+    let confirmation: (String, Option<String>, Option<String>) = laravel::db::query!(
+        "SELECT status, DATE_FORMAT(last_confirm_at, '%Y-%m-%d %H:%i:%s'), DATE_FORMAT(auto_offline_at, '%Y-%m-%d %H:%i:%s') FROM user_farmasi_status WHERE user_id = 42"
+    )
+    .select_one_as()
+    .await?
+    .expect("confirmation resets online timer");
+    assert_eq!(confirmation.0, "online");
+    assert!(confirmation.1.is_some());
+    assert_eq!(confirmation.2, None);
+    let unread_check_online: i64 = laravel::db::query!(
+        "SELECT COUNT(*) AS total FROM user_farmasi_notifications WHERE user_id = 42 AND type = 'check_online' AND is_read = 0"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    let unrelated_notifications: i64 = laravel::db::query!(
+        "SELECT COUNT(*) AS total FROM user_farmasi_notifications WHERE user_id = 42 AND type = 'other'"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(unread_check_online, 0);
+    assert_eq!(unrelated_notifications, 1);
+
+    let selected_offline = app.post("/actions/set_farmasi_offline.php").acting_as(&user()).await;
+    selected_offline.assert_ok();
+    assert_eq!(selected_offline.text(), "OK");
+    let offline_state: (String, Option<String>) = laravel::db::query!(
+        "SELECT status, DATE_FORMAT(auto_offline_at, '%Y-%m-%d %H:%i:%s') FROM user_farmasi_status WHERE user_id = 42"
+    )
+    .select_one_as()
+    .await?
+    .expect("offline choice updates the status row");
+    assert_eq!(offline_state.0, "offline");
+    assert!(offline_state.1.is_some());
+    let remaining_notifications: i64 =
+        laravel::db::query!("SELECT COUNT(*) AS total FROM user_farmasi_notifications WHERE user_id = 42")
+            .scalar()
+            .await?
+            .unwrap_or_default();
+    assert_eq!(remaining_notifications, 0);
     Ok(())
 }
 
@@ -448,4 +504,6 @@ async fn status_requires_an_authenticated_session(app: Application) {
         .json(serde_json::json!({ "max_online_medics": 1 }))
         .await
         .assert_status(401);
+    app.post("/actions/confirm_farmasi_online.php").await.assert_status(401);
+    app.post("/actions/set_farmasi_offline.php").await.assert_status(401);
 }

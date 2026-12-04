@@ -380,6 +380,32 @@ pub async fn ping_farmasi_activity(auth: Auth<User>) -> laravel::Result<Response
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
+pub async fn confirm_farmasi_online(auth: Auth<User>) -> laravel::Result<Response> {
+    let Some(user) = auth.user().await? else {
+        return Ok(StatusCode::UNAUTHORIZED.into_response());
+    };
+    match crate::pharmacy::confirm_online(user.id).await {
+        Ok(()) => Ok("OK".into_response()),
+        Err(_) => {
+            tracing::error!("Farmasi online confirmation failed; details redacted.");
+            Ok(StatusCode::INTERNAL_SERVER_ERROR.into_response())
+        }
+    }
+}
+
+pub async fn set_farmasi_offline(auth: Auth<User>) -> laravel::Result<Response> {
+    let Some(user) = auth.user().await? else {
+        return Ok(StatusCode::UNAUTHORIZED.into_response());
+    };
+    match crate::pharmacy::set_offline(user.id).await {
+        Ok(()) => Ok("OK".into_response()),
+        Err(_) => {
+            tracing::error!("Farmasi offline selection failed; details redacted.");
+            Ok(StatusCode::INTERNAL_SERVER_ERROR.into_response())
+        }
+    }
+}
+
 pub async fn toggle_farmasi_status(
     Authenticated(user): Authenticated<User>,
     Json(body): Json<serde_json::Value>,

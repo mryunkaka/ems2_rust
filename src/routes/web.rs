@@ -22,6 +22,8 @@ pub fn routes(route: &mut Router) {
     route.post("/actions/toggle_farmasi_status.php", frontend::toggle_farmasi_status);
     route.post("/actions/force_offline_medis.php", frontend::force_offline_medic);
     route.post("/actions/save_farmasi_settings.php", frontend::save_farmasi_settings);
+    route.post("/actions/confirm_farmasi_online.php", frontend::confirm_farmasi_online);
+    route.post("/actions/set_farmasi_offline.php", frontend::set_farmasi_offline);
     route.post("/auth/login_process.php", auth::login);
     route.post("/auth/register_process.php", registration::store);
     route.get("/api/ui/dashboard", frontend::dashboard_data);
