@@ -15,6 +15,83 @@ async fn create_auth_tables() -> laravel::Result<()> {
 }
 
 #[laravel::test]
+async fn check_session_returns_false_without_a_session_or_cookie(app: Application) -> laravel::Result<()> {
+    app.get("/auth/check_session.php")
+        .await
+        .assert_json(serde_json::json!({"valid": false}));
+    Ok(())
+}
+
+#[laravel::test]
+async fn check_session_accepts_a_matching_legacy_remember_cookie_without_restoring_session(
+    app: Application,
+) -> laravel::Result<()> {
+    create_auth_tables().await?;
+    let pin = laravel::hash::make("1234").await?;
+    let full_name = "Synthetic Check Session Tester";
+    let role = "Staff";
+    let position = "trainee";
+    laravel::db::query!(
+        "INSERT INTO user_rh (full_name, pin, role, position, is_verified, is_active) VALUES ({full_name}, {pin}, {role}, {position}, 1, 1)"
+    )
+    .insert()
+    .await?;
+    let user_id: i64 = laravel::db::query!("SELECT id FROM user_rh WHERE full_name = {full_name}")
+        .scalar()
+        .await?
+        .expect("akun sintetis memiliki id");
+    let token = "synthetic-check-session-token";
+    let token_hash = laravel::hash::make(token).await?;
+    laravel::db::query!(
+        "INSERT INTO remember_tokens (user_id, token_hash, expired_at) VALUES ({user_id}, {token_hash}, DATE_ADD(NOW(), INTERVAL 30 DAY))"
+    )
+    .insert()
+    .await?;
+
+    app.get("/auth/check_session.php")
+        .cookie("remember_login", format!("{user_id}:{token}"))
+        .await
+        .assert_json(serde_json::json!({"valid": true}))
+        .assert_guest();
+    Ok(())
+}
+
+#[laravel::test]
+async fn check_session_invalid_token_destroys_the_session_and_expires_cookie(app: Application) -> laravel::Result<()> {
+    create_auth_tables().await?;
+    let pin = laravel::hash::make("1234").await?;
+    let full_name = "Synthetic Invalid Session Tester";
+    let role = "Staff";
+    let position = "trainee";
+    laravel::db::query!(
+        "INSERT INTO user_rh (full_name, pin, role, position, is_verified, is_active) VALUES ({full_name}, {pin}, {role}, {position}, 1, 1)"
+    )
+    .insert()
+    .await?;
+    let login = app
+        .post("/auth/login_process.php")
+        .form(serde_json::json!({
+            "full_name": full_name,
+            "pin": "1234",
+            "login_unit": "roxwood"
+        }))
+        .await;
+    let user_id: i64 = laravel::db::query!("SELECT id FROM user_rh WHERE full_name = {full_name}")
+        .scalar()
+        .await?
+        .expect("akun sintetis memiliki id");
+
+    app.get("/auth/check_session.php")
+        .with_cookies_from(&login)
+        .cookie("remember_login", format!("{user_id}:synthetic-invalid-token"))
+        .await
+        .assert_json(serde_json::json!({"valid": false}))
+        .assert_cookie_expired("remember_login")
+        .assert_guest();
+    Ok(())
+}
+
+#[laravel::test]
 async fn synthetic_user_can_log_in_and_open_the_protected_dashboard(app: Application) -> laravel::Result<()> {
     create_auth_tables().await?;
 

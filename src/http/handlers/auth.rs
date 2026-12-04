@@ -1,12 +1,13 @@
 use laravel::auth::Auth;
 use laravel::auth::Authenticated;
 use laravel::cookie::{Cookie, SameSite};
-use laravel::hash::{self, Password};
+use laravel::hash::{self, Password, PasswordHash};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::time::ToSpan;
 use laravel::validation::ValidRequest;
+use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::time::Duration;
 
@@ -73,6 +74,57 @@ pub async fn dashboard(Authenticated(user): Authenticated<User>) -> laravel::Res
             })) } else { None },
         },
     ))
+}
+
+pub async fn check_session(auth: Auth<User>, session: Session, request: Request) -> laravel::Result<Response> {
+    let has_session = auth.check().await?;
+    let cookie = request.cookie("remember_login").unwrap_or_default();
+    if cookie.is_empty() {
+        return Ok(Json(json!({"valid": has_session})).into_response());
+    }
+
+    let Some((user_id, token)) = cookie.split_once(':') else {
+        return Ok(Json(json!({"valid": has_session})).into_response());
+    };
+    if user_id.is_empty() || token.is_empty() {
+        return Ok(Json(json!({"valid": has_session})).into_response());
+    }
+
+    let token_is_valid = if let Ok(user_id) = user_id.parse::<i64>() {
+        let hashes = laravel::db::query!(
+            "SELECT token_hash FROM remember_tokens WHERE user_id = {user_id} AND expired_at > NOW()"
+        )
+        .select_as::<RememberTokenHash>()
+        .await?;
+        let mut matched = false;
+        for stored in hashes {
+            if hash::check(token, &stored.token_hash).await {
+                matched = true;
+                break;
+            }
+        }
+        matched
+    } else {
+        false
+    };
+
+    if token_is_valid {
+        return Ok(Json(json!({"valid": true})).into_response());
+    }
+
+    if has_session {
+        auth.logout().await?;
+    } else {
+        session.invalidate()?;
+    }
+    Ok(Json(json!({"valid": false}))
+        .into_response()
+        .without_cookie("remember_login"))
+}
+
+#[derive(laravel::db::FromRow)]
+struct RememberTokenHash {
+    token_hash: PasswordHash,
 }
 
 async fn user_is_on_cuti(user_id: i64) -> laravel::Result<bool> {

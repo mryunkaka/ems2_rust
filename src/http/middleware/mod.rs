@@ -17,10 +17,12 @@ pub async fn example_middleware(
     request: Request,
     next: Next,
 ) -> laravel::Result<Response> {
+    let validate_remember_cookie_only = request.path() == "/auth/check_session.php";
     let remember_cookie = request.cookie("remember_login");
     let mut stale_cookie = false;
 
-    if !auth.check().await?
+    if !validate_remember_cookie_only
+        && !auth.check().await?
         && let Some(cookie) = remember_cookie.as_deref()
     {
         let mut restored = false;
@@ -50,7 +52,8 @@ pub async fn example_middleware(
         stale_cookie = !restored;
     }
 
-    if !auth.check().await?
+    if !validate_remember_cookie_only
+        && !auth.check().await?
         && request.method() == Method::GET
         && request.path() == "/dashboard/events.php"
         && let Some(path_and_query) = request.uri().path_and_query()
