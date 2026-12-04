@@ -1,3 +1,4 @@
+mod expire_leave;
 mod inspire;
 mod medical_center_pull;
 
@@ -7,6 +8,10 @@ use laravel::time::ToSpan;
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
     schedule.command("inspire").hourly();
+    schedule
+        .command("hr:expire-leave")
+        .daily_at("17:00")
+        .without_overlapping_for(2.hours());
     schedule
         .command("medical-center:pull")
         .every_five_minutes()

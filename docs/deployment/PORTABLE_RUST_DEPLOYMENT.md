@@ -2,7 +2,7 @@
 
 ## Readiness
 
-This is a deployment preparation guide, not a production approval. The target now includes login/session foundations with remember-device restoration, staff registration with private identity-document uploads, a read-only Medical Center monitor, a fixed-host upstream client, normalized records, a transactional snapshot importer, and the `medical-center:pull` command scheduled every five minutes. Feature parity, application-wide authorization, remaining dashboards/jobs, host package compatibility, and cutover gates remain incomplete. Do not point production traffic at this application or run its migrations against production.
+This is a deployment preparation guide, not a production approval. The target now includes login/session foundations with remember-device restoration, staff registration with private identity-document uploads, a read-only Medical Center monitor, a fixed-host upstream client, normalized records, a transactional snapshot importer, and the `medical-center:pull` command scheduled every five minutes. The HR leave-expiration command `hr:expire-leave` is scheduled daily at 17:00 UTC (00:00 Asia/Jakarta); its console output contains aggregate counts only. Feature parity, application-wide authorization, remaining dashboards/jobs, host package compatibility, and cutover gates remain incomplete. Do not point production traffic at this application or run its migrations against production.
 
 ## Current host evidence
 
@@ -36,7 +36,7 @@ Required environment configuration includes `APP_ENV=production`, `APP_DEBUG=fal
 
 Use the hosting supervisor to start the binary, restart on failure, pass SIGTERM for graceful shutdown, and keep logs in a redacted destination. If required by the selected queue driver, run the Rust queue worker under a separate supervised process. Run the scheduler through the framework's Rust scheduler entry point or the host's cron invoking the Rust binary; do not schedule PHP scripts. Configure TLS at the verified host reverse proxy and preserve the `Host` and forwarded HTTPS headers.
 
-The Medical Center integration uses `MEDICAL_CENTER_API_URL`, `MEDICAL_CENTER_API_KEY`, `MEDICAL_CENTER_API_TIMEOUT`, and `MEDICAL_CENTER_API_MAX_PAGES`. Keep the API key in the host secret manager. The command can be invoked directly as `ems2_rust medical-center:pull`; it prints aggregate counts only. The app scheduler runs it every five minutes with a two-hour overlap lock. Run the scheduler continuously with `ems2_rust schedule:work`, or use a host cron that invokes `ems2_rust schedule:run` every minute. Do not invoke the pull command against production until the feature and data-protection gates are approved.
+The Medical Center integration uses `MEDICAL_CENTER_API_URL`, `MEDICAL_CENTER_API_KEY`, `MEDICAL_CENTER_API_TIMEOUT`, and `MEDICAL_CENTER_API_MAX_PAGES`. Keep the API key in the host secret manager. The command can be invoked directly as `ems2_rust medical-center:pull`; it prints aggregate counts only. The app scheduler runs it every five minutes with a two-hour overlap lock. The scheduler also runs `hr:expire-leave` daily at 17:00 UTC with a two-hour overlap lock; invoke it directly as `ems2_rust hr:expire-leave` only for a deliberate manual run. Run the scheduler continuously with `ems2_rust schedule:work`, or use a host cron that invokes `ems2_rust schedule:run` every minute. Do not invoke either data-changing command against production until the feature and data-protection gates are approved.
 
 ## Schema migration, backup, and rollback gate
 
