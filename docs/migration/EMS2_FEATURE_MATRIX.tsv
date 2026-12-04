@@ -150,7 +150,7 @@ cron/cleanup_farmasi_tables.php	verify	inspect source	pending	pending	pending	pe
 cron/cron_cleanup_identity_temp.php	verify	inspect source	pending	pending	pending	pending	pending	cron	not implemented	pending	pending
 cron/finalize_farmasi_quiz_weekly.php	verify	inspect source	pending	pending	pending	pending	pending	cron, pharmacy	not implemented	pending	pending
 cron/generate_weekly_salary.php	verify	inspect source	pending	pending	pending	pending	pending	cron	not implemented	pending	pending
-cron/pull_medical_center_records.php	verify	inspect source	pending	pending	pending	pending	pending	cron	not implemented	pending	pending
+cron/pull_medical_center_records.php	no Rust cron route yet	fetch upstream paginated Roxwood records only	API key required; fixed HTTPS host/path/hospital; page cap fails closed	no Rust DB writes yet	fixed-hospital filter and remote-id dedup; destructive delete, mirror upserts, validation side effects, stale marking, and sync-run audit are still absent	no user output	MEDICAL_CENTER_API_URL, API key, timeout, max pages; safe 502 errors	medical records; upstream response contains PHI	partial: typed config, endpoint validation, paginated HTTP client, response filters and safe remote URLs	synthetic HTTP pagination, key header, filter/dedup, truncation guard, missing-key behavior; DB mirror parity pending	partial; import transaction and all cron side effects pending
 cron/send_birthday_evening_inbox.php	verify	inspect source	pending	pending	pending	pending	pending	cron	not implemented	pending	pending
 cron/test_idle_push_1menit.php	verify	inspect source	pending	pending	pending	pending	pending	cron	not implemented	pending	pending
 cron/test_push_cron.php	verify	inspect source	pending	pending	pending	pending	pending	cron	not implemented	pending	pending
@@ -352,6 +352,6 @@ tests/ai_queue/interview_test.php	verify	inspect source	pending	pending	pending	
 tests/ai_queue/roxy_test.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
 tests/ai_queue/run.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
 tests/ai_queue/settings_test.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
-tests/medical_center_api_test.php	verify	inspect source	pending	pending	pending	pending	pending	integrations	not implemented	pending	pending
+tests/medical_center_api_test.php	Rust tests/medical_center_api.rs	verify source fixture behavior	pending	pending	pending	pending	pending	integrations	partial: synthetic client tests cover paging/filtering/key and truncation behavior	pending	partial
 tests/ocr_key_manager_test.php	verify	inspect source	pending	pending	pending	pending	pending	unclassified; treat as sensitive until reviewed	not implemented	pending	pending
 tests/run_medical_record_validation_ai_dummies.php	verify	inspect source	pending	pending	pending	pending	pending	AI	not implemented	pending	pending
