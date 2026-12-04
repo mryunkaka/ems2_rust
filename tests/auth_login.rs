@@ -315,7 +315,7 @@ async fn incorrect_pin_does_not_create_an_authenticated_session(app: Application
 }
 
 #[laravel::test]
-async fn invalid_pin_format_shows_the_four_digit_requirement(app: Application) {
+async fn invalid_non_numeric_pin_is_rejected(app: Application) {
     app.post("/auth/login_process.php")
         .form(serde_json::json!({
             "full_name": "Synthetic Tester",
@@ -324,7 +324,7 @@ async fn invalid_pin_format_shows_the_four_digit_requirement(app: Application) {
         }))
         .await
         .assert_redirect_contains("/login")
-        .assert_session_has("error", "PIN harus 4 digit angka.");
+        .assert_session_has("error", "PIN harus berupa angka.");
 }
 
 #[laravel::test]
@@ -344,6 +344,31 @@ async fn four_digit_pin_preserves_and_accepts_a_leading_zero(app: Application) -
         .form(serde_json::json!({
             "full_name": full_name,
             "pin": "0420",
+            "login_unit": "roxwood"
+        }))
+        .await
+        .assert_redirect_to("/dashboard")
+        .assert_cookie_present("remember_login");
+    Ok(())
+}
+
+#[laravel::test]
+async fn login_accepts_legacy_numeric_pin_longer_than_four_digits(app: Application) -> laravel::Result<()> {
+    create_auth_tables().await?;
+    let pin = laravel::hash::make("123456").await?;
+    let full_name = "Synthetic Six Digit PIN Tester";
+    let role = "Staff";
+    let position = "trainee";
+    laravel::db::query!(
+        "INSERT INTO user_rh (full_name, pin, role, position, is_verified, is_active) VALUES ({full_name}, {pin}, {role}, {position}, 1, 1)"
+    )
+    .insert()
+    .await?;
+
+    app.post("/login/process")
+        .form(serde_json::json!({
+            "full_name": full_name,
+            "pin": "123456",
             "login_unit": "roxwood"
         }))
         .await

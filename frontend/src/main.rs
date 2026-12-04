@@ -30,7 +30,7 @@ fn page_message(id: &str) -> Option<String> {
 }
 
 fn numeric_pin(value: &str) -> String {
-    value.chars().filter(char::is_ascii_digit).take(4).collect()
+    value.chars().filter(char::is_ascii_digit).take(32).collect()
 }
 
 #[cfg(test)]
@@ -38,9 +38,9 @@ mod tests {
     use super::numeric_pin;
 
     #[test]
-    fn pin_input_keeps_only_four_digits_and_preserves_leading_zeroes() {
+    fn pin_input_keeps_ascii_digits_and_preserves_leading_zeroes() {
         assert_eq!(numeric_pin("0a1-23"), "0123");
-        assert_eq!(numeric_pin("123456"), "1234");
+        assert_eq!(numeric_pin("123456"), "123456");
         assert_eq!(numeric_pin("00"), "00");
     }
 }
@@ -60,6 +60,7 @@ fn App() -> Element {
         "/hr/leave-requests" | "/dashboard/pengajuan_cuti_resign.php" => rsx! { LeaveRequestsPage {} },
         "/hr/leave-tracking" | "/dashboard/tracking_cuti_resign.php" => rsx! { LeaveTrackingPage {} },
         "/hr/leave-history" | "/dashboard/history_cuti_resign.php" => rsx! { LeaveHistoryPage {} },
+        "/account/documents" => rsx! { ProfileDocumentsPage {} },
         "/register" | "/auth/register.php" => rsx! { RegistrationPage {} },
         _ => rsx! { LoginPage {} },
     }
@@ -114,7 +115,7 @@ fn LoginPage() -> Element {
             section { class: "login-card",
                 p { class: "login-eyebrow", "EMS2 • ROXWOOD HOSPITAL" }
                 h1 { class: "login-title", "Masuk ke EMS2" }
-                p { class: "login-copy", "Gunakan nama lengkap dan PIN pegawai 4 digit angka untuk melanjutkan." }
+                p { class: "login-copy", "Gunakan nama lengkap dan PIN angka akun Anda untuk melanjutkan." }
                 if let Some(message) = &error {
                     p { class: "notice notice--error", role: "alert", "{message}" }
                 }
@@ -147,17 +148,16 @@ fn LoginPage() -> Element {
                         input {
                             name: "pin",
                             r#type: "password",
-                            placeholder: "4 digit",
+                            placeholder: "PIN angka",
                             inputmode: "numeric",
-                            pattern: "[0-9]{4}",
-                            minlength: "4",
+                            pattern: "[0-9]+",
                             autocapitalize: "off",
                             autocorrect: "off",
                             // This is a numeric PIN, not a saved account password. Avoid
                             // browser password-manager autofill replacing it with text.
                             autocomplete: "off",
                             required: true,
-                            maxlength: "4",
+                            maxlength: "32",
                             value: "{pin.read()}",
                             oninput: move |event| {
                                 pin.set(numeric_pin(&event.value()));
@@ -388,9 +388,61 @@ fn DashboardPage() -> Element {
                         h2 { "Sumber daya manusia" }
                         a { class: "nav-link", href: "/hr/leave-requests", "Pengajuan cuti dan resign" }
                     }
+                    nav { class: "dashboard-nav", "aria-label": "Akun",
+                        h2 { "Akun" }
+                        a { class: "nav-link", href: "/account/documents", "Dokumen akun" }
+                    }
                 }
             }
         },
+    }
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct ProfileDocumentsData {
+    documents: Vec<ProfileDocumentSummary>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct ProfileDocumentSummary {
+    field: String,
+    label: String,
+    file_name: String,
+    preview_url: String,
+    download_url: String,
+}
+
+#[component]
+fn ProfileDocumentsPage() -> Element {
+    let documents = use_resource(|| load_json::<ProfileDocumentsData>("/api/ui/profile-documents"));
+
+    rsx! {
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page",
+            section { class: "content-card",
+                p { class: "login-eyebrow", "EMS2 • AKUN" }
+                h1 { "Dokumen akun" }
+                p { class: "content-copy", "Pratinjau dan unduh dokumen yang tersimpan pada akun Anda." }
+                a { class: "nav-link", href: "/dashboard", "Kembali ke dashboard" }
+                match documents.read().as_ref() {
+                    None => rsx! { p { "Memuat dokumen…" } },
+                    Some(Err(_)) => rsx! { p { class: "notice notice--error", role: "alert", "Dokumen belum dapat dimuat." } },
+                    Some(Ok(data)) => rsx! {
+                        for document in &data.documents {
+                            article { class: "content-card leave-request-entry",
+                                h2 { "{document.label}" }
+                                p { class: "content-copy", "{document.file_name}" }
+                                div { class: "dashboard-nav",
+                                    a { class: "nav-link", href: "{document.preview_url}", target: "_blank", rel: "noopener", "Pratinjau" }
+                                    a { class: "nav-link", href: "{document.download_url}", "Unduh" }
+                                }
+                            }
+                        }
+                        if data.documents.is_empty() { p { "Belum ada dokumen pada akun ini." } }
+                    },
+                }
+            }
+        }
     }
 }
 

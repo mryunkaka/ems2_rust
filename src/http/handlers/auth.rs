@@ -155,11 +155,11 @@ pub async fn login(auth: Auth<User>, session: Session, input: ValidRequest<Login
         user
     } else {
         let Some(pin) = form.pin.as_ref().map(|value| value.as_str().trim()) else {
-            return Ok(Redirect::to(login_url).with("error", "PIN harus 4 digit angka."));
+            return Ok(Redirect::to(login_url).with("error", "PIN harus berupa angka."));
         };
         let full_name = form.full_name.as_deref().unwrap_or_default().trim();
-        if !valid_pin(pin) {
-            return Ok(Redirect::to(login_url).with("error", "PIN harus 4 digit angka."));
+        if !valid_login_pin(pin) {
+            return Ok(Redirect::to(login_url).with("error", "PIN harus berupa angka."));
         }
         let name_key = normalize_login_name(full_name);
         if name_key.is_empty() {
@@ -401,14 +401,14 @@ fn sha256(value: &str) -> String {
     output
 }
 
-fn valid_pin(pin: &str) -> bool {
+fn valid_login_pin(pin: &str) -> bool {
     let pin = pin.trim();
-    pin.len() == 4 && pin.bytes().all(|byte| byte.is_ascii_digit())
+    !pin.is_empty() && pin.len() <= 32 && pin.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{normalize_login_name, normalize_position, resolve_division, valid_pin};
+    use super::{normalize_login_name, normalize_position, resolve_division, valid_login_pin};
 
     #[test]
     fn normalizes_common_medical_titles_and_suffixes() {
@@ -424,10 +424,13 @@ mod tests {
     }
 
     #[test]
-    fn accepts_only_four_ascii_digits_after_php_compatible_trimming() {
-        assert!(valid_pin(" 0420 "));
-        assert!(!valid_pin("420"));
-        assert!(!valid_pin("12a4"));
-        assert!(!valid_pin("１２３４"));
+    fn accepts_numeric_legacy_pin_lengths_and_preserves_leading_zeroes() {
+        assert!(valid_login_pin(" 0420 "));
+        assert!(valid_login_pin("420"));
+        assert!(valid_login_pin("123456"));
+        assert!(!valid_login_pin("12a4"));
+        assert!(!valid_login_pin("１２３４"));
+        assert!(!valid_login_pin(""));
+        assert!(!valid_login_pin("123456789012345678901234567890123"));
     }
 }

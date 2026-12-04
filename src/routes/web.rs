@@ -2,17 +2,17 @@ use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    auth, frontend, leave_requests, medical_center_pulls, pharmacy_quiz, pharmacy_sales, registration,
+    auth, frontend, leave_requests, medical_center_pulls, pharmacy_quiz, pharmacy_sales, profile_documents,
+    registration,
 };
 
 pub fn routes(route: &mut Router) {
-    route.redirect("/", "/dioxus/");
-    route.redirect("/dioxus/dioxus", "/dioxus/");
-    // Dioxus serves the same Rust/WASM shell at its base URL so browser refreshes
-    // and Cloudflare tunnel requests do not fall through to the 404 handler.
-    route.get("/dioxus/", async || {
-        crate::http::handlers::frontend::shell(None, None, None)
-    });
+    // Keep the app on clean Rust routes. The Dioxus bundle is still served from
+    // /dioxus/assets, while direct entry and refresh resolve through /login or
+    // the corresponding registered page handler.
+    route.redirect("/", "/login");
+    route.redirect("/dioxus", "/login");
+    route.redirect("/dioxus/dioxus", "/login");
     // Clean Rust/Dioxus page URLs are primary; legacy .php paths below remain
     // as compatibility aliases for bookmarks and integrations.
     // Register the framework's canonical auth page at the clean Rust route so
@@ -29,6 +29,7 @@ pub fn routes(route: &mut Router) {
     route.get("/hr/leave-requests", leave_requests::page);
     route.get("/hr/leave-tracking", leave_requests::page);
     route.get("/hr/leave-history", leave_requests::page);
+    route.get("/account/documents", profile_documents::page);
     route.get("/dashboard/pengajuan_cuti_resign.php", leave_requests::page);
     route.get("/dashboard/tracking_cuti_resign.php", leave_requests::page);
     route.get("/dashboard/history_cuti_resign.php", leave_requests::page);
@@ -37,6 +38,8 @@ pub fn routes(route: &mut Router) {
     route.get("/dashboard/pengajuan_cuti_resign_action.php", leave_requests::detail);
     route.get("/api/ui/leave-tracking", leave_requests::tracking);
     route.get("/api/ui/leave-history", leave_requests::history);
+    route.get("/api/ui/profile-documents", profile_documents::index);
+    route.get("/actions/profile-documents", profile_documents::show);
     route.post("/actions/leave-requests", leave_requests::process);
     route.post("/actions/pengajuan_cuti_resign_action.php", leave_requests::process);
     route.post("/dashboard/pengajuan_cuti_resign_action.php", leave_requests::process);

@@ -2,7 +2,7 @@ use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn the_root_url_redirects_to_the_ems2_login_page(app: Application) {
-    app.get("/").await.assert_redirect_to("/dioxus/");
+    app.get("/").await.assert_redirect_to("/login");
 }
 
 #[laravel::test]
@@ -15,8 +15,9 @@ async fn the_ems2_login_page_renders(app: Application) {
 }
 
 #[laravel::test]
-async fn duplicate_dioxus_path_redirects_to_the_static_entrypoint(app: Application) {
-    app.get("/dioxus/dioxus").await.assert_redirect_to("/dioxus/");
+async fn dioxus_entry_paths_redirect_to_the_clean_login_route(app: Application) {
+    app.get("/dioxus/dioxus").await.assert_redirect_to("/login");
+    app.get("/dioxus/").await.assert_ok();
 }
 
 #[laravel::test]
