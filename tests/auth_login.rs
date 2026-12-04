@@ -263,3 +263,37 @@ async fn dashboard_shows_cuti_information_only_during_an_active_period(app: Appl
 
     Ok(())
 }
+
+#[laravel::test]
+async fn specialist_without_a_valid_degree_is_sent_to_account_settings(app: Application) -> laravel::Result<()> {
+    create_auth_tables().await?;
+    laravel::db::query!("ALTER TABLE user_rh ADD specialist_degrees VARCHAR(255) NULL")
+        .update()
+        .await?;
+    let pin = laravel::hash::make("6420").await?;
+    let full_name = "Synthetic Specialist Tester";
+    let role = "Staff";
+    let position = "specialist";
+    laravel::db::query!(
+        "INSERT INTO user_rh (full_name, pin, role, position, is_verified, is_active) VALUES ({full_name}, {pin}, {role}, {position}, 1, 1)"
+    )
+    .insert()
+    .await?;
+    let login = app
+        .post("/auth/login_process.php")
+        .form(serde_json::json!({
+            "full_name": full_name,
+            "pin": "6420",
+            "login_unit": "roxwood"
+        }))
+        .await;
+    let protected = app.get("/dashboard/index.php").with_cookies_from(&login).await;
+    protected
+        .assert_redirect_to("/dashboard/setting_akun.php")
+        .assert_session_has(
+            "error",
+            "Dokter spesialis wajib mengisi gelar spesialis di Setting Akun sebelum membuka halaman dashboard.",
+        );
+
+    Ok(())
+}
