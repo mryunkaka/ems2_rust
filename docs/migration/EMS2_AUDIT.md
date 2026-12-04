@@ -135,3 +135,7 @@ For every entrypoint and shared helper, add one row with: legacy file and URL/ac
 ## Pharmacy duty-limit polling slice
 
 `GET /actions/check_farmasi_duty_limits.php` now runs the shared auto-offline check for the caller, reports the active session duration and configured limit, and returns remaining cooldown time based on the latest ended session. It preserves the legacy floor for current-session minutes, the `max_duty_time` reason, and ceiling for remaining cooldown minutes. Responses disable caching, and errors return a redacted JSON failure. Synthetic tests cover duration/limit/cooldown fields, headers, and session guard. Pharmacy UI integration remains pending.
+
+## Pharmacy activity heartbeat slice
+
+`POST /actions/ping_farmasi_activity.php` now updates only the authenticated user's `last_activity_at` field and returns an empty 204 response. Guests also receive 204 without a write, matching the legacy heartbeat. CSRF middleware is excluded for this route because the existing same-origin heartbeat request does not send a token. Synthetic tests verify the timestamp write and both authenticated and guest responses.

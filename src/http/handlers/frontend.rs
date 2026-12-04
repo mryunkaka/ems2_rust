@@ -1,3 +1,4 @@
+use laravel::auth::Auth;
 use laravel::prelude::*;
 use laravel::view::View;
 
@@ -366,6 +367,17 @@ pub async fn farmasi_duty_limits(Authenticated(user): Authenticated<User>) -> Re
                 .with_header("cache-control", "no-store, no-cache, must-revalidate")
         }
     }
+}
+
+pub async fn ping_farmasi_activity(auth: Auth<User>) -> laravel::Result<Response> {
+    let Some(user) = auth.user().await? else {
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    };
+    let user_id = user.id;
+    laravel::db::query!("UPDATE user_farmasi_status SET last_activity_at = NOW() WHERE user_id = {user_id}")
+        .update()
+        .await?;
+    Ok(StatusCode::NO_CONTENT.into_response())
 }
 
 pub async fn toggle_farmasi_status(

@@ -155,6 +155,17 @@ async fn status_auto_offlines_expired_shift_and_records_one_activity(app: Applic
     );
     assert_ne!(medics[0]["join_duration_text"], "-");
 
+    app.post("/actions/ping_farmasi_activity.php")
+        .acting_as(&user())
+        .await
+        .assert_status(204);
+    let last_activity: Option<String> = laravel::db::query!(
+        "SELECT DATE_FORMAT(last_activity_at, '%Y-%m-%d %H:%i:%s') FROM user_farmasi_status WHERE user_id = 42"
+    )
+    .scalar()
+    .await?;
+    assert!(last_activity.is_some());
+
     laravel::db::query!("UPDATE farmasi_online_settings SET cooldown_minutes = 10")
         .update()
         .await?;
@@ -424,6 +435,7 @@ async fn status_requires_an_authenticated_session(app: Application) {
     app.get("/actions/check_farmasi_duty_limits.php")
         .await
         .assert_redirect_contains("/auth/login.php");
+    app.post("/actions/ping_farmasi_activity.php").await.assert_status(204);
     app.post("/actions/toggle_farmasi_status.php")
         .json(serde_json::json!({ "status": "online" }))
         .await
