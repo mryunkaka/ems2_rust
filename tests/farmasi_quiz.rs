@@ -147,7 +147,7 @@ async fn quiz_state_creates_a_private_ten_question_session_and_answers_finalize_
 async fn quiz_routes_require_an_authenticated_user(app: Application) {
     app.get("/actions/get_farmasi_quiz_state.php")
         .await
-        .assert_redirect_contains("/auth/login.php");
+        .assert_redirect_contains("/login");
 }
 
 #[laravel::test(app = farmasi_test_app)]

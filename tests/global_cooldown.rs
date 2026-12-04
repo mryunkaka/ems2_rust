@@ -39,5 +39,5 @@ async fn cooldown_endpoint_returns_private_inactive_status_without_sales(app: Ap
 async fn cooldown_endpoint_requires_authentication(app: Application) {
     app.get("/actions/get_global_cooldown.php")
         .await
-        .assert_redirect_contains("/auth/login.php");
+        .assert_redirect_contains("/login");
 }

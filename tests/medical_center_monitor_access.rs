@@ -99,7 +99,7 @@ async fn manual_pull_requires_an_authenticated_authorized_user(app: Application)
     app.post("/dashboard/medical_center_records_monitor.php")
         .form(serde_json::json!({ "action": "manual_pull" }))
         .await
-        .assert_redirect_contains("/auth/login.php");
+        .assert_redirect_contains("/login");
 
     let other = user("General Staff", "General Affair");
     app.post("/dashboard/medical_center_records_monitor.php")

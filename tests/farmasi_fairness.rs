@@ -102,5 +102,5 @@ async fn fairness_blocks_only_when_an_online_medic_is_ten_transactions_behind(ap
 async fn fairness_requires_an_authenticated_session(app: Application) {
     app.get("/actions/get_fairness_status.php")
         .await
-        .assert_redirect_contains("/auth/login.php");
+        .assert_redirect_contains("/login");
 }

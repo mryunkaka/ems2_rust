@@ -557,13 +557,13 @@ async fn status_auto_offlines_expired_shift_and_records_one_activity(app: Applic
 async fn status_requires_an_authenticated_session(app: Application) {
     app.get("/actions/get_farmasi_status.php")
         .await
-        .assert_redirect_contains("/auth/login.php");
+        .assert_redirect_contains("/login");
     app.get("/actions/get_online_medics.php")
         .await
-        .assert_redirect_contains("/auth/login.php");
+        .assert_redirect_contains("/login");
     app.get("/actions/check_farmasi_duty_limits.php")
         .await
-        .assert_redirect_contains("/auth/login.php");
+        .assert_redirect_contains("/login");
     app.post("/actions/ping_farmasi_activity.php").await.assert_status(204);
     app.post("/actions/toggle_farmasi_status.php")
         .json(serde_json::json!({ "status": "online" }))

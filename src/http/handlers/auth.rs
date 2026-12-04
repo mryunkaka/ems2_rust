@@ -39,8 +39,14 @@ pub async fn show_login(Query(query): Query<LoginQuery>, session: Session) -> Ht
     login_page(query, session)
 }
 
-pub async fn show_login_clean(Query(query): Query<LoginQuery>, session: Session) -> Html {
-    login_page(query, session)
+pub async fn redirect_legacy_login(Query(query): Query<LoginQuery>) -> Redirect {
+    let unit = normalize_unit(query.unit.as_deref().unwrap_or("roxwood"));
+    let confirm = if query.confirm.as_deref() == Some("1") {
+        "&confirm=1"
+    } else {
+        ""
+    };
+    Redirect::to(format!("/login?unit={unit}{confirm}"))
 }
 
 fn login_page(query: LoginQuery, session: Session) -> Html {

@@ -55,6 +55,7 @@ fn App() -> Element {
         "/dashboard" | "/dashboard/index.php" => rsx! { DashboardPage {} },
         "/pharmacy/recap" | "/dashboard/rekap_farmasi.php" => rsx! { PharmacyRecapPage {} },
         "/medical-center/monitor" | "/dashboard/medical_center_records_monitor.php" => rsx! { MedicalCenterMonitorPage {} },
+        "/hr/leave-requests" | "/dashboard/pengajuan_cuti_resign.php" => rsx! { LeaveRequestsPage {} },
         "/register" | "/auth/register.php" => rsx! { RegistrationPage {} },
         _ => rsx! { LoginPage {} },
     }
@@ -379,9 +380,160 @@ fn DashboardPage() -> Element {
                             a { class: "nav-link", href: "/pharmacy/recap", "Rekap Farmasi" }
                         }
                     }
+                    nav { class: "dashboard-nav", "aria-label": "Sumber daya manusia",
+                        h2 { "Sumber daya manusia" }
+                        a { class: "nav-link", href: "/hr/leave-requests", "Pengajuan cuti dan resign" }
+                    }
                 }
             }
         },
+    }
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct LeaveRequestsData {
+    cuti: Vec<CutiRequestSummary>,
+    resign: Vec<ResignRequestSummary>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct CutiRequestSummary {
+    request_code: Option<String>,
+    start_date: String,
+    end_date: String,
+    days_total: i32,
+    reason_ic: Option<String>,
+    reason_ooc: Option<String>,
+    status: String,
+    rejection_reason: Option<String>,
+    manager_approval_reply: Option<String>,
+    created_at: Option<String>,
+    approved_by_name: Option<String>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct ResignRequestSummary {
+    request_code: Option<String>,
+    reason_ic: Option<String>,
+    reason_ooc: Option<String>,
+    status: String,
+    rejection_reason: Option<String>,
+    created_at: Option<String>,
+    approved_by_name: Option<String>,
+}
+
+#[component]
+fn LeaveRequestsPage() -> Element {
+    let tab = web_sys::window()
+        .and_then(|window| window.location().search().ok())
+        .and_then(|query| {
+            query
+                .split('&')
+                .find_map(|part| part.strip_prefix("?tab=").or_else(|| part.strip_prefix("tab=")))
+                .map(str::to_owned)
+        })
+        .filter(|tab| tab == "resign")
+        .unwrap_or_else(|| "cuti".to_owned());
+    let requests = use_resource(|| load_json::<LeaveRequestsData>("/api/ui/leave-requests"));
+    let csrf_token = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
+    let error = page_message("ems2-error");
+    let success = page_message("ems2-success");
+    let token = csrf_token.read().as_ref().and_then(|result| result.as_ref().ok()).cloned().unwrap_or_default();
+    let history = match requests.read().as_ref() {
+        None => rsx! { p { "Memuat riwayat pengajuan…" } },
+        Some(Err(_)) => rsx! { p { class: "notice notice--error", role: "alert", "Riwayat tidak dapat dimuat." } },
+        Some(Ok(data)) if tab == "cuti" => rsx! { section {
+            h2 { "Riwayat pengajuan cuti" }
+            for request in &data.cuti {
+                article { class: "content-card leave-request-entry",
+                    h3 { "{request.request_code.as_deref().unwrap_or_default()}" }
+                    p { "{request.start_date} – {request.end_date} • {request.days_total} hari • {request.status}" }
+                    if let Some(date) = &request.created_at { p { class: "content-copy", "Diajukan {date}" } }
+                    if let Some(reason) = &request.reason_ic { p { "Alasan IC: {reason}" } }
+                    if let Some(reason) = &request.reason_ooc { p { "Alasan OOC: {reason}" } }
+                    if let Some(reason) = &request.rejection_reason { p { class: "notice notice--error", "Alasan penolakan: {reason}" } }
+                    if let Some(reply) = &request.manager_approval_reply { p { "Balasan manager: {reply}" } }
+                    if let Some(approver) = &request.approved_by_name { p { "Diproses oleh {approver}" } }
+                }
+            }
+            if data.cuti.is_empty() { p { "Belum ada pengajuan cuti." } }
+        } },
+        Some(Ok(data)) => rsx! { section {
+            h2 { "Riwayat pengajuan resign" }
+            for request in &data.resign {
+                article { class: "content-card leave-request-entry",
+                    h3 { "{request.request_code.as_deref().unwrap_or_default()}" }
+                    p { "Status: {request.status}" }
+                    if let Some(date) = &request.created_at { p { class: "content-copy", "Diajukan {date}" } }
+                    if let Some(reason) = &request.reason_ic { p { "Alasan IC: {reason}" } }
+                    if let Some(reason) = &request.reason_ooc { p { "Alasan OOC: {reason}" } }
+                    if let Some(reason) = &request.rejection_reason { p { class: "notice notice--error", "Alasan penolakan: {reason}" } }
+                    if let Some(approver) = &request.approved_by_name { p { "Diproses oleh {approver}" } }
+                }
+            }
+            if data.resign.is_empty() { p { "Belum ada pengajuan resign." } }
+        } },
+    };
+
+    rsx! {
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page",
+            section { class: "content-card",
+                p { class: "login-eyebrow", "EMS2 • SUMBER DAYA MANUSIA" }
+                h1 { "Pengajuan cuti dan resign" }
+                p { class: "content-copy", "Ajukan permohonan dan pantau status pengajuan Anda." }
+                a { class: "nav-link", href: "/dashboard", "Kembali ke dashboard" }
+                if let Some(message) = &error { p { class: "notice notice--error", role: "alert", "{message}" } }
+                if let Some(message) = &success { p { class: "notice notice--success", role: "status", "{message}" } }
+                nav { class: "dashboard-nav", "aria-label": "Jenis pengajuan",
+                    a { class: "nav-link", href: "/hr/leave-requests?tab=cuti", "Pengajuan cuti" }
+                    a { class: "nav-link", href: "/hr/leave-requests?tab=resign", "Pengajuan resign" }
+                }
+                if tab == "cuti" {
+                    form { class: "login-form leave-request-form", method: "post", action: "/actions/pengajuan_cuti_resign_action.php",
+                        input { name: "_token", r#type: "hidden", value: "{token}" }
+                        input { name: "csrf_token", r#type: "hidden", value: "{token}" }
+                        input { name: "action", r#type: "hidden", value: "submit_cuti" }
+                        label { class: "field", "Tanggal mulai cuti"
+                            input { name: "start_date", r#type: "date", required: true }
+                        }
+                        label { class: "field", "Tanggal selesai cuti"
+                            input { name: "end_date", r#type: "date", required: true }
+                        }
+                        label { class: "field", "Alasan IC (In Character)"
+                            textarea { name: "reason_ic", required: true, rows: "3" }
+                        }
+                        label { class: "field", "Alasan OOC (Out of Character)"
+                            textarea { name: "reason_ooc", required: true, rows: "3" }
+                        }
+                        Button { button_type: "submit", size: ButtonSize::Large, "Ajukan cuti" }
+                    }
+                } else {
+                    form { class: "login-form leave-request-form", method: "post", action: "/actions/pengajuan_cuti_resign_action.php",
+                        input { name: "_token", r#type: "hidden", value: "{token}" }
+                        input { name: "csrf_token", r#type: "hidden", value: "{token}" }
+                        input { name: "action", r#type: "hidden", value: "submit_resign" }
+                        label { class: "field", "Alasan IC (In Character)"
+                            textarea { name: "reason_ic", required: true, rows: "3" }
+                        }
+                        label { class: "field", "Alasan OOC (Out of Character)"
+                            textarea { name: "reason_ooc", required: true, rows: "3" }
+                        }
+                        p { class: "notice notice--warning", "Jika disetujui, akun Anda akan dinonaktifkan." }
+                        Button { button_type: "submit", variant: ButtonVariant::Warning, size: ButtonSize::Large, "Ajukan resign" }
+                    }
+                }
+                {history}
+            }
+        }
     }
 }
 

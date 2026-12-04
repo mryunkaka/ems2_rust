@@ -91,5 +91,5 @@ async fn settings_uses_zero_defaults_when_no_configuration_row_exists(app: Appli
 async fn settings_requires_an_authenticated_session(app: Application) {
     app.get("/actions/get_farmasi_settings.php")
         .await
-        .assert_redirect_contains("/auth/login.php");
+        .assert_redirect_contains("/login");
 }

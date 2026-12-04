@@ -390,7 +390,7 @@ async fn active_device_token_requires_confirmation_and_force_login_replaces_it(
         .assert_session_has("pending_login_user_id", user_id)
         .assert_guest();
 
-    app.get("/auth/login.php?confirm=1&unit=roxwood")
+    app.get("/login?confirm=1&unit=roxwood")
         .with_cookies_from(&pending)
         .await
         .assert_ok();

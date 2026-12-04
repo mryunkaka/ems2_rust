@@ -728,6 +728,31 @@ body {
     text-decoration: underline;
 }
 
+.leave-request-form {
+    max-width: 760px;
+    margin: 22px 0;
+}
+
+.leave-request-form textarea {
+    width: 100%;
+    min-height: 96px;
+    padding: 12px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    font: inherit;
+    resize: vertical;
+}
+
+.leave-request-entry {
+    margin-top: 12px;
+    padding: 16px;
+}
+
+.leave-request-entry h3,
+.leave-request-entry p {
+    margin: 5px 0;
+}
+
 @media (max-width: 560px) {
     .form-row {
         grid-template-columns: 1fr;

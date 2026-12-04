@@ -80,5 +80,5 @@ async fn deadline_returns_only_a_positive_countdown_for_an_online_user(app: Appl
 async fn deadline_requires_an_authenticated_session(app: Application) {
     app.get("/actions/get_farmasi_deadline.php")
         .await
-        .assert_redirect_contains("/auth/login.php");
+        .assert_redirect_contains("/login");
 }
