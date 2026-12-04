@@ -477,6 +477,45 @@ async fn status_auto_offlines_expired_shift_and_records_one_activity(app: Applic
             .await?
             .unwrap_or_default();
     assert_eq!(remaining_notifications, 0);
+    laravel::db::query!(
+        "UPDATE user_farmasi_status SET status = 'online', current_session_number = 5 WHERE user_id = 42"
+    )
+    .update()
+    .await?;
+    laravel::db::query!("INSERT INTO user_farmasi_notifications (user_id, type, message, is_read) VALUES (42, 'check_online', 'Synthetic reminder message', 0)")
+        .insert()
+        .await?;
+    let notification = app.get("/actions/check_farmasi_notif.php").acting_as(&user()).await;
+    notification.assert_ok();
+    assert_eq!(notification.header("cache-control"), Some("no-store"));
+    assert_eq!(
+        notification.json(),
+        serde_json::json!({ "has_notif": true, "message": "Synthetic reminder message", "status": "online" })
+    );
+    let guest_notification = app.get("/actions/check_farmasi_notif.php").await;
+    assert_eq!(
+        guest_notification.json(),
+        serde_json::json!({ "has_notif": false, "status": "offline" })
+    );
+    let auto_offline = app.post("/actions/auto_offline_farmasi.php").acting_as(&user()).await;
+    auto_offline.assert_ok();
+    assert_eq!(
+        auto_offline.json(),
+        serde_json::json!({ "success": true, "message": "Auto offline berhasil", "status": "offline" })
+    );
+    let auto_offline_state: (String, i64) =
+        laravel::db::query!("SELECT status, current_session_number FROM user_farmasi_status WHERE user_id = 42")
+            .select_one_as()
+            .await?
+            .expect("auto-offline sets offline status and resets session number");
+    assert_eq!(auto_offline_state, ("offline".to_owned(), 0));
+    let auto_offline_session_reason: String = laravel::db::query!(
+        "SELECT end_reason FROM user_farmasi_sessions WHERE user_id = 42 AND session_end IS NOT NULL ORDER BY id DESC LIMIT 1"
+    )
+    .scalar()
+    .await?
+    .expect("auto-offline closes the current shift");
+    assert_eq!(auto_offline_session_reason, "auto_offline");
     Ok(())
 }
 
@@ -506,4 +545,10 @@ async fn status_requires_an_authenticated_session(app: Application) {
         .assert_status(401);
     app.post("/actions/confirm_farmasi_online.php").await.assert_status(401);
     app.post("/actions/set_farmasi_offline.php").await.assert_status(401);
+    app.post("/actions/auto_offline_farmasi.php")
+        .await
+        .assert_json(serde_json::json!({ "success": false, "message": "Unauthorized" }));
+    app.get("/actions/check_farmasi_notif.php")
+        .await
+        .assert_json(serde_json::json!({ "has_notif": false, "status": "offline" }));
 }

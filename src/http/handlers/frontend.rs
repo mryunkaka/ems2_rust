@@ -406,6 +406,85 @@ pub async fn set_farmasi_offline(auth: Auth<User>) -> laravel::Result<Response> 
     }
 }
 
+pub async fn auto_offline_farmasi(auth: Auth<User>) -> Response {
+    let Ok(Some(user)) = auth.user().await else {
+        return Json(serde_json::json!({ "success": false, "message": "Unauthorized" })).into_response();
+    };
+    match crate::pharmacy::auto_offline(user.id, &user.full_name).await {
+        Ok(()) => Json(serde_json::json!({
+            "success": true,
+            "message": "Auto offline berhasil",
+            "status": "offline"
+        }))
+        .into_response(),
+        Err(_) => {
+            tracing::error!("Farmasi automatic offline action failed; details redacted.");
+            Json(serde_json::json!({ "success": false, "message": "Gagal auto offline" })).into_response()
+        }
+    }
+}
+
+pub async fn farmasi_notification(auth: Auth<User>) -> Response {
+    let Ok(Some(user)) = auth.user().await else {
+        return Json(serde_json::json!({ "has_notif": false, "status": "offline" }))
+            .with_header("cache-control", "no-store")
+            .into_response();
+    };
+
+    let key = format!("ems2:farmasi:notification:{}", user.id);
+    let limit = Limit::per(30, Duration::from_secs(60));
+    if !matches!(rate_limit::check(&key, limit).await, Ok(Ok(_))) {
+        return Json(serde_json::json!({ "success": false, "message": "Pengecekan notifikasi terlalu sering." }))
+            .with_status(StatusCode::TOO_MANY_REQUESTS)
+            .with_header("cache-control", "no-store")
+            .into_response();
+    }
+    if rate_limit::hit(&key, limit).await.is_err() {
+        tracing::error!("Farmasi notification rate-limit update failed; details redacted.");
+        return Json(serde_json::json!({ "success": false, "message": "Gagal memeriksa notifikasi" }))
+            .with_status(StatusCode::SERVICE_UNAVAILABLE)
+            .with_header("cache-control", "no-store")
+            .into_response();
+    }
+
+    let user_id = user.id;
+    let result = async {
+        let status: Option<String> = laravel::db::query!(
+            "SELECT status FROM user_farmasi_status WHERE user_id = {user_id} LIMIT 1"
+        )
+        .scalar()
+        .await?;
+        if status.as_deref().unwrap_or("offline") == "offline" {
+            return Ok::<_, laravel::Error>(serde_json::json!({
+                "has_notif": false,
+                "status": "offline"
+            }));
+        }
+        let message: Option<String> = laravel::db::query!(
+            "SELECT message FROM user_farmasi_notifications WHERE user_id = {user_id} AND type = 'check_online' AND is_read = 0 ORDER BY created_at DESC LIMIT 1"
+        )
+        .scalar()
+        .await?;
+        Ok(serde_json::json!({
+            "has_notif": message.is_some(),
+            "message": message,
+            "status": "online"
+        }))
+    }
+    .await;
+
+    match result {
+        Ok(payload) => Json(payload).with_header("cache-control", "no-store").into_response(),
+        Err(_) => {
+            tracing::error!("Farmasi notification check failed; details redacted.");
+            Json(serde_json::json!({ "success": false, "message": "Gagal memeriksa notifikasi" }))
+                .with_status(StatusCode::SERVICE_UNAVAILABLE)
+                .with_header("cache-control", "no-store")
+                .into_response()
+        }
+    }
+}
+
 pub async fn toggle_farmasi_status(
     Authenticated(user): Authenticated<User>,
     Json(body): Json<serde_json::Value>,

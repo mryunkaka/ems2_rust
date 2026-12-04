@@ -11,6 +11,7 @@ pub fn routes(route: &mut Router) {
     route.get("/auth/check_session.php", auth::check_session);
     route.get("/actions/get_farmasi_deadline.php", frontend::farmasi_deadline);
     route.get("/actions/get_farmasi_status.php", frontend::farmasi_status);
+    route.get("/actions/check_farmasi_notif.php", frontend::farmasi_notification);
     route.get("/actions/get_fairness_status.php", frontend::farmasi_fairness);
     route.get("/actions/get_farmasi_settings.php", frontend::farmasi_settings);
     route.get("/actions/get_global_cooldown.php", frontend::global_cooldown);
@@ -24,6 +25,7 @@ pub fn routes(route: &mut Router) {
     route.post("/actions/save_farmasi_settings.php", frontend::save_farmasi_settings);
     route.post("/actions/confirm_farmasi_online.php", frontend::confirm_farmasi_online);
     route.post("/actions/set_farmasi_offline.php", frontend::set_farmasi_offline);
+    route.post("/actions/auto_offline_farmasi.php", frontend::auto_offline_farmasi);
     route.post("/auth/login_process.php", auth::login);
     route.post("/auth/register_process.php", registration::store);
     route.get("/api/ui/dashboard", frontend::dashboard_data);

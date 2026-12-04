@@ -443,6 +443,40 @@ pub async fn set_offline(user_id: i64) -> laravel::Result<()> {
     Ok(())
 }
 
+pub async fn auto_offline(user_id: i64, medic_name: &str) -> laravel::Result<()> {
+    let connection = db::default_connection()?;
+    connection
+        .transaction(async |tx| {
+            db::query!(
+                tx,
+                "UPDATE user_farmasi_status SET status = 'offline', auto_offline_at = NOW(), current_session_number = 0, updated_at = NOW() WHERE user_id = {user_id}"
+            )
+            .update()
+            .await?;
+            db::query!(
+                tx,
+                "UPDATE user_farmasi_sessions SET session_end = NOW(), duration_seconds = TIMESTAMPDIFF(SECOND, session_start, NOW()), end_reason = 'auto_offline' WHERE user_id = {user_id} AND session_end IS NULL"
+            )
+            .update()
+            .await?;
+            Ok(())
+        })
+        .await?;
+
+    let activity_type = "auto_offline";
+    let description = "Auto offline: Mencapai batas waktu jaga maksimal";
+    if db::query!(
+        "INSERT INTO farmasi_activities (activity_type, medic_user_id, medic_name, description) VALUES ({activity_type}, {user_id}, {medic_name}, {description})"
+    )
+    .insert()
+    .await
+    .is_err()
+    {
+        tracing::error!("Farmasi auto-offline activity logging failed; details redacted.");
+    }
+    Ok(())
+}
+
 fn escape_html(value: &str) -> String {
     value
         .replace('&', "&amp;")

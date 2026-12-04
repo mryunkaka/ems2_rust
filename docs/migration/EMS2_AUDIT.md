@@ -143,3 +143,7 @@ For every entrypoint and shared helper, add one row with: legacy file and URL/ac
 ## Pharmacy duty confirmation and offline selection slices
 
 `POST /actions/confirm_farmasi_online.php` now transactionally keeps the caller online, resets confirmation/activity timestamps, clears `auto_offline_at`, and marks only `check_online` notifications as read. `POST /actions/set_farmasi_offline.php` transactionally sets status offline, records `auto_offline_at`, and deletes all caller notifications, preserving the legacy session-row behavior. Both return plain-text `OK` on success and empty 401/500 responses for unauthenticated or failed requests. Synthetic MySQL tests verify selective notification updates/deletion, status timestamps, responses, and authentication.
+
+## Pharmacy timeout and notification actions
+
+`POST /actions/auto_offline_farmasi.php` now transactionally sets the caller offline, resets the session number, and closes all open shifts with `auto_offline`; the activity row is written after commit and remains non-fatal. `GET /actions/check_farmasi_notif.php` now returns only the latest unread `check_online` message while the caller is online, enforces the 30-per-minute user limit, and disables caching. Guests and offline users see no modal. Synthetic MySQL tests cover auto-offline writes, notification visibility, no-store headers, and guest responses.
