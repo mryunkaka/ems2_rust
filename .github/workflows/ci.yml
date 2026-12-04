@@ -82,6 +82,5 @@ jobs:
               working-directory: frontend
               run: cargo test --locked && cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
 
-            - name: Build WebAssembly frontend
-              working-directory: frontend
-              run: dx build --platform web --release
+            - name: Bundle and install WebAssembly frontend assets
+              run: cargo run --locked --manifest-path tools/frontend-build/Cargo.toml

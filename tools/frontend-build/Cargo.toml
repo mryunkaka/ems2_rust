@@ -1,0 +1,9 @@
+[package]
+name = "ems2-frontend-build"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "ems2-frontend-build"
+path = "src/main.rs"

@@ -1,6 +1,7 @@
 # Rust
 /target
 /frontend/target
+/tools/frontend-build/target
 
 # Dioxus web build output
 /public/dioxus

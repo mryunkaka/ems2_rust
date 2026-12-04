@@ -12,20 +12,21 @@ Obtain the hosting package name or control-panel capability page and verify each
 
 ## Portable build and runtime contract
 
-The host must provide Linux for the selected target architecture and compatible glibc, or the release must be built against a compatible target image. Pin and record the target triple and libc baseline after the hosting environment is verified. The current scaffold reads `SERVER_HOST` and `SERVER_PORT` for binding on a conventional host. Build the Rust backend with:
+The host must provide Linux for the selected target architecture and compatible glibc, or the release must be built against a compatible target image. Pin and record the target triple and libc baseline after the hosting environment is verified. The current scaffold reads `SERVER_HOST` and `SERVER_PORT` for binding on a conventional host. Bundle and install the Dioxus frontend assets from the repository root:
+
+```sh
+cargo run --locked --manifest-path tools/frontend-build/Cargo.toml
+```
+
+This runs the pinned Dioxus CLI's web bundle step and installs the generated entry page and assets under `public/dioxus`. Include that directory in the deployment package: the web server serves `/dioxus/` from it, and Laravel Rust uses `public/dioxus/index.html` for authenticated application routes. Do not deploy a stale frontend directory beside a newer Rust binary.
+
+Build the Rust backend with:
 
 ```sh
 cargo build --release --locked --target-dir target
 ```
 
-Build the Rust frontend with the Dioxus CLI matching the pinned Dioxus `0.7.10` crate:
-
-```sh
-cd frontend
-dx build --platform web --release
-```
-
-The production service must execute the Rust binary directly. Do not run PHP/Composer, Node.js, or a separate SSR/reverse-proxy runtime. Dioxus emits the browser glue and WebAssembly assets at build time; the app serves those static assets. The app health route is `/up` in the current scaffold.
+The production service must execute the Rust binary directly. Do not run PHP/Composer, Node.js, or a separate SSR/reverse-proxy runtime. Dioxus emits the browser glue and WebAssembly assets at build time; the app serves those static assets. The app health route is `/up` in the current scaffold. Legacy `.php` URLs remain compatibility paths handled by Rust routes; they do not invoke PHP.
 
 ## Local release smoke check
 

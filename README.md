@@ -17,7 +17,7 @@ The restored schema is documented in [`docs/migration/EMS2_SCHEMA_BASELINE.md`](
 
 ## Local development
 
-Copy `.env.example` to `.env` and set credentials for a dedicated local database. Never use production credentials or point tests at production. Build frontend assets from `frontend/` with `dx build --platform web --release`; run the Rust application with `cargo run`. Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` against an isolated test database, and `cargo test --locked` plus `cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings` in `frontend/`.
+Copy `.env.example` to `.env` and set credentials for a dedicated local database. Never use production credentials or point tests at production. From the repository root, run `cargo run --locked --manifest-path tools/frontend-build/Cargo.toml` to bundle the Dioxus web app and install its generated `index.html` and assets in `public/dioxus`, which the Laravel Rust shell and static web server use. Then run the Rust application with `cargo run`. Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` against an isolated test database, and `cargo test --locked` plus `cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings` in `frontend/`.
 
 ## Deployment
 
