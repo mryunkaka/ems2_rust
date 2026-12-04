@@ -155,6 +155,39 @@ async fn status_auto_offlines_expired_shift_and_records_one_activity(app: Applic
     );
     assert_ne!(medics[0]["join_duration_text"], "-");
 
+    laravel::db::query!("UPDATE farmasi_online_settings SET cooldown_minutes = 10")
+        .update()
+        .await?;
+    let limits = app
+        .get("/actions/check_farmasi_duty_limits.php")
+        .acting_as(&user())
+        .await;
+    limits.assert_ok();
+    assert_eq!(
+        limits.header("cache-control"),
+        Some("no-store, no-cache, must-revalidate")
+    );
+    let limits_json = limits.json();
+    assert_eq!(limits_json["success"], true);
+    assert_eq!(limits_json["max_duty_minutes"], 60);
+    assert_eq!(limits_json["max_duty_seconds"], 3600);
+    assert_eq!(limits_json["current_session_minutes"], 2);
+    assert_eq!(limits_json["should_auto_offline"], false);
+    assert_eq!(limits_json["auto_offline_reason"], "");
+    assert!(
+        limits_json["cooldown_remaining_seconds"]
+            .as_i64()
+            .is_some_and(|value| value > 0)
+    );
+    assert!(
+        limits_json["cooldown_remaining_minutes"]
+            .as_i64()
+            .is_some_and(|value| value > 0)
+    );
+    laravel::db::query!("UPDATE farmasi_online_settings SET cooldown_minutes = 0")
+        .update()
+        .await?;
+
     let invalid = app
         .post("/actions/toggle_farmasi_status.php")
         .acting_as(&user())
@@ -386,6 +419,9 @@ async fn status_requires_an_authenticated_session(app: Application) {
         .await
         .assert_redirect_contains("/auth/login.php");
     app.get("/actions/get_online_medics.php")
+        .await
+        .assert_redirect_contains("/auth/login.php");
+    app.get("/actions/check_farmasi_duty_limits.php")
         .await
         .assert_redirect_contains("/auth/login.php");
     app.post("/actions/toggle_farmasi_status.php")

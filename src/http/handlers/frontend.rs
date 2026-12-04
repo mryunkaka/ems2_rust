@@ -40,6 +40,12 @@ struct PharmacySettings {
 }
 
 #[derive(laravel::db::FromRow)]
+struct PharmacyDutyLimitSettings {
+    max_duty_minutes: Option<i32>,
+    cooldown_minutes: Option<i32>,
+}
+
+#[derive(laravel::db::FromRow)]
 struct OnlineMedicRecord {
     user_id: i64,
     medic_name: String,
@@ -297,6 +303,69 @@ pub async fn farmasi_status(Authenticated(user): Authenticated<User>) -> Respons
     };
 
     response.with_header("cache-control", "no-store, no-cache, must-revalidate")
+}
+
+pub async fn farmasi_duty_limits(Authenticated(user): Authenticated<User>) -> Response {
+    let result = async {
+        crate::pharmacy::auto_offline_expired_session(user.id).await?;
+        let settings = laravel::db::query!(
+            "SELECT max_duty_minutes, cooldown_minutes FROM farmasi_online_settings ORDER BY id ASC LIMIT 1"
+        )
+        .select_one_as::<PharmacyDutyLimitSettings>()
+        .await?
+        .unwrap_or(PharmacyDutyLimitSettings {
+            max_duty_minutes: None,
+            cooldown_minutes: None,
+        });
+        let max_duty_minutes = settings.max_duty_minutes.unwrap_or_default().max(0);
+        let cooldown_minutes = settings.cooldown_minutes.unwrap_or_default().max(0);
+        let user_id = user.id;
+        let current_session_seconds: Option<i64> = laravel::db::query!(
+            "SELECT TIMESTAMPDIFF(SECOND, session_start, NOW()) AS current_session_seconds FROM user_farmasi_sessions WHERE user_id = {user_id} AND session_end IS NULL LIMIT 1"
+        )
+        .scalar()
+        .await?;
+        let current_session_seconds = current_session_seconds.unwrap_or_default().max(0);
+        let max_duty_seconds = i64::from(max_duty_minutes) * 60;
+        let should_auto_offline = max_duty_minutes > 0 && current_session_seconds >= max_duty_seconds;
+        let seconds_since_offline: Option<i64> = if cooldown_minutes > 0 {
+            laravel::db::query!(
+                "SELECT TIMESTAMPDIFF(SECOND, session_end, NOW()) AS seconds_since_offline FROM user_farmasi_sessions WHERE user_id = {user_id} AND session_end IS NOT NULL ORDER BY session_end DESC LIMIT 1"
+            )
+            .scalar()
+            .await?
+        } else {
+            None
+        };
+        let cooldown_seconds = i64::from(cooldown_minutes) * 60;
+        let cooldown_remaining_seconds = seconds_since_offline
+            .filter(|seconds| *seconds < cooldown_seconds)
+            .map(|seconds| cooldown_seconds - seconds)
+            .unwrap_or_default();
+        let cooldown_remaining_minutes = (cooldown_remaining_seconds + 59) / 60;
+
+        Ok::<_, laravel::Error>(serde_json::json!({
+            "success": true,
+            "current_session_seconds": current_session_seconds,
+            "current_session_minutes": current_session_seconds / 60,
+            "max_duty_minutes": max_duty_minutes,
+            "max_duty_seconds": max_duty_seconds,
+            "should_auto_offline": should_auto_offline,
+            "auto_offline_reason": if should_auto_offline { "max_duty_time" } else { "" },
+            "cooldown_remaining_seconds": cooldown_remaining_seconds,
+            "cooldown_remaining_minutes": cooldown_remaining_minutes,
+        }))
+    }
+    .await;
+
+    match result {
+        Ok(payload) => Json(payload).with_header("cache-control", "no-store, no-cache, must-revalidate"),
+        Err(_) => {
+            tracing::error!("Farmasi duty limit check failed; details redacted.");
+            Json(serde_json::json!({ "success": false, "message": "Error checking limits" }))
+                .with_header("cache-control", "no-store, no-cache, must-revalidate")
+        }
+    }
 }
 
 pub async fn toggle_farmasi_status(

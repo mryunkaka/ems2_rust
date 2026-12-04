@@ -131,3 +131,7 @@ For every entrypoint and shared helper, add one row with: legacy file and URL/ac
 ## Pharmacy settings update slice
 
 `POST /actions/save_farmasi_settings.php` now enforces the same normalized division allowlist as the legacy action. It accepts the legacy time formats, rounds any seconds up to a minute, clamps negative numeric settings to zero, upserts settings row 1 with the actor ID, and writes a non-fatal activity record. Invalid durations and unauthorized divisions return the source-compatible JSON messages without changing settings. Synthetic tests cover authorization, invalid duration, numeric clamping, duration rounding, persisted values, audit activity, and authentication. Pharmacy UI integration remains pending.
+
+## Pharmacy duty-limit polling slice
+
+`GET /actions/check_farmasi_duty_limits.php` now runs the shared auto-offline check for the caller, reports the active session duration and configured limit, and returns remaining cooldown time based on the latest ended session. It preserves the legacy floor for current-session minutes, the `max_duty_time` reason, and ceiling for remaining cooldown minutes. Responses disable caching, and errors return a redacted JSON failure. Synthetic tests cover duration/limit/cooldown fields, headers, and session guard. Pharmacy UI integration remains pending.
