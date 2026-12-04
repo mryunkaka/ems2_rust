@@ -31,6 +31,14 @@ struct OnlinePharmacyMedic {
     total_transaksi: u64,
 }
 
+#[derive(laravel::db::FromRow)]
+struct PharmacySettings {
+    max_online_medics: i32,
+    max_duty_minutes: i32,
+    cooldown_minutes: i32,
+    updated_at: Option<String>,
+}
+
 pub async fn csrf_token() -> View {
     view("csrf_token", ())
 }
@@ -176,6 +184,57 @@ pub async fn farmasi_fairness(Authenticated(user): Authenticated<User>) -> larav
     }
 
     Ok(Json(payload).with_header("cache-control", "no-store, no-cache, must-revalidate"))
+}
+
+pub async fn farmasi_settings(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<serde_json::Value>> {
+    let settings = laravel::db::query!(
+        "SELECT COALESCE(max_online_medics, 0) AS max_online_medics, COALESCE(max_duty_minutes, 0) AS max_duty_minutes, COALESCE(cooldown_minutes, 0) AS cooldown_minutes, DATE_FORMAT(updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at FROM farmasi_online_settings LIMIT 1"
+    )
+    .select_one_as::<PharmacySettings>()
+    .await?
+    .unwrap_or(PharmacySettings {
+        max_online_medics: 0,
+        max_duty_minutes: 0,
+        cooldown_minutes: 0,
+        updated_at: None,
+    });
+
+    let duration = if settings.max_duty_minutes > 0 {
+        format!(
+            "{:02}:{:02}:00",
+            settings.max_duty_minutes / 60,
+            settings.max_duty_minutes % 60
+        )
+    } else {
+        String::new()
+    };
+    let division = user.division.as_deref().unwrap_or_default();
+    let can_edit = can_access_farmasi_settings(division);
+
+    Ok(Json(serde_json::json!({
+        "success": true,
+        "settings": {
+            "max_online_medics": settings.max_online_medics,
+            "max_duty_minutes": settings.max_duty_minutes,
+            "cooldown_minutes": settings.cooldown_minutes,
+            "updated_at": settings.updated_at,
+            "max_duty_duration": duration,
+        },
+        "can_edit": can_edit,
+    })))
+}
+
+fn can_access_farmasi_settings(division: &str) -> bool {
+    let compact: String = division
+        .trim()
+        .to_ascii_lowercase()
+        .chars()
+        .filter(|character| !matches!(character, ' ' | '_' | '-'))
+        .collect();
+    matches!(
+        compact.as_str(),
+        "generalaffair" | "executive" | "comitedisiplin" | "disciplinarycommittee"
+    )
 }
 
 pub(crate) fn shell(error: Option<String>, success: Option<String>, status: Option<String>) -> laravel::view::Html {

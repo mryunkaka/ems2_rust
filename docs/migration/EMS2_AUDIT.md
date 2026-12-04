@@ -103,3 +103,7 @@ For every entrypoint and shared helper, add one row with: legacy file and URL/ac
 ## Pharmacy fairness status slice
 
 `GET /actions/get_fairness_status.php` is ported as a read-only Rust JSON handler. It scopes the status field to the authenticated user, aggregates current-day sales for online pharmacy users, and reports `blocked=true` only when the caller is online and at least ten transactions ahead of the lowest-count online user. The threshold and conditional response fields match the legacy endpoint, and the response is marked no-store. Synthetic MySQL tests cover the threshold, below-threshold behavior, offline caller, response data, and session guard. Pharmacy status changes, sales, and fairness workflows beyond this endpoint remain pending.
+
+## Pharmacy settings read slice
+
+`GET /actions/get_farmasi_settings.php` now returns the first global pharmacy settings row and the legacy `can_edit` division decision. The Rust implementation preserves the no-row defaults and `HH:MM:00` duration projection, and performs no writes. Synthetic MySQL tests verify returned values, missing-row defaults, all four allowed division labels, a denied division, and the login guard. Pharmacy settings update and online status operations remain pending.
