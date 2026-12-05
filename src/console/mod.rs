@@ -1,4 +1,5 @@
 mod ai_queue_medical_audits;
+mod ai_queue_worker;
 mod check_farmasi_online;
 mod cleanup_farmasi;
 mod cleanup_identity_temp;
@@ -37,4 +38,8 @@ fn schedule(schedule: &mut Schedule) {
         .command("medical-center:pull")
         .every_five_minutes()
         .without_overlapping_for(2.hours());
+    schedule
+        .command("ai-queue:work")
+        .every_minute()
+        .without_overlapping_for(3.minutes());
 }

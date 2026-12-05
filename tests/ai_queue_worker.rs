@@ -1,0 +1,70 @@
+use app::actions::ai_queue_worker::{self, WorkerStatus};
+use laravel::testing::prelude::*;
+
+fn ai_queue_worker_test_app() -> Application {
+    let database_url = std::env::var("EMS2_AI_QUEUE_WORKER_TEST_DATABASE_URL")
+        .expect("EMS2_AI_QUEUE_WORKER_TEST_DATABASE_URL must target a synthetic loopback database");
+    assert!(
+        database_url.starts_with("mysql://")
+            && (database_url.contains("@127.0.0.1:") || database_url.contains("@localhost:"))
+            && database_url.ends_with("/ems2_ai_queue_worker_test"),
+        "AI queue worker fixtures may only use loopback ems2_ai_queue_worker_test"
+    );
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", "testing".to_owned()),
+            ("CACHE_STORE", "memory".to_owned()),
+            ("DB_CONNECTION", "mysql".to_owned()),
+            ("DATABASE_URL", database_url),
+        ])
+        .create()
+}
+
+#[laravel::test(app = ai_queue_worker_test_app)]
+async fn provider_worker_processes_only_its_type_and_fails_closed_without_credentials(
+    _app: Application,
+) -> laravel::Result<()> {
+    laravel::db::query!("DROP TABLE IF EXISTS system_ai_request_queue, system_ai_settings")
+        .update()
+        .await?;
+    laravel::db::query!("CREATE TABLE system_ai_settings (id INT PRIMARY KEY, is_enabled TINYINT(1) NOT NULL, provider VARCHAR(50) NOT NULL, gemini_api_key TEXT NULL, gemini_base_url VARCHAR(255) NOT NULL, default_model VARCHAR(100) NOT NULL, custom_provider VARCHAR(100) NOT NULL, custom_api_key TEXT NULL, custom_base_url VARCHAR(255) NULL, custom_default_model VARCHAR(100) NULL, temperature DECIMAL(4,2) NOT NULL, top_p DECIMAL(4,2) NOT NULL, max_output_tokens INT NOT NULL, timeout_seconds INT NOT NULL, daily_request_limit INT NOT NULL, ai_max_concurrent_requests TINYINT UNSIGNED NOT NULL)")
+        .update()
+        .await?;
+    laravel::db::query!("INSERT INTO system_ai_settings (id, is_enabled, provider, gemini_base_url, default_model, custom_provider, temperature, top_p, max_output_tokens, timeout_seconds, daily_request_limit, ai_max_concurrent_requests) VALUES (1, 1, 'gemini', 'https://generativelanguage.googleapis.com/v1beta', 'synthetic-model', 'OpenAI-Compatible', 0.40, 0.95, 1024, 5, 200, 1)")
+        .insert()
+        .await?;
+    laravel::db::query!("CREATE TABLE system_ai_request_queue (id BIGINT PRIMARY KEY, job_type VARCHAR(80) NOT NULL, requester_id INT NOT NULL, feature_label VARCHAR(150) NOT NULL, references_json MEDIUMTEXT NOT NULL, result_json LONGTEXT NULL, status ENUM('queued','running','completed','failed') NOT NULL, dedupe_key CHAR(64) NOT NULL, active_dedupe_key CHAR(64) NULL, error_message TEXT NULL, worker_slot TINYINT UNSIGNED NULL, queued_at DATETIME NOT NULL, started_at DATETIME NULL, completed_at DATETIME NULL, lease_expires_at DATETIME NULL, UNIQUE KEY active_dedupe_unique (active_dedupe_key))")
+        .update()
+        .await?;
+    let unsupported_references = "{}";
+    let provider_references = r#"{"scope":"global","provider":"gemini"}"#;
+    laravel::db::query!("INSERT INTO system_ai_request_queue (id, job_type, requester_id, feature_label, references_json, status, dedupe_key, active_dedupe_key, queued_at) VALUES (1, 'medical_record_validation', 42, 'Unsupported synthetic job', {unsupported_references}, 'queued', REPEAT('a', 64), REPEAT('a', 64), DATE_SUB(NOW(), INTERVAL 300 SECOND)), (2, 'provider_connection_test', 42, 'Synthetic provider test', {provider_references}, 'queued', REPEAT('b', 64), REPEAT('b', 64), DATE_SUB(NOW(), INTERVAL 200 SECOND))")
+        .insert()
+        .await?;
+
+    assert_eq!(ai_queue_worker::run_one().await?, WorkerStatus::Processed);
+    let unsupported_status: String = laravel::db::query!("SELECT status FROM system_ai_request_queue WHERE id = 1")
+        .scalar()
+        .await?
+        .expect("unsupported queue status exists");
+    assert_eq!(unsupported_status, "queued");
+    let provider_state = laravel::db::query!(
+        "SELECT status, error_message, active_dedupe_key FROM system_ai_request_queue WHERE id = 2"
+    )
+    .select_one_as::<ProviderJobState>()
+    .await?
+    .expect("provider job state exists");
+    assert_eq!(provider_state.status, "failed");
+    assert!(provider_state.error_message.unwrap().contains("kendala"));
+    assert!(provider_state.active_dedupe_key.is_none());
+    assert_eq!(ai_queue_worker::run_one().await?, WorkerStatus::Idle);
+    Ok(())
+}
+
+#[derive(laravel::db::FromRow)]
+struct ProviderJobState {
+    status: String,
+    error_message: Option<String>,
+    active_dedupe_key: Option<String>,
+}

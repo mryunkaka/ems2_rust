@@ -35,6 +35,7 @@ pub struct Completion {
     pub text: String,
     pub usage: Value,
     pub http_status: u16,
+    pub request_payload: Value,
     pub response_payload: Value,
 }
 
@@ -129,17 +130,18 @@ pub async fn generate(
         text,
         usage,
         http_status: status.as_u16(),
+        request_payload: payload,
         response_payload,
     })
 }
 
 fn validate_config(config: &ProviderConfig, messages: &[PromptMessage]) -> Result<(), ProviderError> {
-    let model_valid = !config.model.trim().is_empty()
-        && config.model.len() <= 100
-        && config
-            .model
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-'));
+    let model_characters_valid = config.model.chars().all(|character| {
+        character.is_ascii_alphanumeric()
+            || matches!(character, '.' | '_' | '-')
+            || (config.kind == ProviderKind::OpenAiCompatible && character == '/')
+    });
+    let model_valid = !config.model.trim().is_empty() && config.model.len() <= 100 && model_characters_valid;
     if !model_valid || messages.is_empty() || messages.iter().all(|message| message.content.trim().is_empty()) {
         return Err(ProviderError::InvalidConfiguration);
     }
