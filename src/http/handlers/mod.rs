@@ -10,6 +10,7 @@ pub mod consumer_name_corrections;
 pub mod consumer_sales;
 pub mod cooperation_member_status;
 pub mod deployment_status;
+pub mod document_search;
 pub mod frontend;
 pub mod heartbeat;
 pub mod inbox;

@@ -279,6 +279,10 @@ The legacy `actions/get_activities.php` source is now mapped to authenticated Ru
 
 Release verification for this slice: `cargo build --locked --offline --release` passed. The new release binary started with synthetic testing configuration on loopback port 18085; unauthenticated pharmacy and activity-feed routes both redirected to `/login`, and `/dioxus/index.html` returned HTTP 200. The server was stopped after the smoke check. This does not verify authenticated DB-backed activity queries or visual rendering.
 
+## Internal document search endpoint
+
+`GET /ajax/document_search.php` is implemented in Rust against the schema captured in the EMS2 baseline. It applies the legacy effective-unit scope, including explicit/session unit selection only for accounts with `can_view_all_units`; searches done/manual documents by quoted phrase, AND-prefix full-text terms, and LIKE fallback; then returns up to 20 results with folder breadcrumbs. Extracted text snippets are escaped before `<mark>` highlighting and responses use private no-store headers. Synthetic MySQL HTTP coverage verifies unit isolation, privileged unit switching, snippets/XSS escaping, and the 40-per-minute limiter. Remaining gates: the Rust migration path that provisions the existing document-library schema from an empty database, full document-library role/page parity, the Dioxus caller, and browser QA.
+
 ## Available training manager search
 
 `GET /ajax/search_available_managers.php` is ported to Rust. It checks both availability tables before searching, returns `[]` for unavailable tables or queries shorter than two Unicode characters, and returns at most ten active online non-Staff users matching name, position, or division within the normalized requested unit. Role, position, and division labels follow the legacy helper mappings. The endpoint requires authentication and applies the atomic 20-per-60-second caller/IP limit with the legacy JSON message, `retry_after`, and `Retry-After` header. Synthetic MySQL HTTP tests verify query behavior, Roxwood/Alta unit aliases, labels, and limiter boundaries/isolation. Browser caller QA remains pending.
