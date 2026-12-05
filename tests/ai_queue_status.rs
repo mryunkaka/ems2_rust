@@ -97,6 +97,19 @@ async fn ai_queue_status_is_authenticated_owner_scoped_and_redacts_job_reference
     assert_eq!(queued["active"][0]["requester_name"], "Synthetic Other User");
     assert!(!queued.to_string().contains("secret_reference"));
 
+    let monitor_denied = app.get("/ajax/ai_usage_queue_status.php").acting_as(&user(42)).await;
+    monitor_denied.assert_status(403);
+    let mut programmer = user(42);
+    programmer.full_name = "Dr. Programmer Roxwood".to_owned();
+    let monitor = app.get("/ajax/ai_usage_queue_status.php").acting_as(&programmer).await;
+    monitor.assert_ok();
+    let monitor_json = monitor.json();
+    assert_eq!(monitor_json["available"], true);
+    assert_eq!(monitor_json["counts"]["queued"], 2);
+    assert_eq!(monitor_json["counts"]["running"], 1);
+    assert_eq!(monitor_json["max_concurrent"], 2);
+    assert!(!monitor_json.to_string().contains("secret_reference"));
+
     let completed = app
         .get("/ajax/ai_queue_status.php?job_id=102")
         .acting_as(&user(42))

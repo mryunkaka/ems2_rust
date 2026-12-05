@@ -5,6 +5,115 @@ use serde_json::{Value, json};
 
 use crate::models::User;
 
+#[derive(laravel::db::FromRow)]
+struct MonitorJob {
+    feature_label: String,
+    requester_name: Option<String>,
+    references_json: Option<String>,
+    started_at: Option<String>,
+    queued_at: Option<String>,
+}
+
+#[derive(laravel::db::FromRow)]
+struct MonitorCount {
+    status: String,
+    total: i64,
+}
+
+pub async fn monitor(auth: Auth<User>) -> Response {
+    let Some(user) = (match auth.user().await {
+        Ok(user) => user,
+        Err(_) => return monitor_error(500),
+    }) else {
+        return monitor_error(403);
+    };
+    if !crate::authorization::is_programmer_roxwood(Some(&user.full_name)) {
+        return monitor_error(403);
+    }
+
+    let table_count: i64 = match db::query!("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'system_ai_request_queue'")
+        .scalar()
+        .await
+    {
+        Ok(count) => count.unwrap_or_default(),
+        Err(_) => return monitor_error(500),
+    };
+    if table_count == 0 {
+        return Json(json!({"ok": true, "available": false}))
+            .with_header("cache-control", "no-store, no-cache, must-revalidate, max-age=0")
+            .into_response();
+    }
+
+    let counts: Vec<MonitorCount> =
+        match db::query!("SELECT status, COUNT(*) AS total FROM system_ai_request_queue GROUP BY status")
+            .select_as()
+            .await
+        {
+            Ok(rows) => rows,
+            Err(_) => return monitor_error(500),
+        };
+    let count_for = |status: &str| {
+        counts
+            .iter()
+            .find(|item| item.status == status)
+            .map(|item| item.total)
+            .unwrap_or_default()
+    };
+    let active = match monitor_jobs("running", false).await {
+        Ok(jobs) => jobs,
+        Err(_) => return monitor_error(500),
+    };
+    let queued = match monitor_jobs("queued", true).await {
+        Ok(jobs) => jobs,
+        Err(_) => return monitor_error(500),
+    };
+    let concurrency: i64 =
+        match db::query!("SELECT ai_max_concurrent_requests FROM system_ai_settings ORDER BY id LIMIT 1")
+            .scalar()
+            .await
+        {
+            Ok(value) => value.unwrap_or(1).max(1),
+            Err(_) => 1,
+        };
+    Json(json!({
+        "ok": true,
+        "available": true,
+        "counts": {"queued": count_for("queued"), "running": count_for("running"), "completed": count_for("completed"), "failed": count_for("failed")},
+        "active": active,
+        "queued": queued,
+        "max_concurrent": concurrency,
+    }))
+    .with_header("cache-control", "no-store, no-cache, must-revalidate, max-age=0")
+    .into_response()
+}
+
+async fn monitor_jobs(status: &str, limit: bool) -> laravel::Result<Vec<Value>> {
+    let jobs: Vec<MonitorJob> = if limit {
+        db::query!("SELECT q.feature_label, u.full_name AS requester_name, q.references_json, q.started_at, q.queued_at FROM system_ai_request_queue q LEFT JOIN user_rh u ON u.id = q.requester_id WHERE q.status = {status} ORDER BY q.queued_at, q.id LIMIT 20")
+            .select_as().await?
+    } else {
+        db::query!("SELECT q.feature_label, u.full_name AS requester_name, q.references_json, q.started_at, q.queued_at FROM system_ai_request_queue q LEFT JOIN user_rh u ON u.id = q.requester_id WHERE q.status = {status} ORDER BY q.started_at, q.id")
+            .select_as().await?
+    };
+    Ok(jobs.into_iter().map(|job| {
+        let requester = job.requester_name.filter(|name| !name.trim().is_empty()).unwrap_or_else(|| "Pengguna".to_owned());
+        let detail = if job.feature_label.to_lowercase().contains("rekam medis") {
+            job.references_json.as_deref().and_then(|raw| serde_json::from_str::<Value>(raw).ok())
+                .and_then(|refs| refs.get("record_id").and_then(Value::as_i64))
+                .filter(|id| *id > 0).map(|id| format!("Rekam medis #{id}"))
+                .unwrap_or_else(|| job.feature_label.clone())
+        } else { job.feature_label.clone() };
+        json!({"requester_name": requester, "feature_label": job.feature_label, "task_detail": detail, "started_at": job.started_at, "queued_at": job.queued_at})
+    }).collect())
+}
+
+fn monitor_error(status: u16) -> Response {
+    Json(json!({"ok": false, "error": "Status antrean AI tidak dapat dimuat."}))
+        .with_status(status)
+        .with_header("cache-control", "no-store, no-cache, must-revalidate, max-age=0")
+        .into_response()
+}
+
 #[laravel::query]
 pub struct AiQueueStatusQuery {
     job_id: Option<String>,

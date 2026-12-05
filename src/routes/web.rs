@@ -178,6 +178,7 @@ pub fn routes(route: &mut Router) {
     route.get("/auth/check_session.php", auth::check_session);
     route.get("/ajax/deployment_status.php", deployment_status::show);
     route.get("/ajax/ai_queue_status.php", ai_queue_status::show);
+    route.get("/ajax/ai_usage_queue_status.php", ai_queue_status::monitor);
     route
         .get("/ajax/search_dpjp.php", search_dpjp::search)
         .middleware(Throttle::per_minute(60).bucket("dpjp-search"));
