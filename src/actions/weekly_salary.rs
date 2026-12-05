@@ -27,11 +27,23 @@ struct SalaryAggregate {
 
 pub(crate) async fn run() -> laravel::Result<Option<BackfillReport>> {
     cache::lock("ems2:salary-generate-weekly", 24.hours())?
-        .get(backfill)
+        .get(|| backfill(None))
         .await
 }
 
-async fn backfill() -> laravel::Result<BackfillReport> {
+pub(crate) async fn run_for_unit(unit: &str) -> laravel::Result<Option<BackfillReport>> {
+    if !matches!(unit, "roxwood" | "alta") {
+        return Err(laravel::Error::new(
+            422,
+            std::io::Error::other("unsupported salary unit"),
+        ));
+    }
+    cache::lock("ems2:salary-generate-weekly", 24.hours())?
+        .get(|| backfill(Some(unit)))
+        .await
+}
+
+async fn backfill(selected_unit: Option<&str>) -> laravel::Result<BackfillReport> {
     let sales_has_unit_code = column_exists("sales", "unit_code").await?;
     let salary_has_unit_code = column_exists("salary", "unit_code").await?;
     if salary_has_unit_code && !salary_unique_includes_unit().await? {
@@ -41,10 +53,10 @@ async fn backfill() -> laravel::Result<BackfillReport> {
         ));
     }
 
-    let units = if sales_has_unit_code {
-        vec!["roxwood", "alta"]
-    } else {
-        vec!["roxwood"]
+    let units = match selected_unit {
+        Some(unit) => vec![unit],
+        None if sales_has_unit_code => vec!["roxwood", "alta"],
+        None => vec!["roxwood"],
     };
     let mut report = BackfillReport::default();
 

@@ -407,6 +407,17 @@ struct SalaryPaymentResult {
     message: String,
 }
 
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SalaryGenerationResult {
+    success: bool,
+    message: String,
+    periods_created: u64,
+    periods_skipped_existing: u64,
+    periods_without_sales: u64,
+    salary_rows_created: u64,
+}
+
 async fn pay_salary(csrf: &str, salary_id: i64, method: &str, payee_id: Option<i64>, unit: &str) -> Result<String, String> {
     let payload = serde_json::json!({
         "salary_id": salary_id,
@@ -430,6 +441,25 @@ async fn pay_salary(csrf: &str, salary_id: i64, method: &str, payee_id: Option<i
         return Err(result.message);
     }
     Ok(result.message)
+}
+
+async fn generate_salary(csrf: &str, unit: &str) -> Result<SalaryGenerationResult, String> {
+    let request = Request::post("/api/ui/salary/generate")
+        .header("X-CSRF-TOKEN", csrf)
+        .json(&serde_json::json!({"unit": unit}))
+        .map_err(|_| "Permintaan generate gaji tidak valid.".to_owned())?;
+    let response = request
+        .send()
+        .await
+        .map_err(|_| "Koneksi generate gaji gagal.".to_owned())?;
+    let result = response
+        .json::<SalaryGenerationResult>()
+        .await
+        .map_err(|_| "Respons generate gaji tidak valid.".to_owned())?;
+    if !response.ok() || !result.success {
+        return Err(result.message);
+    }
+    Ok(result)
 }
 
 async fn post_json_dynamic<T: DeserializeOwned>(
@@ -2423,6 +2453,7 @@ struct SalaryData {
     to: String,
     is_staff: bool,
     can_view_all_units: bool,
+    can_generate_manual: bool,
     summary: Option<SalarySummary>,
     rows: Vec<SalaryRow>,
 }
@@ -2479,6 +2510,8 @@ fn SalaryRecapPage() -> Element {
     let mut recipient_query = use_signal(String::new);
     let mut selected_recipient = use_signal(|| None::<ForensicMedicCandidate>);
     let mut payment_busy = use_signal(|| false);
+    let mut generation_busy = use_signal(|| false);
+    let mut confirm_generation = use_signal(|| false);
     let mut payment_notice = use_signal(|| None::<(bool, String)>);
     let search = use_resource(move || {
         let query = recipient_query.read().trim().to_owned();
@@ -2508,6 +2541,8 @@ fn SalaryRecapPage() -> Element {
         },
         Some(Ok(data)) => {
             let payment_unit = data.unit.clone();
+            let payment_unit_for_payment = payment_unit.clone();
+            let payment_unit_for_generation = payment_unit.clone();
             rsx! {
             document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
             main { class: "content-page",
@@ -2518,7 +2553,12 @@ fn SalaryRecapPage() -> Element {
                             h1 { "Rekap Gaji Mingguan" }
                             p { class: "content-copy", "Periode {data.from} — {data.to}" }
                         }
-                        a { class: "nav-link", href: "/dashboard", "Kembali" }
+                        nav { class: "salary-recap-actions",
+                            if data.can_generate_manual {
+                                Button { button_type: "button", variant: ButtonVariant::Warning, disabled: generation_busy(), onclick: move |_| confirm_generation.set(true), "Generate gaji manual" }
+                            }
+                            a { class: "nav-link", href: "/dashboard", "Kembali" }
+                        }
                     }
                     if !data.is_staff {
                         form { method: "get", action: "/salary/recap", class: "salary-filter",
@@ -2648,7 +2688,7 @@ fn SalaryRecapPage() -> Element {
                                         let Some(target) = active_payment.read().clone() else { return; };
                                         let csrf = csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default();
                                         let method = payment_method();
-                                        let unit = payment_unit.clone();
+                                        let unit = payment_unit_for_payment.clone();
                                         let recipient = selected_recipient.read().as_ref().map(|user| user.id);
                                         if method == "titip" && recipient.is_none() {
                                             payment_notice.set(Some((false, "Pilih penerima dari hasil pencarian.".to_owned())));
@@ -2669,6 +2709,36 @@ fn SalaryRecapPage() -> Element {
                                             payment_busy.set(false);
                                         });
                                     }, if payment_busy() { "Memproses…" } else { "Proses Pembayaran" } }
+                                }
+                            }
+                        }
+                    }
+                    if confirm_generation() {
+                        div { class: "salary-payment-overlay", role: "presentation",
+                            section { class: "salary-payment-dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": "salary-generate-title",
+                                h2 { id: "salary-generate-title", "Generate gaji manual?" }
+                                p { class: "content-copy", "Rust akan memeriksa semua minggu yang sudah berakhir di unit {data.unit}. Periode yang sudah memiliki data tidak dibuat ulang." }
+                                div { class: "salary-payment-actions",
+                                    Button { button_type: "button", variant: ButtonVariant::Outline, disabled: generation_busy(), onclick: move |_| confirm_generation.set(false), "Batal" }
+                                    Button { button_type: "button", variant: ButtonVariant::Warning, disabled: generation_busy(), onclick: move |_| {
+                                        let csrf = csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default();
+                                        let unit = payment_unit_for_generation.clone();
+                                        if csrf.is_empty() { payment_notice.set(Some((false, "Token sesi tidak tersedia. Muat ulang halaman.".to_owned()))); return; }
+                                        generation_busy.set(true);
+                                        confirm_generation.set(false);
+                                        payment_notice.set(None);
+                                        spawn(async move {
+                                            match generate_salary(&csrf, &unit).await {
+                                                Ok(result) => {
+                                                    payment_notice.set(Some((true, format!("{} ({} baris salary, {} periode dilewati, {} tanpa sales).", result.message, result.salary_rows_created, result.periods_skipped_existing, result.periods_without_sales))));
+                                                    let _created_periods = result.periods_created;
+                                                    reload.set(reload() + 1);
+                                                }
+                                                Err(message) => payment_notice.set(Some((false, message))),
+                                            }
+                                            generation_busy.set(false);
+                                        });
+                                    }, if generation_busy() { "Memproses…" } else { "Konfirmasi generate" } }
                                 }
                             }
                         }

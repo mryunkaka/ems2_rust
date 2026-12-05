@@ -27,6 +27,13 @@ pub struct SalaryPayment {
     unit: Option<String>,
 }
 
+#[laravel::input]
+#[validate(authenticated)]
+pub struct SalaryGeneration {
+    #[serde(default)]
+    unit: Option<String>,
+}
+
 fn default_payment_method() -> String {
     "direct".to_owned()
 }
@@ -40,6 +47,7 @@ struct SalaryResponse {
     to: String,
     is_staff: bool,
     can_view_all_units: bool,
+    can_generate_manual: bool,
     summary: Option<SalarySummary>,
     rows: Vec<SalaryRow>,
 }
@@ -143,11 +151,126 @@ pub async fn index(
         to: date_range.end[..10].to_owned(),
         is_staff,
         can_view_all_units: user.can_view_all_units.unwrap_or(false),
+        can_generate_manual: can_generate_manual(&user),
         summary,
         rows,
     })
     .into_response()
     .with_header("cache-control", "private, no-store, max-age=0, must-revalidate"))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct GenerationResponse {
+    #[serde(skip)]
+    status: u16,
+    success: bool,
+    message: String,
+    periods_created: u64,
+    periods_skipped_existing: u64,
+    periods_without_sales: u64,
+    salary_rows_created: u64,
+}
+
+pub async fn generate_manual(
+    Authenticated(user): Authenticated<User>,
+    session: Session,
+    input: ValidRequest<SalaryGeneration>,
+) -> laravel::Result<Response> {
+    let (input, _) = input.into_parts();
+    let outcome = record_manual_generation(&user, &session, input.unit.as_deref()).await?;
+    let status = outcome.status;
+    Ok(Json(outcome)
+        .into_response()
+        .with_status(status)
+        .with_header("cache-control", "private, no-store, max-age=0, must-revalidate"))
+}
+
+pub async fn generate_manual_legacy(
+    Authenticated(user): Authenticated<User>,
+    session: Session,
+    input: ValidRequest<SalaryGeneration>,
+) -> laravel::Result<Response> {
+    let (input, _) = input.into_parts();
+    let outcome = record_manual_generation(&user, &session, input.unit.as_deref()).await?;
+    let redirect = if outcome.success {
+        Redirect::to(format!("/dashboard/gaji.php?generated={}", outcome.periods_created))
+    } else if outcome.status == 409 {
+        Redirect::to("/dashboard/gaji.php?msg=busy")
+    } else {
+        Redirect::to("/dashboard/gaji.php?msg=error")
+    };
+    Ok(redirect
+        .into_response()
+        .with_header("cache-control", "private, no-store, max-age=0, must-revalidate"))
+}
+
+async fn record_manual_generation(
+    user: &User,
+    session: &Session,
+    requested_unit: Option<&str>,
+) -> laravel::Result<GenerationResponse> {
+    if !can_generate_manual(user) {
+        return Ok(GenerationResponse {
+            status: 403,
+            success: false,
+            message: "Akses generate gaji ditolak.".to_owned(),
+            periods_created: 0,
+            periods_skipped_existing: 0,
+            periods_without_sales: 0,
+            salary_rows_created: 0,
+        });
+    }
+    let unit = effective_unit(user, session, requested_unit);
+    if !user.can_view_all_units.unwrap_or(false) && !page_access_allowed(user, unit) {
+        return Ok(GenerationResponse {
+            status: 403,
+            success: false,
+            message: "Akses generate gaji ditolak.".to_owned(),
+            periods_created: 0,
+            periods_skipped_existing: 0,
+            periods_without_sales: 0,
+            salary_rows_created: 0,
+        });
+    }
+    match crate::actions::weekly_salary::run_for_unit(unit).await {
+        Ok(Some(report)) => Ok(GenerationResponse {
+            status: 200,
+            success: true,
+            message: format!("Generate gaji selesai untuk {} periode.", report.periods_created),
+            periods_created: report.periods_created,
+            periods_skipped_existing: report.periods_skipped_existing,
+            periods_without_sales: report.periods_without_sales,
+            salary_rows_created: report.salary_rows_created,
+        }),
+        Ok(None) => Ok(GenerationResponse {
+            status: 409,
+            success: false,
+            message: "Proses generate sedang berjalan. Coba lagi setelah proses selesai.".to_owned(),
+            periods_created: 0,
+            periods_skipped_existing: 0,
+            periods_without_sales: 0,
+            salary_rows_created: 0,
+        }),
+        Err(_) => {
+            tracing::error!("Manual salary generation failed; details redacted.");
+            Ok(GenerationResponse {
+                status: 500,
+                success: false,
+                message: "Generate gaji gagal diproses.".to_owned(),
+                periods_created: 0,
+                periods_skipped_existing: 0,
+                periods_without_sales: 0,
+                salary_rows_created: 0,
+            })
+        }
+    }
+}
+
+fn can_generate_manual(user: &User) -> bool {
+    let role = user.role.trim().to_ascii_lowercase();
+    matches!(role.as_str(), "director" | "vice director")
+        && crate::http::handlers::auth::normalize_position(user.position.as_deref()) != "trainee"
 }
 
 pub async fn pay(

@@ -401,11 +401,19 @@ pub fn routes(route: &mut Router) {
         .middleware(PreventRequestForgery::new())
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
+        .post("/api/ui/salary/generate", salary::generate_manual)
+        .middleware(PreventRequestForgery::new())
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
         .post("/dashboard/gaji_pay_process.php", salary::pay)
         .middleware(PreventRequestForgery::new())
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .post("/dashboard/gaji_action.php", salary::pay_legacy)
+        .middleware(PreventRequestForgery::new())
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post("/dashboard/gaji_generate_manual.php", salary::generate_manual_legacy)
         .middleware(PreventRequestForgery::new())
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
