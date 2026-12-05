@@ -28,6 +28,8 @@ pub fn routes(route: &mut Router) {
     // protected pages never send users through a legacy .php URL.
     route.get("/login", auth::show_login);
     route.get("/register", frontend::registration);
+    route.get("/pindah.php", frontend::migration_notice);
+    route.get("/public/pindah.php", frontend::migration_notice);
     route.post("/login/process", auth::login);
     route.post("/register/process", registration::store);
     route.get("/logout", auth::logout);

@@ -331,6 +331,10 @@ pub async fn registration(session: Session) -> laravel::view::Html {
     shell(session.get("error"), session.get("success"), None)
 }
 
+pub async fn migration_notice(session: Session) -> laravel::view::Html {
+    shell(session.get("error"), session.get("success"), None)
+}
+
 pub async fn medical_center_monitor(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
     let Some(user) = auth.user().await? else {
         return Ok(Redirect::to("/login").into_response());

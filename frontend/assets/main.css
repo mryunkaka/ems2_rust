@@ -213,7 +213,78 @@ body {
     margin-top: 12px;
 }
 
+.migration-notice-page {
+    display: grid;
+    min-height: 100vh;
+    place-items: center;
+    padding: clamp(18px, 4vw, 48px);
+    background: radial-gradient(circle at 8% 8%, rgb(24 119 242 / 22%), transparent 30%), linear-gradient(145deg, #04101b 0%, #0c2f4e 45%, #d8eaf6 100%);
+}
+
+.migration-notice-shell {
+    display: grid;
+    width: min(1120px, 100%);
+    grid-template-columns: minmax(280px, 420px) minmax(0, 1fr);
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 25%);
+    border-radius: 24px;
+    background: rgb(255 255 255 / 96%);
+    box-shadow: 0 24px 80px rgb(3 15 28 / 22%);
+}
+
+.migration-notice-hero {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 20px;
+    padding: clamp(26px, 4vw, 42px);
+    background: linear-gradient(160deg, #051523, #0a2f4c 52%, #0e4970);
+    color: white;
+}
+
+.migration-notice-badge,
+.migration-notice-eyebrow {
+    width: fit-content;
+    padding: 8px 12px;
+    border: 1px solid rgb(255 255 255 / 20%);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 10%);
+    font-size: 12px;
+    font-weight: 750;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.migration-notice-brand { display: flex; align-items: center; gap: 16px; }
+.migration-notice-brand small { color: #cbd5e1; }
+.migration-notice-brand h1 { margin: 4px 0 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.2; }
+.migration-notice-mark { display: grid; width: 64px; height: 64px; flex: 0 0 auto; place-items: center; border: 1px solid rgb(255 255 255 / 35%); border-radius: 20px; background: linear-gradient(145deg, #0f7ae5, #083b73); font-size: 30px; font-weight: 800; }
+.migration-notice-copy { margin: 0; color: #dbeafe; line-height: 1.65; }
+.migration-notice-hero-card { padding: 14px; border: 1px solid rgb(255 255 255 / 15%); border-radius: 14px; background: rgb(255 255 255 / 8%); }
+.migration-notice-hero-card span,.migration-notice-stat span,.migration-notice-link-box > span { display: block; margin-bottom: 6px; color: #64748b; font-size: 12px; font-weight: 650; }
+.migration-notice-hero-card span { color: #bfdbfe; }
+.migration-notice-hero-card strong,.migration-notice-hero-card p { margin: 0; color: white; overflow-wrap: anywhere; }
+.migration-notice-panel { min-width: 0; padding: clamp(24px, 4vw, 44px); }
+.migration-notice-eyebrow { border-color: #dbeafe; background: #eff6ff; color: #1d4ed8; }
+.migration-notice-panel h2 { margin: 18px 0 8px; font-size: clamp(24px, 3vw, 32px); }
+.migration-notice-lead,.migration-notice-footnote { color: #475569; line-height: 1.6; }
+.migration-notice-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.migration-notice-stat { padding: 14px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
+.migration-notice-stat strong { font-size: 14px; }
+.migration-notice-stat--green { border-color: #a7f3d0; background: #ecfdf5; color: #065f46; }
+.migration-notice-link-box { margin-top: 20px; padding: 16px; border: 1px solid #dbeafe; border-radius: 14px; background: #eff6ff; }
+.migration-notice-link-box a { color: #075985; font-weight: 700; overflow-wrap: anywhere; }
+.migration-notice-link-box p { margin: 8px 0 0; color: #475569; font-size: 13px; }
+.migration-notice-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.migration-notice-footnote { margin-bottom: 0; font-size: 13px; }
+
 @media (max-width: 640px) {
+    .migration-notice-page { padding: 14px; }
+    .migration-notice-shell { grid-template-columns: 1fr; border-radius: 18px; }
+    .migration-notice-hero,.migration-notice-panel { padding: 24px; }
+    .migration-notice-stats { grid-template-columns: 1fr; }
+    .migration-notice-actions > * { flex: 1 1 100%; }
+
     .medical-history-filter {
         grid-template-columns: minmax(0, 1fr);
     }

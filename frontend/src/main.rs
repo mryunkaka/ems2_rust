@@ -68,8 +68,12 @@ fn App() -> Element {
         .and_then(|window| window.location().pathname().ok())
         .unwrap_or_default();
 
-    let public_route = matches!(pathname.as_str(), "/login" | "/register" | "/auth/register.php");
+    let public_route = matches!(
+        pathname.as_str(),
+        "/login" | "/register" | "/auth/register.php" | "/pindah.php" | "/public/pindah.php"
+    );
     let page = match pathname.as_str() {
+        "/pindah.php" | "/public/pindah.php" => rsx! { MigrationNoticePage {} },
         "/dashboard" | "/dashboard/index.php" => rsx! { DashboardPage {} },
         "/inbox" => rsx! { InboxPage {} },
         "/hr/user-availability" | "/dashboard/user_availability.php" => rsx! { UserAvailabilityPage {} },
@@ -94,6 +98,60 @@ fn App() -> Element {
     rsx! {
         {page}
         if !public_route { BirthdayTodayModal {} }
+    }
+}
+
+#[component]
+fn MigrationNoticePage() -> Element {
+    const PORTAL_URL: &str = "https://roxwoodhospitalime.my.id/";
+
+    rsx! {
+        document::Title { "Website Roxwood Pindah" }
+        document::Meta { name: "description", content: "Informasi resmi perpindahan portal Roxwood Hospital." }
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "migration-notice-page",
+            section { class: "migration-notice-shell",
+                aside { class: "migration-notice-hero",
+                    span { class: "migration-notice-badge", "Informasi Resmi" }
+                    div { class: "migration-notice-brand",
+                        div { class: "migration-notice-mark", "R" }
+                        div {
+                            small { "Roxwood Hospital" }
+                            h1 { "Website Sudah Pindah" }
+                        }
+                    }
+                    p { class: "migration-notice-copy", "Portal lama tidak lagi dipakai sebagai akses utama. Untuk masuk ke website terbaru, gunakan domain baru yang sudah disiapkan." }
+                    div { class: "migration-notice-hero-card",
+                        span { "Domain Baru" }
+                        strong { "roxwoodhospitalime.my.id" }
+                    }
+                    div { class: "migration-notice-hero-card",
+                        span { "Cara Akses" }
+                        p { "Klik tombol di sisi kanan untuk membuka portal baru secara manual." }
+                    }
+                }
+                section { class: "migration-notice-panel",
+                    span { class: "migration-notice-eyebrow", "Informasi Perpindahan" }
+                    h2 { "Lanjut ke Website Baru Roxwood" }
+                    p { class: "migration-notice-lead", "Alamat website telah diperbarui. Silakan gunakan tautan resmi berikut untuk membuka portal terbaru. Halaman ini sengaja tidak melakukan redirect otomatis." }
+                    div { class: "notice notice--warning", "Domain lama hanya dipakai sebagai halaman pemberitahuan. Jika Anda menyimpan bookmark atau shortcut sebelumnya, arahkan ke domain baru agar akses berikutnya lebih cepat." }
+                    div { class: "migration-notice-stats",
+                        div { class: "migration-notice-stat", span { "Status" } strong { "Portal Baru Siap Digunakan" } }
+                        div { class: "migration-notice-stat migration-notice-stat--green", span { "Akses" } strong { "Klik Manual oleh Pengguna" } }
+                    }
+                    div { class: "migration-notice-link-box",
+                        span { "Tautan Resmi" }
+                        a { href: PORTAL_URL, target: "_blank", rel: "noopener noreferrer", "{PORTAL_URL}" }
+                        p { "Tautan ini akan membuka website Roxwood pada domain yang baru." }
+                    }
+                    nav { class: "migration-notice-actions", aria_label: "Tautan ke website Roxwood",
+                        a { class: "ru-button ru-button--default ru-button--lg", href: PORTAL_URL, target: "_blank", rel: "noopener noreferrer", "Buka Website Baru" }
+                        a { class: "ru-button ru-button--outline ru-button--lg", href: PORTAL_URL, target: "_blank", rel: "noopener noreferrer", "Buka Link Cadangan" }
+                    }
+                    p { class: "migration-notice-footnote", "Jika website baru tidak terbuka, salin alamat domain di atas lalu buka manual di browser Anda." }
+                }
+            }
+        }
     }
 }
 
