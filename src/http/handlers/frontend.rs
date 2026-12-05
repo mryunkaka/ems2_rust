@@ -1,6 +1,5 @@
 use laravel::auth::Auth;
 use laravel::prelude::*;
-use laravel::view::View;
 
 use crate::authorization::{can_access_pharmacy_recap, can_view_medical_center_monitor};
 use crate::models::User;
@@ -130,8 +129,9 @@ pub struct PharmacySalesQuery {
     show_all: Option<String>,
 }
 
-pub async fn csrf_token() -> View {
-    view("csrf_token", ())
+pub async fn csrf_token() -> laravel::Result<Response> {
+    let token = laravel::session::csrf_token()?;
+    Ok(token.into_response())
 }
 
 pub async fn export_pharmacy_recap(
