@@ -771,7 +771,7 @@ fn LoginPage() -> Element {
                         }
                     }
                     input { name: "login_unit", r#type: "hidden", value: selected_unit() }
-                    Button { button_type: "submit", variant: ButtonVariant::Default, size: ButtonSize::Large, full_width: true, "Masuk" }
+                    Button { button_type: "submit", variant: ButtonVariant::Default, size: ButtonSize::Lg, full_width: true, "Masuk" }
                 }
                 p { class: "register-prompt", "Belum punya akun? "
                     a { href: "/register?unit={unit}", "Daftar pegawai" }
@@ -896,7 +896,7 @@ fn RegistrationPage() -> Element {
                     }
                     div { class: "registration-actions",
                         a { class: "nav-link", href: "/login?unit={unit}", "Kembali ke login" }
-                        Button { button_type: "submit", disabled: !csrf_token.read().as_ref().is_some_and(|token| token.is_ok()), size: ButtonSize::Large, "Daftar" }
+                        Button { button_type: "submit", disabled: !csrf_token.read().as_ref().is_some_and(|token| token.is_ok()), size: ButtonSize::Lg, "Daftar" }
                     }
                 }
             }
@@ -1519,7 +1519,7 @@ fn DashboardPage() -> Element {
                         }
                         form { method: "post", action: "/logout",
                             input { name: "_token", r#type: "hidden", value: "{csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default()}" }
-                            Button { button_type: "submit", variant: ButtonVariant::Outline, size: ButtonSize::Small, "Keluar" }
+                            Button { button_type: "submit", variant: ButtonVariant::Outline, size: ButtonSize::Sm, "Keluar" }
                         }
                     }
                     if let Some(cuti) = &data.cuti_info {
@@ -2222,7 +2222,7 @@ fn LeaveRequestsPage() -> Element {
                         label { class: "field", "Balasan persetujuan (minimal 20 karakter)"
                             textarea { name: "manager_approval_reply", required: true, minlength: "20", rows: "3" }
                         }
-                        Button { button_type: "submit", size: ButtonSize::Large, "Setujui cuti" }
+                        Button { button_type: "submit", size: ButtonSize::Lg, "Setujui cuti" }
                     }
                     form { class: "leave-request-form", method: "post", action: "/actions/leave-requests",
                         input { name: "_token", r#type: "hidden", value: "{token}" }
@@ -2328,7 +2328,7 @@ fn LeaveRequestsPage() -> Element {
                         label { class: "field", "Alasan OOC (Out of Character)"
                             textarea { name: "reason_ooc", required: true, rows: "3" }
                         }
-                        Button { button_type: "submit", size: ButtonSize::Large, "Ajukan cuti" }
+                        Button { button_type: "submit", size: ButtonSize::Lg, "Ajukan cuti" }
                     }
                 } else if tab == "resign" {
                     form { class: "login-form leave-request-form", method: "post", action: "/actions/leave-requests",
@@ -2342,7 +2342,7 @@ fn LeaveRequestsPage() -> Element {
                             textarea { name: "reason_ooc", required: true, rows: "3" }
                         }
                         p { class: "notice notice--warning", "Jika disetujui, akun Anda akan dinonaktifkan." }
-                        Button { button_type: "submit", variant: ButtonVariant::Warning, size: ButtonSize::Large, "Ajukan resign" }
+                        Button { button_type: "submit", variant: ButtonVariant::Warning, size: ButtonSize::Lg, "Ajukan resign" }
                     }
                 }
                 {history}
@@ -3667,7 +3667,7 @@ fn PharmacyQuizPanel(csrf_token: String) -> Element {
                                                 QuizReviewButton {
                                                     question_id: item.session_question_id,
                                                     selected: review_question() == Some(item.session_question_id),
-                                                    size: ButtonSize::Small,
+                                                    size: ButtonSize::Sm,
                                                     label: format!("Soal {}", item.question_order),
                                                     on_review: move |id| review_question.set(Some(id)),
                                                 }
@@ -3864,7 +3864,7 @@ fn MedicalCenterMonitorPage() -> Element {
                             form { method: "post", action: "/dashboard/medical_center_records_monitor.php",
                                 input { name: "_token", r#type: "hidden", value: "{csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default()}" }
                                 input { name: "action", r#type: "hidden", value: "manual_pull" }
-                                Button { button_type: "submit", disabled: !data.monitoring_available || csrf_token.read().is_none(), variant: ButtonVariant::Secondary, size: ButtonSize::Small, "Jalankan GET pull" }
+                                Button { button_type: "submit", disabled: !data.monitoring_available || csrf_token.read().is_none(), variant: ButtonVariant::Secondary, size: ButtonSize::Sm, "Jalankan GET pull" }
                             }
                         }
                         if let Some(run) = &data.latest {

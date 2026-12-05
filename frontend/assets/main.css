@@ -190,6 +190,24 @@ body {
     padding: 12px 24px;
 }
 
+.ru-button--icon {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+}
+
+.ru-button--icon-sm {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+}
+
+.ru-button--icon-xs {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+}
+
 .ru-button--full {
     width: 100%;
 }
