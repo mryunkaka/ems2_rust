@@ -370,7 +370,7 @@ Ported `GET /actions/birthday_notices.php` with the legacy authenticated respons
 
 ## Full backend test run on isolated MySQL
 
-On 2026-12-05, `cargo test --all-targets --locked --offline -- --test-threads=1` passed 205 tests across 49 test binaries, including all then-available HTTP/MySQL fixtures, on MySQL 8.0.46. Each fixture used its own local synthetic schema, in an ephemeral container bound only to `127.0.0.1` and backed by temporary storage; no source dump or EMS personal/medical data was loaded. Backend Clippy with warnings denied and the Rust-only source-policy test also passed. This suite validates the existing Rust implementation, not feature completeness; the large pending/partial inventory and browser QA gaps still prevent migration sign-off.
+On 2026-12-05 at commit `79c592b`, `cargo test --all-targets --locked --offline -- --test-threads=1` passed 206 tests across 50 test binaries on local MySQL 8.0.46. Test fixtures used 31 dedicated synthetic schemas on loopback port 43306; the restored baseline and its migration-audit clones were excluded, and no source dump or EMS personal/medical data was used. This run includes the birthday cron local-fallback/queue test and the weekly salary test. `cargo fmt --all --check`, `cargo clippy --all-targets --locked --offline -- -D warnings`, the Rust-only source-policy test, and the optimized release build also pass at this commit. These checks validate the implemented slices, not feature completeness; the remaining pending/partial inventory, browser QA gaps, and hosting verification still prevent migration sign-off.
 
 ## Applicant orphan-file cleanup helper
 
