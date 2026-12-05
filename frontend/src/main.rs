@@ -73,7 +73,9 @@ fn App() -> Element {
         "/inbox" => rsx! { InboxPage {} },
         "/hr/user-availability" | "/dashboard/user_availability.php" => rsx! { UserAvailabilityPage {} },
         "/dashboard/ai_queue_wait.php" => rsx! { AiQueueWaitPage {} },
-        "/ai/queue-monitor" => rsx! { AiUsageQueueMonitorPage {} },
+        "/ai/queue-monitor" | "/dashboard/ai_usage_monitoring.php" => {
+            rsx! { AiUsageQueueMonitorPage {} }
+        }
         "/pharmacy/recap" | "/dashboard/rekap_farmasi.php" => rsx! { PharmacyRecapPage {} },
         "/consumers" | "/dashboard/konsumen.php" => rsx! { ConsumerSalesPage {} },
         "/medical-center/attendance" | "/dashboard/laporan_absensi.php" => rsx! { AttendanceReportPage {} },

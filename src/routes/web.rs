@@ -40,7 +40,15 @@ pub fn routes(route: &mut Router) {
     route
         .get("/hr/user-availability", frontend::user_availability_page)
         .middleware(crate::http::middleware::redirect_unauthenticated);
-    route.get("/ai/queue-monitor", frontend::ai_usage_queue_monitor_page);
+    route
+        .get("/ai/queue-monitor", frontend::ai_usage_queue_monitor_page)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get(
+            "/dashboard/ai_usage_monitoring.php",
+            frontend::ai_usage_queue_monitor_page,
+        )
+        .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/dashboard/user_availability.php", frontend::user_availability_page)
         .middleware(crate::http::middleware::redirect_unauthenticated);
