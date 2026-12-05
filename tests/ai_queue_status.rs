@@ -118,5 +118,23 @@ async fn ai_queue_status_is_authenticated_owner_scoped_and_redacts_job_reference
         .await
         .assert_status(400);
     app.get("/ajax/ai_queue_status.php?job_id=100").await.assert_status(401);
+
+    let wait_page = app
+        .get("/dashboard/ai_queue_wait.php?job_id=100")
+        .acting_as(&user(42))
+        .await;
+    wait_page.assert_ok();
+    assert_eq!(
+        wait_page.header("cache-control"),
+        Some("private, no-store, max-age=0, must-revalidate")
+    );
+    assert!(wait_page.text().contains("id=\"ems2-ai-queue-job\" content=\"100\""));
+    app.get("/dashboard/ai_queue_wait.php?job_id=101")
+        .acting_as(&user(42))
+        .await
+        .assert_status(404);
+    app.get("/dashboard/ai_queue_wait.php?job_id=100")
+        .await
+        .assert_redirect_contains("/login");
     Ok(())
 }

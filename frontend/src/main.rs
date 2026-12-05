@@ -71,6 +71,7 @@ fn App() -> Element {
     match pathname.as_str() {
         "/dashboard" | "/dashboard/index.php" => rsx! { DashboardPage {} },
         "/inbox" => rsx! { InboxPage {} },
+        "/dashboard/ai_queue_wait.php" => rsx! { AiQueueWaitPage {} },
         "/pharmacy/recap" | "/dashboard/rekap_farmasi.php" => rsx! { PharmacyRecapPage {} },
         "/consumers" | "/dashboard/konsumen.php" => rsx! { ConsumerSalesPage {} },
         "/medical-center/attendance" | "/dashboard/laporan_absensi.php" => rsx! { AttendanceReportPage {} },
@@ -927,6 +928,172 @@ struct DashboardUser {
 #[serde(rename_all = "camelCase")]
 struct CutiInfo {
     message: String,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct AiQueueWaitStatus {
+    status: String,
+    feature_label: String,
+    position: Option<i64>,
+    waited_seconds: i64,
+    estimated_wait_seconds: i64,
+    job_running_seconds: i64,
+    worker_delayed: bool,
+    queue_ahead: Vec<AiQueueWaitEntry>,
+    active: Vec<AiQueueWaitEntry>,
+    result: Option<serde_json::Value>,
+    error: Option<String>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct AiQueueWaitEntry {
+    feature_label: String,
+    requester_name: String,
+    waited_seconds: Option<i64>,
+    running_seconds: Option<i64>,
+}
+
+async fn load_ai_queue_wait_status(job_id: i64) -> Result<AiQueueWaitStatus, String> {
+    let path = format!("/ajax/ai_queue_status.php?job_id={job_id}");
+    let response = Request::get(&path)
+        .send()
+        .await
+        .map_err(|_| "Koneksi status antrean terputus.".to_owned())?;
+    let status = response.status();
+    if !response.ok() {
+        let body = response.text().await.unwrap_or_default();
+        let message = serde_json::from_str::<serde_json::Value>(&body).ok().and_then(|value| {
+            value
+                .get("error")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned)
+        });
+        return Err(message.unwrap_or_else(|| match status {
+            401 => "Sesi berakhir. Masuk kembali untuk melihat status pekerjaan.".to_owned(),
+            404 => "Pekerjaan tidak ditemukan.".to_owned(),
+            _ => "Status antrean belum dapat dibaca.".to_owned(),
+        }));
+    }
+    response
+        .json::<AiQueueWaitStatus>()
+        .await
+        .map_err(|_| "Respons status antrean tidak valid.".to_owned())
+}
+
+fn format_queue_duration(seconds: i64) -> String {
+    let seconds = seconds.max(0);
+    if seconds < 60 {
+        format!("{seconds} detik")
+    } else {
+        let minutes = seconds / 60;
+        let remainder = seconds % 60;
+        if remainder == 0 {
+            format!("{minutes} menit")
+        } else {
+            format!("{minutes} menit {remainder} detik")
+        }
+    }
+}
+
+#[component]
+fn AiQueueWaitPage() -> Element {
+    let job_id = page_message("ems2-ai-queue-job")
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or_default();
+    let next_url = page_message("ems2-ai-queue-next").unwrap_or_default();
+    let mut status = use_signal(|| None::<Result<AiQueueWaitStatus, String>>);
+    let _polling = use_future(move || async move {
+        let mut delay = 1_800;
+        loop {
+            let result = load_ai_queue_wait_status(job_id).await;
+            let terminal = result
+                .as_ref()
+                .is_ok_and(|value| matches!(value.status.as_str(), "completed" | "failed"))
+                || result.as_ref().is_err_and(|error| {
+                    matches!(
+                        error.as_str(),
+                        "Sesi berakhir. Masuk kembali untuk melihat status pekerjaan."
+                            | "Sesi login telah berakhir."
+                            | "Pekerjaan tidak ditemukan."
+                    )
+                });
+            status.set(Some(result));
+            if terminal {
+                return;
+            }
+            TimeoutFuture::new(delay).await;
+            delay = (delay as f64 * 1.35).round().min(8_000.0) as u32;
+        }
+    });
+
+    let state = status.read().clone();
+    rsx! {
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page ai-queue-page",
+            section { class: "content-card ai-queue-card",
+                p { class: "login-eyebrow", "ANTREAN AI ROXWOOD" }
+                h1 { "Permintaan Anda sedang diproses" }
+                match state {
+                    None => rsx! { p { class: "content-copy", role: "status", "Menghubungkan ke antrean…" } },
+                    Some(Err(error)) => rsx! { p { class: "notice notice--error", role: "alert", "{error}" } },
+                    Some(Ok(job)) => rsx! {
+                        p { class: "content-copy", strong { "{job.feature_label}" } }
+                        match job.status.as_str() {
+                            "queued" => rsx! {
+                                p { class: "ai-queue-state", role: "status", "Menunggu giliran di antrean…" }
+                                if let Some(position) = job.position {
+                                    p { class: "content-copy", "Posisi antrean: {position}" }
+                                }
+                                p { class: "content-copy", "Sudah menunggu {format_queue_duration(job.waited_seconds)}. Perkiraan mulai: {format_queue_duration(job.estimated_wait_seconds)}." }
+                            },
+                            "running" => rsx! {
+                                p { class: "ai-queue-state", role: "status", "Model AI sedang bekerja…" }
+                                p { class: "content-copy", "Sedang diproses selama {format_queue_duration(job.job_running_seconds)}." }
+                            },
+                            "completed" => rsx! {
+                                p { class: "notice notice--success", role: "status", "Permintaan selesai." }
+                                if !next_url.is_empty() {
+                                    a { class: "nav-link", href: "{next_url}", "Lanjut ke halaman tujuan" }
+                                }
+                                if let Some(result) = &job.result {
+                                    pre { class: "ai-queue-result", "{serde_json::to_string_pretty(result).unwrap_or_default()}" }
+                                }
+                            },
+                            "failed" => {
+                                let message = job
+                                    .error
+                                    .as_deref()
+                                    .unwrap_or("Permintaan tidak berhasil. Silakan coba kembali nanti.");
+                                rsx! { p { class: "notice notice--error", role: "alert", "{message}" } }
+                            },
+                            _ => rsx! { p { class: "content-copy", "Memeriksa status antrean…" } },
+                        }
+                        if job.worker_delayed {
+                            p { class: "notice notice--warning", role: "status", "Worker Rust belum memproses antrean lebih dari satu menit. Periksa konfigurasi scheduler dan log worker." }
+                        }
+                        if !job.active.is_empty() || !job.queue_ahead.is_empty() {
+                            section { class: "ai-queue-active",
+                                if !job.active.is_empty() {
+                                    h2 { "Penggunaan AI saat ini" }
+                                    ul { for item in job.active.iter() {
+                                        li { "{item.requester_name} — {item.feature_label} (berjalan {format_queue_duration(item.running_seconds.unwrap_or_default())})" }
+                                    } }
+                                }
+                                if !job.queue_ahead.is_empty() {
+                                    h2 { "Menunggu sebelum Anda" }
+                                    ul { for item in job.queue_ahead.iter() {
+                                        li { "{item.requester_name} — {item.feature_label} (menunggu {format_queue_duration(item.waited_seconds.unwrap_or_default())})" }
+                                    } }
+                                }
+                            }
+                        }
+                    },
+                }
+                a { class: "nav-link", href: "/dashboard", "Kembali ke dashboard" }
+                p { class: "content-copy", "Status diperbarui otomatis. Halaman dapat dibiarkan terbuka." }
+            }
+        }
+    }
 }
 
 #[component]

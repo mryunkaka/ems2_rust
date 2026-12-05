@@ -1053,6 +1053,14 @@ body {
 .inbox-shared-message .card { padding: 12px; border: 1px solid #dbe4ed; border-radius: 12px; background: #fff; overflow-wrap: anywhere; }
 .inbox-shared-message iframe { max-width: 100%; }
 .inbox-personal-message { white-space: pre-wrap; overflow-wrap: anywhere; color: #334155; }
+.ai-queue-page { max-width: 760px; }
+.ai-queue-card { display: grid; gap: 14px; }
+.ai-queue-card h1 { margin: 0; }
+.ai-queue-state { color: #0b8061; font-size: 1.08rem; font-weight: 750; }
+.ai-queue-active { display: grid; gap: 10px; padding: 16px; border: 1px solid #dbe4ed; border-radius: 14px; background: #f8fafc; }
+.ai-queue-active h2 { margin: 0; font-size: 1rem; }
+.ai-queue-active ul { display: grid; gap: 7px; margin: 0; padding-left: 20px; color: #475569; }
+.ai-queue-result { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 16px; border-radius: 12px; color: #dff7ef; background: #102a2a; }
 
 @media (max-width: 600px) {
     .inbox-summary { align-items: stretch; }

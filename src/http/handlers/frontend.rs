@@ -262,6 +262,54 @@ pub async fn inbox_page(auth: Auth<User>, session: Session) -> laravel::Result<R
     Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
 }
 
+#[laravel::query]
+pub struct AiQueueWaitQuery {
+    job_id: Option<String>,
+}
+
+#[derive(laravel::db::FromRow)]
+struct OwnedAiQueueJob {
+    id: i64,
+}
+
+pub async fn ai_queue_wait_page(
+    auth: Auth<User>,
+    Query(query): Query<AiQueueWaitQuery>,
+    session: Session,
+) -> laravel::Result<Response> {
+    let Some(user) = auth.user().await? else {
+        return Ok(Redirect::to("/login").into_response());
+    };
+    let Some(job_id) = query
+        .job_id
+        .and_then(|value| value.parse::<i64>().ok())
+        .filter(|id| *id > 0)
+    else {
+        return Ok(Response::new("Pekerjaan tidak ditemukan.").with_status(404));
+    };
+    let owner_id = user.id;
+    let job = laravel::db::query!(
+        "SELECT id FROM system_ai_request_queue WHERE id = {job_id} AND requester_id = {owner_id} LIMIT 1"
+    )
+    .select_one_as::<OwnedAiQueueJob>()
+    .await?;
+    if job.as_ref().is_none_or(|job| job.id != job_id) {
+        return Ok(Response::new("Pekerjaan tidak ditemukan.").with_status(404));
+    }
+
+    let next_key = format!("ai_queue_return_{job_id}");
+    let next_url: Option<String> = session.get(&next_key);
+    session.forget(&next_key);
+    let metadata = [
+        ("ems2-ai-queue-job", job_id.to_string()),
+        ("ems2-ai-queue-next", next_url.unwrap_or_default()),
+    ];
+    Ok(shell_with_metadata(None, None, None, &metadata)
+        .into_response()
+        .with_header("cache-control", "private, no-store, max-age=0, must-revalidate")
+        .with_header("pragma", "no-cache"))
+}
+
 pub async fn registration(session: Session) -> laravel::view::Html {
     shell(session.get("error"), session.get("success"), None)
 }
@@ -1178,6 +1226,15 @@ fn can_access_farmasi_settings(division: &str) -> bool {
 }
 
 pub(crate) fn shell(error: Option<String>, success: Option<String>, status: Option<String>) -> laravel::view::Html {
+    shell_with_metadata(error, success, status, &[])
+}
+
+fn shell_with_metadata(
+    error: Option<String>,
+    success: Option<String>,
+    status: Option<String>,
+    extra: &[(&str, String)],
+) -> laravel::view::Html {
     let document = std::fs::read_to_string("public/dioxus/index.html")
         .unwrap_or_else(|_| "EMS2 frontend belum dibangun. Jalankan skrip build frontend terlebih dahulu.".to_owned());
     let mut metadata = String::new();
@@ -1189,6 +1246,9 @@ pub(crate) fn shell(error: Option<String>, success: Option<String>, status: Opti
         if let Some(value) = value {
             metadata.push_str(&format!("<meta id=\"{id}\" content=\"{}\">", escape_attribute(&value)));
         }
+    }
+    for (id, value) in extra {
+        metadata.push_str(&format!("<meta id=\"{id}\" content=\"{}\">", escape_attribute(value)));
     }
     let document = document.replacen("</head>", &format!("{metadata}</head>"), 1);
     laravel::view::Html::raw(document)
