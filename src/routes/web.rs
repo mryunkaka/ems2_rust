@@ -203,7 +203,9 @@ pub fn routes(route: &mut Router) {
     route.get("/ajax/ai_usage_monitoring.php", ai_usage_monitoring::index);
     route
         .get("/ajax/generate_surat_code.php", surat_code::generate)
-        .middleware(Throttle::per_minute(10).bucket("surat-code"))
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post("/ajax/generate_surat_code.php", surat_code::generate_post)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/ajax/search_dpjp.php", search_dpjp::search)

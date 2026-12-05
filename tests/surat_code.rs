@@ -81,6 +81,17 @@ async fn code_generation_preserves_sequences_prefixes_references_and_access(app:
     assert_eq!(incoming.json()["success"], true);
     assert!(incoming.json()["code"].as_str().unwrap().starts_with("006/SM-MHS/RH/"));
 
+    let incoming_post = app
+        .post("/ajax/generate_surat_code.php")
+        .acting_as(&user("Manager", "Medis"))
+        .form([
+            ("type", "incoming"),
+            ("institution_name", "Ministry of Health and Safety"),
+        ])
+        .await;
+    incoming_post.assert_ok();
+    assert_eq!(incoming_post.json()["code"], incoming.json()["code"]);
+
     let minutes = app
         .get("/ajax/generate_surat_code.php?type=minutes&date=2026-12-05&outgoing_letter_id=88")
         .acting_as(&user("Staff", "Secretary"))

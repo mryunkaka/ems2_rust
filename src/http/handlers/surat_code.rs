@@ -1,4 +1,5 @@
 use laravel::prelude::*;
+use laravel::validation::ValidRequest;
 use serde::Serialize;
 use time::{Date, format_description};
 
@@ -16,6 +17,65 @@ pub struct GenerateSuratCodeQuery {
     letter_direction: Option<String>,
     file_category: Option<String>,
     mode: Option<String>,
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct GenerateSuratCodeInput {
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    institution_name: Option<String>,
+    counterparty_name: Option<String>,
+    date: Option<String>,
+    incoming_letter_id: Option<i64>,
+    outgoing_letter_id: Option<i64>,
+    letter_direction: Option<String>,
+    file_category: Option<String>,
+    mode: Option<String>,
+}
+
+struct GenerateCodeParams {
+    kind: Option<String>,
+    institution_name: Option<String>,
+    counterparty_name: Option<String>,
+    date: Option<String>,
+    incoming_letter_id: Option<i64>,
+    outgoing_letter_id: Option<i64>,
+    letter_direction: Option<String>,
+    file_category: Option<String>,
+    mode: Option<String>,
+}
+
+impl From<GenerateSuratCodeQuery> for GenerateCodeParams {
+    fn from(query: GenerateSuratCodeQuery) -> Self {
+        Self {
+            kind: query.kind,
+            institution_name: query.institution_name,
+            counterparty_name: query.counterparty_name,
+            date: query.date,
+            incoming_letter_id: query.incoming_letter_id,
+            outgoing_letter_id: query.outgoing_letter_id,
+            letter_direction: query.letter_direction,
+            file_category: query.file_category,
+            mode: query.mode,
+        }
+    }
+}
+
+impl From<GenerateSuratCodeInput> for GenerateCodeParams {
+    fn from(input: GenerateSuratCodeInput) -> Self {
+        Self {
+            kind: input.kind,
+            institution_name: input.institution_name,
+            counterparty_name: input.counterparty_name,
+            date: input.date,
+            incoming_letter_id: input.incoming_letter_id,
+            outgoing_letter_id: input.outgoing_letter_id,
+            letter_direction: input.letter_direction,
+            file_category: input.file_category,
+            mode: input.mode,
+        }
+    }
 }
 
 #[derive(laravel::db::FromRow)]
@@ -48,7 +108,7 @@ enum CodeKind {
 }
 
 impl CodeKind {
-    fn parse(query: &GenerateSuratCodeQuery) -> Result<Self, &'static str> {
+    fn parse(query: &GenerateCodeParams) -> Result<Self, &'static str> {
         match query
             .kind
             .as_deref()
@@ -121,6 +181,18 @@ pub async fn generate(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<GenerateSuratCodeQuery>,
 ) -> Response {
+    generate_code(user, query.into()).await
+}
+
+pub async fn generate_post(
+    Authenticated(user): Authenticated<User>,
+    input: ValidRequest<GenerateSuratCodeInput>,
+) -> Response {
+    let (input, _) = input.into_parts();
+    generate_code(user, input.into()).await
+}
+
+async fn generate_code(user: User, query: GenerateCodeParams) -> Response {
     if !can_generate_surat_code(&user) {
         return code_error(403, "Akses ditolak.");
     }
@@ -364,12 +436,12 @@ fn code_error(status: u16, message: &'static str) -> Response {
 #[cfg(test)]
 mod tests {
     use super::{
-        CodeKind, GenerateSuratCodeQuery, institution_abbreviation, month_to_roman, next_sequence, parse_code_date,
+        CodeKind, GenerateCodeParams, institution_abbreviation, month_to_roman, next_sequence, parse_code_date,
     };
 
     #[test]
     fn maps_legacy_types_prefixes_and_categories() {
-        let query = |kind: &str, direction: Option<&str>, category: Option<&str>| GenerateSuratCodeQuery {
+        let query = |kind: &str, direction: Option<&str>, category: Option<&str>| GenerateCodeParams {
             kind: Some(kind.to_owned()),
             letter_direction: direction.map(str::to_owned),
             file_category: category.map(str::to_owned),
