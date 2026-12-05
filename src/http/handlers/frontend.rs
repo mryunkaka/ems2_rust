@@ -408,6 +408,29 @@ pub async fn pharmacy_recap(auth: Auth<User>, session: Session) -> laravel::Resu
     Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
 }
 
+pub async fn salary_recap_page(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
+    let Some(user) = auth.user().await? else {
+        return Ok(Redirect::to("/login").into_response());
+    };
+    let unit = if user.can_view_all_units.unwrap_or(false) {
+        session
+            .get::<String>("ems_active_unit")
+            .map(|unit| crate::http::handlers::auth::normalize_unit(&unit))
+            .unwrap_or_else(|| {
+                crate::http::handlers::auth::normalize_unit(user.unit_code.as_deref().unwrap_or("roxwood"))
+            })
+    } else {
+        crate::http::handlers::auth::normalize_unit(user.unit_code.as_deref().unwrap_or("roxwood"))
+    };
+    if crate::http::handlers::auth::normalize_position(user.position.as_deref()) == "trainee"
+        || (!user.can_view_all_units.unwrap_or(false)
+            && !crate::http::handlers::salary::page_access_allowed(&user, unit))
+    {
+        return Ok(Redirect::to("/dashboard").into_response());
+    }
+    Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
+}
+
 pub async fn consumer_sales_page(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
     let Some(user) = auth.user().await? else {
         return Ok(Redirect::to("/login").into_response());
@@ -440,6 +463,17 @@ pub async fn dashboard_data(
         } else {
             unit
         }) == "roxwood";
+    let salary_unit = if user.can_view_all_units.unwrap_or(false) {
+        session
+            .get::<String>("ems_active_unit")
+            .map(|unit| crate::http::handlers::auth::normalize_unit(&unit))
+            .unwrap_or(unit)
+    } else {
+        unit
+    };
+    let can_view_salary = crate::http::handlers::auth::normalize_position(user.position.as_deref()) != "trainee"
+        && (user.can_view_all_units.unwrap_or(false)
+            || crate::http::handlers::salary::page_access_allowed(&user, salary_unit));
     let can_view_ai_queue_monitor = crate::authorization::is_programmer_roxwood(Some(&user.full_name));
     let can_view_private_patients = crate::http::handlers::forensic_private_patients::can_view_page(&user).await;
     let can_view_forensic_visum = crate::http::handlers::forensic_visum::can_view_page(&user).await;
@@ -458,6 +492,7 @@ pub async fn dashboard_data(
         "canViewMedicalCenterMonitor": can_view_monitor,
         "canViewPharmacyRecap": can_view_pharmacy_recap && !on_cuti,
         "canViewAttendanceReport": can_view_attendance_report,
+        "canViewSalary": can_view_salary,
         "canViewAiQueueMonitor": can_view_ai_queue_monitor,
         "canManageForensicAccess": crate::http::handlers::forensic_access::can_manage_access(&user),
         "canViewPrivatePatients": can_view_private_patients,

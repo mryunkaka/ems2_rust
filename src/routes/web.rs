@@ -8,8 +8,8 @@ use crate::http::handlers::{
     cooperation_member_status, deployment_status, document_search, forensic_access, forensic_archive,
     forensic_private_patients, forensic_visum, frontend, heartbeat, inbox, leave_requests, medical_center_pulls,
     medical_service_preview, pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales, private_medical_search,
-    profile_documents, push_subscriptions, registration, search_dpjp, search_medic, search_user_rh, secure_files,
-    surat_code, training_availability,
+    profile_documents, push_subscriptions, registration, salary, search_dpjp, search_medic, search_user_rh,
+    secure_files, surat_code, training_availability,
 };
 
 pub fn routes(route: &mut Router) {
@@ -394,6 +394,9 @@ pub fn routes(route: &mut Router) {
         .get("/api/ui/dashboard", frontend::dashboard_data)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
+        .get("/api/ui/salary", salary::index)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
         .get("/api/ui/pharmacy-sales", frontend::pharmacy_sales)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
@@ -427,6 +430,12 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/dashboard/rekap_farmasi.php", frontend::pharmacy_recap)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/dashboard/gaji.php", frontend::salary_recap_page)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/salary/recap", frontend::salary_recap_page)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/dashboard/konsumen.php", frontend::consumer_sales_page)

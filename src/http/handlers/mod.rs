@@ -31,6 +31,7 @@ pub mod private_medical_search;
 pub mod profile_documents;
 pub mod push_subscriptions;
 pub mod registration;
+pub mod salary;
 pub mod search_dpjp;
 pub mod search_medic;
 pub mod search_user_rh;

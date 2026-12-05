@@ -97,6 +97,7 @@ fn App() -> Element {
             rsx! { MedicalCenterMonitorPage {} }
         }
         "/medical-services/preview" => rsx! { MedicalServicePreviewPage {} },
+        "/dashboard/gaji.php" | "/salary/recap" => rsx! { SalaryRecapPage {} },
         "/hr/leave-requests" | "/dashboard/pengajuan_cuti_resign.php" => rsx! { LeaveRequestsPage {} },
         "/hr/leave-tracking" | "/dashboard/tracking_cuti_resign.php" => rsx! { LeaveTrackingPage {} },
         "/hr/leave-history" | "/dashboard/history_cuti_resign.php" => rsx! { LeaveHistoryPage {} },
@@ -383,6 +384,21 @@ async fn load_attendance() -> Result<AttendanceData, String> {
         .json::<AttendanceData>()
         .await
         .map_err(|_| "Data absensi belum dapat dimuat.".to_owned())
+}
+
+async fn load_salary() -> Result<SalaryData, String> {
+    let query = current_search();
+    let response = Request::get(&format!("/api/ui/salary{query}"))
+        .send()
+        .await
+        .map_err(|_| "Koneksi ke server rekap gaji gagal.".to_owned())?;
+    if !response.ok() {
+        return Err("Data gaji belum dapat dimuat.".to_owned());
+    }
+    response
+        .json::<SalaryData>()
+        .await
+        .map_err(|_| "Data rekap gaji tidak valid.".to_owned())
 }
 
 async fn post_json_dynamic<T: DeserializeOwned>(
@@ -1251,6 +1267,7 @@ struct DashboardData {
     user: DashboardUser,
     can_view_medical_center_monitor: bool,
     can_view_pharmacy_recap: bool,
+    can_view_salary: bool,
     can_view_attendance_report: bool,
     can_view_ai_queue_monitor: bool,
     can_manage_forensic_access: bool,
@@ -2295,6 +2312,12 @@ fn DashboardPage() -> Element {
                             a { class: "nav-link", href: "/consumers", "Data Konsumen" }
                         }
                     }
+                    if data.can_view_salary {
+                        nav { class: "dashboard-nav", "aria-label": "Keuangan",
+                            h2 { "Keuangan" }
+                            a { class: "nav-link", href: "/salary/recap", "Rekap Gaji" }
+                        }
+                    }
                     nav { class: "dashboard-nav", "aria-label": "Sumber daya manusia",
                         h2 { "Sumber daya manusia" }
                         a { class: "nav-link", href: "/hr/leave-requests", "Pengajuan cuti dan resign" }
@@ -2358,6 +2381,148 @@ struct AttendanceStaff {
 struct AttendanceAward {
     month: String,
     rank: i32,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct SalaryData {
+    unit: String,
+    range: String,
+    from: String,
+    to: String,
+    is_staff: bool,
+    can_view_all_units: bool,
+    summary: Option<SalarySummary>,
+    rows: Vec<SalaryRow>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct SalarySummary {
+    total_medics: i64,
+    total_transactions: i64,
+    total_items: i64,
+    total_revenue: i64,
+    total_bonus: i64,
+    total_paid_bonus: i64,
+    remaining_bonus: i64,
+    paid_percent: i64,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct SalaryRow {
+    id: i64,
+    medic_user_id: Option<i64>,
+    medic_name: String,
+    medic_position: Option<String>,
+    period_start: String,
+    period_end: String,
+    total_transactions: i64,
+    total_items: i64,
+    total_revenue: i64,
+    bonus: i64,
+    status: String,
+    paid_by: Option<String>,
+    paid_at: Option<String>,
+}
+
+#[component]
+fn SalaryRecapPage() -> Element {
+    let data = use_resource(load_salary);
+    let selected_range = search_value("range").unwrap_or_else(|| "week3".to_owned());
+    let from = search_value("from").unwrap_or_default();
+    let to = search_value("to").unwrap_or_default();
+    let selected_unit = search_value("unit").unwrap_or_default();
+
+    match data.read().as_ref() {
+        None => rsx! { main { class: "content-page", p { "Memuat rekap gaji…" } } },
+        Some(Err(error)) => rsx! {
+            document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+            main { class: "content-page", section { class: "content-card",
+                h1 { "Rekap Gaji Mingguan" }
+                p { class: "notice notice--error", role: "alert", "{error}" }
+                a { class: "nav-link", href: "/dashboard", "Kembali ke dashboard" }
+            } }
+        },
+        Some(Ok(data)) => rsx! {
+            document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+            main { class: "content-page",
+                section { class: "content-card salary-recap-page",
+                    header { class: "content-header",
+                        div {
+                            p { class: "login-eyebrow", "KEUANGAN • {data.unit}" }
+                            h1 { "Rekap Gaji Mingguan" }
+                            p { class: "content-copy", "Periode {data.from} — {data.to}" }
+                        }
+                        a { class: "nav-link", href: "/dashboard", "Kembali" }
+                    }
+                    if !data.is_staff {
+                        form { method: "get", action: "/salary/recap", class: "salary-filter",
+                            label { class: "field", "Periode"
+                                select { name: "range",
+                                    option { value: "week1", selected: selected_range == "week1", "3 minggu lalu" }
+                                    option { value: "week2", selected: selected_range == "week2", "2 minggu lalu" }
+                                    option { value: "week3", selected: selected_range == "week3", "Minggu lalu" }
+                                    option { value: "week4", selected: selected_range == "week4", "Minggu ini" }
+                                    option { value: "custom", selected: selected_range == "custom", "Rentang khusus" }
+                                }
+                            }
+                            if selected_range == "custom" {
+                                label { class: "field", "Tanggal awal", input { r#type: "date", name: "from", value: "{from}" } }
+                                label { class: "field", "Tanggal akhir", input { r#type: "date", name: "to", value: "{to}" } }
+                            }
+                            if data.can_view_all_units {
+                                label { class: "field", "Unit"
+                                    select { name: "unit",
+                                        option { value: "roxwood", selected: selected_unit != "alta", "Roxwood" }
+                                        option { value: "alta", selected: selected_unit == "alta", "Alta" }
+                                    }
+                                }
+                            }
+                            Button { button_type: "submit", variant: ButtonVariant::Default, "Terapkan" }
+                        }
+                    }
+                    if let Some(summary) = &data.summary {
+                        div { class: "data-grid data-grid--three salary-summary-grid",
+                            DashboardValue { label: "Total bonus 40%", value: format!("$ {}", summary.total_bonus) }
+                            DashboardValue { label: "Sudah dibayarkan", value: format!("$ {}", summary.total_paid_bonus) }
+                            DashboardValue { label: "Sisa bonus", value: format!("$ {}", summary.remaining_bonus) }
+                            DashboardValue { label: "Medis", value: summary.total_medics.to_string() }
+                            DashboardValue { label: "Transaksi", value: summary.total_transactions.to_string() }
+                            DashboardValue { label: "Total item", value: summary.total_items.to_string() }
+                            DashboardValue { label: "Total pemasukan", value: format!("$ {}", summary.total_revenue) }
+                            DashboardValue { label: "Progres pembayaran", value: format!("{}%", summary.paid_percent) }
+                        }
+                    } else {
+                        p { class: "content-copy", "Menampilkan riwayat gaji Anda untuk seluruh periode." }
+                    }
+                    div { class: "table-wrapper",
+                        table { class: "table-custom salary-table",
+                            thead { tr {
+                                th { "Nama" } th { "Jabatan" } th { "Periode" } th { "Bonus" } th { "Status" } th { "Dibayar oleh" } th { "Waktu pembayaran" }
+                            } }
+                            tbody {
+                                for row in &data.rows {
+                                    tr { key: "{row.id}",
+                                        td { "{row.medic_name}" }
+                                        td { "{row.medic_position.as_deref().unwrap_or(\"-\")}" }
+                                        td { "{row.period_start} — {row.period_end}" }
+                                        td { "$ {row.bonus}" }
+                                        td { if row.status == "paid" { "Dibayar" } else { "Pending" } }
+                                        td { "{row.paid_by.as_deref().unwrap_or(\"-\")}" }
+                                        td { "{row.paid_at.as_deref().unwrap_or(\"-\")}" }
+                                    }
+                                }
+                                if data.rows.is_empty() { tr { td { colspan: "7", "Belum ada data gaji untuk periode ini." } } }
+                            }
+                        }
+                    }
+                    p { class: "content-copy", "Total {data.rows.len()} data gaji. Jam duty tidak tersedia di tampilan Rust ini." }
+                }
+            }
+        },
+    }
 }
 
 #[component]
