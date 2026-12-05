@@ -16,6 +16,11 @@ struct FileScope {
     division_scope: Option<String>,
 }
 
+#[derive(laravel::db::FromRow)]
+struct AvailableColumn {
+    column_name: String,
+}
+
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<SecureFileQuery>,
@@ -49,6 +54,8 @@ pub async fn show(
         disciplinary_attachment_allowed(relative, user.id, &division, DisciplinaryAttachment::Case).await?
     } else if relative.starts_with("storage/disciplinary/warning_letters/") {
         disciplinary_attachment_allowed(relative, user.id, &division, DisciplinaryAttachment::WarningLetter).await?
+    } else if relative.starts_with("storage/user_docs/") {
+        user_document_allowed(relative, user.id, staff).await?
     } else if relative.starts_with("storage/applicants/") {
         !staff
             && table_exists("applicant_documents").await?
@@ -159,6 +166,108 @@ async fn table_exists(table: &str) -> laravel::Result<bool> {
     let count: i64 = db::query!("SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = {table}")
         .scalar().await?.unwrap_or_default();
     Ok(count > 0)
+}
+
+async fn user_document_allowed(path: &str, user_id: i64, staff: bool) -> laravel::Result<bool> {
+    if !table_exists("user_rh").await? {
+        return Ok(false);
+    }
+    let document_columns = [
+        "file_ktp",
+        "file_sim",
+        "file_kta",
+        "file_skb",
+        "file_kontrak_kerja",
+        "sertifikat_heli",
+        "sertifikat_operasi",
+        "sertifikat_operasi_plastik",
+        "sertifikat_operasi_kecil",
+        "sertifikat_operasi_besar",
+        "sertifikat_class_co_asst",
+        "sertifikat_class_paramedic",
+    ];
+    let available_columns: Vec<AvailableColumn> = db::query!("SELECT column_name AS column_name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'user_rh' AND column_name IN ('file_ktp', 'file_sim', 'file_kta', 'file_skb', 'file_kontrak_kerja', 'sertifikat_heli', 'sertifikat_operasi', 'sertifikat_operasi_plastik', 'sertifikat_operasi_kecil', 'sertifikat_operasi_besar', 'sertifikat_class_co_asst', 'sertifikat_class_paramedic', 'dokumen_lainnya')")
+        .select_as().await?;
+    let available_columns: Vec<String> = available_columns.into_iter().map(|column| column.column_name).collect();
+    let mut owner_id: Option<i64> = None;
+    for column in document_columns {
+        if !available_columns.iter().any(|available| available == column) {
+            continue;
+        }
+        owner_id = match column {
+            "file_ktp" => {
+                db::query!("SELECT id FROM user_rh WHERE file_ktp = {path} LIMIT 1")
+                    .scalar()
+                    .await?
+            }
+            "file_sim" => {
+                db::query!("SELECT id FROM user_rh WHERE file_sim = {path} LIMIT 1")
+                    .scalar()
+                    .await?
+            }
+            "file_kta" => {
+                db::query!("SELECT id FROM user_rh WHERE file_kta = {path} LIMIT 1")
+                    .scalar()
+                    .await?
+            }
+            "file_skb" => {
+                db::query!("SELECT id FROM user_rh WHERE file_skb = {path} LIMIT 1")
+                    .scalar()
+                    .await?
+            }
+            "file_kontrak_kerja" => {
+                db::query!("SELECT id FROM user_rh WHERE file_kontrak_kerja = {path} LIMIT 1")
+                    .scalar()
+                    .await?
+            }
+            "sertifikat_heli" => {
+                db::query!("SELECT id FROM user_rh WHERE sertifikat_heli = {path} LIMIT 1")
+                    .scalar()
+                    .await?
+            }
+            "sertifikat_operasi" => {
+                db::query!("SELECT id FROM user_rh WHERE sertifikat_operasi = {path} LIMIT 1")
+                    .scalar()
+                    .await?
+            }
+            "sertifikat_operasi_plastik" => {
+                db::query!("SELECT id FROM user_rh WHERE sertifikat_operasi_plastik = {path} LIMIT 1")
+                    .scalar()
+                    .await?
+            }
+            "sertifikat_operasi_kecil" => {
+                db::query!("SELECT id FROM user_rh WHERE sertifikat_operasi_kecil = {path} LIMIT 1")
+                    .scalar()
+                    .await?
+            }
+            "sertifikat_operasi_besar" => {
+                db::query!("SELECT id FROM user_rh WHERE sertifikat_operasi_besar = {path} LIMIT 1")
+                    .scalar()
+                    .await?
+            }
+            "sertifikat_class_co_asst" => {
+                db::query!("SELECT id FROM user_rh WHERE sertifikat_class_co_asst = {path} LIMIT 1")
+                    .scalar()
+                    .await?
+            }
+            "sertifikat_class_paramedic" => {
+                db::query!("SELECT id FROM user_rh WHERE sertifikat_class_paramedic = {path} LIMIT 1")
+                    .scalar()
+                    .await?
+            }
+            _ => None,
+        };
+        if owner_id.is_some() {
+            break;
+        }
+    }
+    if owner_id.is_none() && available_columns.iter().any(|available| available == "dokumen_lainnya") {
+        let search = format!("%{path}%");
+        owner_id = db::query!("SELECT id FROM user_rh WHERE COALESCE(dokumen_lainnya, '') LIKE {search} LIMIT 1")
+            .scalar()
+            .await?;
+    }
+    Ok(owner_id.is_some_and(|owner_id| owner_id > 0 && (!staff || owner_id == user_id)))
 }
 
 #[derive(Clone, Copy)]
