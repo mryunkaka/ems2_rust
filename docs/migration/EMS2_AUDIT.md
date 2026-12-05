@@ -279,6 +279,10 @@ The legacy `actions/get_activities.php` source is now mapped to authenticated Ru
 
 Release verification for this slice: `cargo build --locked --offline --release` passed. The new release binary started with synthetic testing configuration on loopback port 18085; unauthenticated pharmacy and activity-feed routes both redirected to `/login`, and `/dioxus/index.html` returned HTTP 200. The server was stopped after the smoke check. This does not verify authenticated DB-backed activity queries or visual rendering.
 
+## Available training manager search
+
+`GET /ajax/search_available_managers.php` is ported to Rust. It checks both availability tables before searching, returns `[]` for unavailable tables or queries shorter than two Unicode characters, and returns at most ten active online non-Staff users matching name, position, or division within the normalized requested unit. Role, position, and division labels follow the legacy helper mappings. The endpoint requires authentication and applies the atomic 20-per-60-second caller/IP limit with the legacy JSON message, `retry_after`, and `Retry-After` header. Synthetic MySQL HTTP tests verify query behavior, Roxwood/Alta unit aliases, labels, and limiter boundaries/isolation. Browser caller QA remains pending.
+
 ## Staff directory search
 
 `GET /ajax/search_user_rh.php` is implemented as a Rust handler with the legacy empty-array response for queries shorter than two bytes, exact doctor/assistant position allowlists, active-user filtering, alphabetical ordering, ten-result cap, and normalized position/division labels. It returns only the legacy directory fields and requires an authenticated session. Its 20-per-60-second limiter is atomic and keyed by user plus requester IP; rate-limit responses preserve the legacy message and include `retry_after` and `Retry-After`. Synthetic MySQL HTTP coverage exercises filters, inactive exclusion, response fields, and limiter boundary/isolation. The legacy PHP source has no routing migration dependency beyond its endpoint contract; caller-by-caller browser QA remains open.

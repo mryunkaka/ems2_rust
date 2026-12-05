@@ -198,3 +198,68 @@ async fn online_roster_is_limited_to_the_callers_effective_unit(app: Application
     assert!(!online_ids.contains(&31));
     Ok(())
 }
+
+#[laravel::test(app = availability_test_app)]
+async fn available_manager_search_matches_online_unit_scope_and_rate_limit(app: Application) -> laravel::Result<()> {
+    let _lock = TEST_DATABASE_LOCK.lock().await;
+    create_fixture().await?;
+
+    let empty = app
+        .get("/ajax/search_available_managers.php?q=é")
+        .acting_as(&trainee())
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(empty, json!([]));
+
+    let roxwood = app
+        .get("/ajax/search_available_managers.php?q=synthetic")
+        .acting_as(&trainee())
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(roxwood.as_array().map(Vec::len), Some(1));
+    assert_eq!(roxwood[0]["id"], 30);
+    assert_eq!(roxwood[0]["role"], "Head Manager");
+    assert_eq!(roxwood[0]["position"], "Manager");
+
+    let alta = app
+        .get("/ajax/search_available_managers.php?q=synthetic&unit_code=rs_alta")
+        .acting_as(&trainee())
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(alta.as_array().map(Vec::len), Some(1));
+    assert_eq!(alta[0]["id"], 31);
+
+    for _ in 0..19 {
+        app.get("/ajax/search_available_managers.php?q=x")
+            .acting_as(&trainee())
+            .with_ip([127, 0, 0, 9])
+            .await
+            .assert_ok();
+    }
+    app.get("/ajax/search_available_managers.php?q=x")
+        .acting_as(&trainee())
+        .with_ip([127, 0, 0, 9])
+        .await
+        .assert_ok();
+    let blocked = app
+        .get("/ajax/search_available_managers.php?q=x")
+        .acting_as(&trainee())
+        .with_ip([127, 0, 0, 9])
+        .await;
+    assert_eq!(blocked.status(), 429);
+    let retry_after = blocked.header("retry-after").expect("429 includes Retry-After");
+    assert!(retry_after.parse::<u64>().unwrap_or_default() > 0);
+    let payload = blocked.json();
+    assert_eq!(payload["message"], "Pencarian terlalu sering. Coba lagi nanti.");
+    assert!(payload["retry_after"].as_u64().is_some_and(|seconds| seconds > 0));
+    app.get("/ajax/search_available_managers.php?q=x")
+        .acting_as(&trainee())
+        .with_ip([127, 0, 0, 10])
+        .await
+        .assert_ok();
+
+    Ok(())
+}

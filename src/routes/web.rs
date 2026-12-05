@@ -46,6 +46,10 @@ pub fn routes(route: &mut Router) {
     route
         .get("/api/ui/user-availability", training_availability::index)
         .middleware(crate::http::middleware::redirect_unauthenticated);
+    route.get(
+        "/ajax/search_available_managers.php",
+        training_availability::search_available_managers,
+    );
     route
         .post("/api/ui/user-availability", training_availability::store)
         .middleware(PreventRequestForgery::new())

@@ -1,6 +1,8 @@
 use laravel::prelude::*;
+use laravel::rate_limit::{self, Limit};
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::time::Duration;
 
 use crate::models::User;
 
@@ -44,6 +46,184 @@ struct OnlineCandidate {
     id: i64,
     batch: Option<i64>,
     jenis_kelamin: Option<String>,
+}
+
+#[laravel::query]
+pub struct AvailableManagerQuery {
+    q: Option<String>,
+    unit_code: Option<String>,
+}
+
+#[derive(laravel::db::FromRow, Serialize)]
+struct AvailableManager {
+    id: i64,
+    full_name: String,
+    role: String,
+    position: Option<String>,
+    division: Option<String>,
+    batch: Option<i64>,
+}
+
+pub async fn search_available_managers(
+    auth: laravel::auth::Auth<User>,
+    Query(query): Query<AvailableManagerQuery>,
+    request: Request,
+) -> Response {
+    let Ok(Some(user)) = auth.user().await else {
+        return Json(serde_json::json!({
+            "success": false,
+            "message": "Unauthorized",
+        }))
+        .into_response()
+        .with_status(StatusCode::UNAUTHORIZED);
+    };
+
+    let key = format!(
+        "ems2:request:search_available_managers:user:{}:ip:{}",
+        user.id,
+        request.ip()
+    );
+    let limit = Limit::per(20, Duration::from_secs(60));
+    match rate_limit::attempt(&key, limit).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(blocked)) => {
+            let retry_after: Duration = blocked.retry_after().into();
+            let retry_after = retry_after.as_secs().max(1);
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "Pencarian terlalu sering. Coba lagi nanti.",
+                "retry_after": retry_after,
+            }))
+            .into_response()
+            .with_status(StatusCode::TOO_MANY_REQUESTS)
+            .with_header("retry-after", retry_after.to_string());
+        }
+        Err(_) => {
+            tracing::error!("Available manager search rate-limit check failed; details redacted.");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "Pencarian sementara tidak tersedia.",
+            }))
+            .into_response()
+            .with_status(StatusCode::SERVICE_UNAVAILABLE);
+        }
+    }
+
+    if !matches!(tables_ready().await, Ok(true)) {
+        return Json(Vec::<AvailableManager>::new()).into_response();
+    }
+    let search = query.q.unwrap_or_default().trim().to_owned();
+    if search.chars().count() < 2 {
+        return Json(Vec::<AvailableManager>::new()).into_response();
+    }
+    let unit_code = crate::http::handlers::auth::normalize_unit(query.unit_code.as_deref().unwrap_or("roxwood"));
+    let pattern = format!("%{search}%");
+    let rows: laravel::Result<Vec<AvailableManager>> = laravel::db::query!(
+        "SELECT ur.id, ur.full_name, ur.role, ur.position, ur.division, ur.batch FROM user_rh ur INNER JOIN training_user_availability tua ON tua.user_id = ur.id WHERE tua.status = 'online' AND ur.is_active = 1 AND ur.role <> 'Staff' AND COALESCE(ur.unit_code, 'roxwood') = {unit_code} AND (LOWER(ur.full_name) LIKE LOWER({pattern}) OR LOWER(COALESCE(ur.position, '')) LIKE LOWER({pattern}) OR LOWER(COALESCE(ur.division, '')) LIKE LOWER({pattern})) ORDER BY ur.full_name ASC LIMIT 10"
+    )
+    .select_as()
+    .await;
+
+    match rows {
+        Ok(rows) => Json(
+            rows.into_iter()
+                .map(|mut row| {
+                    row.role = manager_role_label(&row.role);
+                    row.position = Some(manager_position_label(row.position.as_deref().unwrap_or_default()));
+                    row.division = Some(manager_division_label(row.division.as_deref()));
+                    row
+                })
+                .collect::<Vec<_>>(),
+        )
+        .into_response(),
+        Err(error) => {
+            tracing::error!(error = %error, "Available manager search failed");
+            Json(serde_json::json!({ "success": false, "message": "Pencarian gagal." }))
+                .into_response()
+                .with_status(StatusCode::SERVICE_UNAVAILABLE)
+        }
+    }
+}
+
+fn manager_role_label(role: &str) -> String {
+    let normalized = role.trim().to_ascii_lowercase();
+    match normalized.as_str() {
+        "staff" => "Staff".to_owned(),
+        "interviewer & trainer" | "interviewer and trainer" | "interviewer trainer" | "i&t" | "i & t" | "it" => {
+            "Interviewer & Trainer".to_owned()
+        }
+        "probation manager" | "probation_manager" => "Probation Manager".to_owned(),
+        "staff manager" | "assistant manager" | "assisten manager" => "Assisten Manager".to_owned(),
+        "lead manager" => "Lead Manager".to_owned(),
+        "manager" | "head manager" => "Head Manager".to_owned(),
+        "vice director" => "Vice Director".to_owned(),
+        "director" => "Director".to_owned(),
+        _ => role
+            .split_whitespace()
+            .map(|part| {
+                let mut chars = part.chars();
+                chars
+                    .next()
+                    .map(|first| first.to_uppercase().to_string() + chars.as_str())
+                    .unwrap_or_default()
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
+    }
+}
+
+fn manager_position_label(position: &str) -> String {
+    match crate::http::handlers::auth::normalize_position(Some(position)).as_str() {
+        "trainee" => "Trainee".to_owned(),
+        "paramedic" => "Paramedic".to_owned(),
+        "co_asst" => "Co. Asst".to_owned(),
+        "general_practitioner" => "Dokter Umum".to_owned(),
+        "specialist" => "Dokter Spesialis".to_owned(),
+        "" => "-".to_owned(),
+        _ => position.to_owned(),
+    }
+}
+
+fn manager_division_label(division: Option<&str>) -> String {
+    let raw = division.unwrap_or_default().trim();
+    let normalized = raw
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
+    match normalized.as_str() {
+        "medis" | "medical" | "devisi medis" | "divisi medis" | "division medis" => "Medis".to_owned(),
+        "executive" | "devisi executive" | "divisi executive" | "division executive" => "Executive".to_owned(),
+        "secretary" | "sekertaris" | "sekretaris" | "devisi sekertaris" | "divisi sekertaris"
+        | "division secretary" => "Secretary".to_owned(),
+        "human capital" | "devisi human capital" | "divisi human capital" | "division human capital" => {
+            "Human Capital".to_owned()
+        }
+        "human resource" | "devisi human resource" | "divisi human resource" | "division human resource" => {
+            "Human Resource".to_owned()
+        }
+        "disciplinary committee"
+        | "discipline committee"
+        | "disiplin committee"
+        | "disiplin committe"
+        | "deivisi disiplin committe"
+        | "devisi disiplin committe"
+        | "divisi disiplin committe"
+        | "division disciplinary committee" => "Disciplinary Committee".to_owned(),
+        "general affair" | "devisi general affair" | "divisi general affair" | "division general affair" => {
+            "General Affair".to_owned()
+        }
+        "medical affair"
+        | "devisi medical affair"
+        | "divisi medical affair"
+        | "division medical affair"
+        | "specialist medical authority"
+        | "devisi specialist medical authority"
+        | "divisi specialist medical authority"
+        | "division specialist medical authority" => "Medical Affair".to_owned(),
+        "forensic" | "forensik" | "devisi forensic" | "divisi forensic" | "division forensic" => "Forensic".to_owned(),
+        _ => raw.to_owned(),
+    }
 }
 
 pub async fn index(
