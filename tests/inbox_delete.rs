@@ -43,7 +43,7 @@ fn user(id: i64, division: &str) -> User {
 }
 
 async fn create_tables() -> laravel::Result<()> {
-    laravel::db::query!("DROP TABLE IF EXISTS medical_record_supporting_images, medical_records, forensic_private_access_grants, user_rh, disciplinary_case_attachments, disciplinary_cases, disciplinary_warning_letter_attachments, disciplinary_warning_letters, secretary_file_record_attachments, secretary_file_records, secretary_visit_agenda_attachments, secretary_visit_agendas, secretary_internal_coordination_attachments, secretary_internal_coordinations, secretary_confidential_letter_attachments, secretary_confidential_letters, reimbursements, applicant_documents, document_files, incoming_letter_attachments, meeting_minutes_attachments, user_inbox_state, incoming_letters, meeting_minutes, user_inbox")
+    laravel::db::query!("DROP TABLE IF EXISTS medical_record_supporting_images, medical_records, forensic_private_access_grants, user_rh, disciplinary_case_attachments, disciplinary_cases, disciplinary_warning_letter_attachments, disciplinary_warning_letters, secretary_file_record_attachments, secretary_file_records, secretary_visit_agenda_attachments, secretary_visit_agendas, secretary_internal_coordination_attachments, secretary_internal_coordinations, secretary_confidential_letter_attachments, secretary_confidential_letters, reimbursements, applicant_documents, document_files, police_partnership_records, restaurant_consumptions, outgoing_letter_attachments, outgoing_letters, incoming_letter_attachments, meeting_minutes_attachments, user_inbox_state, incoming_letters, meeting_minutes, user_inbox")
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE user_inbox (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id BIGINT UNSIGNED NOT NULL, title VARCHAR(150) NOT NULL, message TEXT NOT NULL, type VARCHAR(50) NULL, is_read TINYINT(1) NOT NULL DEFAULT 0, created_at DATETIME NULL)")
@@ -56,6 +56,13 @@ async fn create_tables() -> laravel::Result<()> {
         .insert().await?;
     laravel::db::query!("CREATE TABLE incoming_letter_attachments (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, incoming_letter_id BIGINT UNSIGNED NOT NULL, file_path VARCHAR(255) NOT NULL, file_name VARCHAR(255) NULL, sort_order INT NOT NULL DEFAULT 0)")
         .update().await?;
+    laravel::db::query!(
+        "CREATE TABLE outgoing_letters (id BIGINT UNSIGNED NOT NULL PRIMARY KEY, division_scope VARCHAR(100) NULL)"
+    )
+    .update()
+    .await?;
+    laravel::db::query!("CREATE TABLE outgoing_letter_attachments (id BIGINT UNSIGNED NOT NULL PRIMARY KEY, outgoing_letter_id BIGINT UNSIGNED NOT NULL, file_path VARCHAR(255) NOT NULL)")
+        .update().await?;
     laravel::db::query!("CREATE TABLE meeting_minutes (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, meeting_title VARCHAR(255) NULL, meeting_date DATE NULL, meeting_time TIME NULL, division_scope VARCHAR(100) NULL, participants TEXT NULL, summary TEXT NULL, decisions TEXT NULL, follow_up TEXT NULL, created_at DATETIME NULL)")
         .update().await?;
     laravel::db::query!("INSERT INTO meeting_minutes (id, meeting_title, division_scope, created_at) VALUES (301, 'Synthetic all division', 'All Divisi', NOW()), (302, 'Synthetic medical', 'Medis', NOW()), (303, 'Synthetic executive', 'Executive', NOW()), (306, 'Synthetic hidden', 'Medis', NOW()), (307, 'Synthetic old', 'All Divisi', DATE_SUB(NOW(), INTERVAL 15 DAY))")
@@ -67,6 +74,10 @@ async fn create_tables() -> laravel::Result<()> {
     laravel::db::query!("CREATE TABLE applicant_documents (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, file_path VARCHAR(255) NOT NULL)")
         .update().await?;
     laravel::db::query!("CREATE TABLE document_files (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, file_path VARCHAR(255) NOT NULL)")
+        .update().await?;
+    laravel::db::query!("CREATE TABLE restaurant_consumptions (id BIGINT UNSIGNED NOT NULL PRIMARY KEY, ktp_file VARCHAR(255) NULL, recipient_user_id BIGINT NULL, created_by BIGINT NULL)")
+        .update().await?;
+    laravel::db::query!("CREATE TABLE police_partnership_records (id BIGINT UNSIGNED NOT NULL PRIMARY KEY, badge_file_path VARCHAR(255) NULL)")
         .update().await?;
     laravel::db::query!("CREATE TABLE secretary_file_records (id BIGINT UNSIGNED NOT NULL PRIMARY KEY, owner_division VARCHAR(120) NOT NULL)")
         .update().await?;
@@ -126,6 +137,15 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     let unlinked_reimbursement_path = format!("storage/reimbursements/unlinked-{}.txt", std::process::id());
     let applicant_path = format!("storage/applicants/synthetic-{}.txt", std::process::id());
     let document_path = format!("storage/documents/synthetic-{}.txt", std::process::id());
+    let identity_path = format!("storage/identity/synthetic-{}/identity.jpg", std::process::id());
+    let restaurant_path = format!("storage/restaurant_ktp/synthetic-{}.jpg", std::process::id());
+    let police_badge_path = format!("storage/police_badges/synthetic-{}.jpg", std::process::id());
+    let outgoing_letter_path = format!("storage/letters/outgoing-{}.txt", std::process::id());
+    let minutes_attachment_path = format!("storage/letters/minutes-{}.txt", std::process::id());
+    let cooperation_input_path = format!(
+        "storage/general_affair/cooperation_inputs/synthetic-{}.pdf",
+        std::process::id()
+    );
     let anniversary_path = format!(
         "storage/work_anniversary/{}{}_2026.jpg",
         std::process::id(),
@@ -170,6 +190,10 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     fs::create_dir_all("storage/reimbursements")?;
     fs::create_dir_all("storage/applicants")?;
     fs::create_dir_all("storage/documents")?;
+    fs::create_dir_all(format!("storage/identity/synthetic-{}", std::process::id()))?;
+    fs::create_dir_all("storage/restaurant_ktp")?;
+    fs::create_dir_all("storage/police_badges")?;
+    fs::create_dir_all("storage/general_affair/cooperation_inputs")?;
     fs::create_dir_all("storage/work_anniversary")?;
     fs::create_dir_all("storage/secretary/file_records")?;
     fs::create_dir_all("storage/secretary/visit_agendas")?;
@@ -185,6 +209,12 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     fs::write(&unlinked_reimbursement_path, "synthetic unlinked reimbursement")?;
     fs::write(&applicant_path, "synthetic application")?;
     fs::write(&document_path, "synthetic library document")?;
+    fs::write(&identity_path, "synthetic identity document")?;
+    fs::write(&restaurant_path, "synthetic restaurant identity")?;
+    fs::write(&police_badge_path, "synthetic police badge")?;
+    fs::write(&outgoing_letter_path, "synthetic outgoing letter")?;
+    fs::write(&minutes_attachment_path, "synthetic minutes attachment")?;
+    fs::write(&cooperation_input_path, "synthetic cooperation input")?;
     fs::write(&anniversary_path, "synthetic anniversary")?;
     fs::write(&file_record_path, "synthetic secretary file")?;
     fs::write(
@@ -216,6 +246,18 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         .insert()
         .await?;
     laravel::db::query!("INSERT INTO document_files (id, file_path) VALUES (1, {document_path})")
+        .insert()
+        .await?;
+    laravel::db::query!("INSERT INTO outgoing_letters (id, division_scope) VALUES (1, 'Medis')")
+        .insert()
+        .await?;
+    laravel::db::query!("INSERT INTO outgoing_letter_attachments (id, outgoing_letter_id, file_path) VALUES (1, 1, {outgoing_letter_path})")
+        .insert().await?;
+    laravel::db::query!("INSERT INTO meeting_minutes_attachments (id, meeting_minutes_id, file_path, file_name) VALUES (1, 302, {minutes_attachment_path}, 'Synthetic minutes.txt')")
+        .insert().await?;
+    laravel::db::query!("INSERT INTO restaurant_consumptions (id, ktp_file, recipient_user_id, created_by) VALUES (1, {restaurant_path}, 42, 43)")
+        .insert().await?;
+    laravel::db::query!("INSERT INTO police_partnership_records (id, badge_file_path) VALUES (1, {police_badge_path})")
         .insert()
         .await?;
     laravel::db::query!(
@@ -405,6 +447,63 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
             .text(),
         "synthetic reimbursement"
     );
+    let encoded_identity = url::form_urlencoded::byte_serialize(identity_path.as_bytes()).collect::<String>();
+    assert_eq!(
+        app.get(format!("/ajax/secure_file.php?path={encoded_identity}"))
+            .acting_as(&user(42, "Medical"))
+            .await
+            .assert_ok()
+            .text(),
+        "synthetic identity document"
+    );
+    let encoded_restaurant = url::form_urlencoded::byte_serialize(restaurant_path.as_bytes()).collect::<String>();
+    assert_eq!(
+        app.get(format!("/ajax/secure_file.php?path={encoded_restaurant}"))
+            .acting_as(&user(42, "Medical"))
+            .await
+            .assert_ok()
+            .text(),
+        "synthetic restaurant identity"
+    );
+    app.get(format!("/ajax/secure_file.php?path={encoded_restaurant}"))
+        .acting_as(&user(44, "Medical"))
+        .await
+        .assert_status(403);
+    let mut non_staff = user(44, "Medical");
+    non_staff.role = "Manager".to_owned();
+    assert_eq!(
+        app.get(format!("/ajax/secure_file.php?path={encoded_restaurant}"))
+            .acting_as(&non_staff)
+            .await
+            .assert_ok()
+            .text(),
+        "synthetic restaurant identity"
+    );
+    let encoded_police_badge = url::form_urlencoded::byte_serialize(police_badge_path.as_bytes()).collect::<String>();
+    assert_eq!(
+        app.get(format!("/ajax/secure_file.php?path={encoded_police_badge}"))
+            .acting_as(&user(44, "Medical"))
+            .await
+            .assert_ok()
+            .text(),
+        "synthetic police badge"
+    );
+    let encoded_cooperation_input =
+        url::form_urlencoded::byte_serialize(cooperation_input_path.as_bytes()).collect::<String>();
+    for division in ["General Affair", "Executive", "Secretary"] {
+        assert_eq!(
+            app.get(format!("/ajax/secure_file.php?path={encoded_cooperation_input}"))
+                .acting_as(&user(44, division))
+                .await
+                .assert_ok()
+                .text(),
+            "synthetic cooperation input"
+        );
+    }
+    app.get(format!("/ajax/secure_file.php?path={encoded_cooperation_input}"))
+        .acting_as(&user(44, "Medical"))
+        .await
+        .assert_status(403);
     let encoded_document = url::form_urlencoded::byte_serialize(document_path.as_bytes()).collect::<String>();
     assert_eq!(
         app.get(format!("/ajax/secure_file.php?path={encoded_document}"))
@@ -442,6 +541,25 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         .acting_as(&user(42, "Medical"))
         .await
         .assert_status(404);
+
+    for (path, expected) in [
+        (&outgoing_letter_path, "synthetic outgoing letter"),
+        (&minutes_attachment_path, "synthetic minutes attachment"),
+    ] {
+        let encoded = url::form_urlencoded::byte_serialize(path.as_bytes()).collect::<String>();
+        assert_eq!(
+            app.get(format!("/ajax/secure_file.php?path={encoded}"))
+                .acting_as(&user(42, "Medical"))
+                .await
+                .assert_ok()
+                .text(),
+            expected
+        );
+        app.get(format!("/ajax/secure_file.php?path={encoded}"))
+            .acting_as(&user(43, "Executive"))
+            .await
+            .assert_status(403);
+    }
 
     for (path, expected) in [
         (&file_record_path, "synthetic secretary file"),
