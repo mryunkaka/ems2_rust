@@ -279,6 +279,10 @@ The legacy `actions/get_activities.php` source is now mapped to authenticated Ru
 
 Release verification for this slice: `cargo build --locked --offline --release` passed. The new release binary started with synthetic testing configuration on loopback port 18085; unauthenticated pharmacy and activity-feed routes both redirected to `/login`, and `/dioxus/index.html` returned HTTP 200. The server was stopped after the smoke check. This does not verify authenticated DB-backed activity queries or visual rendering.
 
+## Pharmacy heartbeat rate limit
+
+`GET /actions/heartbeat.php` now matches the legacy user-and-requester-IP allowance of 120 requests per 60 seconds. The counter is consumed atomically in the handler; guest requests retain the legacy inactive response without consuming an authenticated user bucket. A blocked request returns `Heartbeat terlalu sering.` as JSON with `retry_after` and `Retry-After`. Synthetic MySQL HTTP coverage verifies the 121st-request boundary and user/IP bucket isolation.
+
 ## Pharmacy deadline rate limit
 
 `GET /actions/get_farmasi_deadline.php` now matches the legacy authenticated-user plus requester-IP rate limit: 30 requests per 60 seconds, consumed atomically. A blocked request returns JSON with the legacy Indonesian message, `retry_after`, and `Retry-After`; limiter service errors return a redacted 503. The synthetic MySQL feature test verifies the 31st request, response headers/body, and separate buckets for a different user or IP.

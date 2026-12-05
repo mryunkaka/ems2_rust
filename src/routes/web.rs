@@ -194,9 +194,7 @@ pub fn routes(route: &mut Router) {
     route
         .post("/ajax/ai_queue_submit.php", ai_queue_submit::store)
         .middleware(PreventRequestForgery::new());
-    route
-        .get("/actions/heartbeat.php", heartbeat::show)
-        .middleware(Throttle::per_minute(120).bucket("pharmacy-heartbeat"));
+    route.get("/actions/heartbeat.php", heartbeat::show);
     route
         .get("/actions/get_farmasi_deadline.php", frontend::farmasi_deadline)
         .middleware(crate::http::middleware::redirect_unauthenticated);

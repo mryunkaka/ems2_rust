@@ -636,19 +636,42 @@ async fn heartbeat_limits_each_user_to_120_requests_per_minute(app: Application)
         .insert()
         .await?;
 
-    let mut limited = 0;
-    for _ in 0..150 {
-        let response = app.get("/actions/heartbeat.php").acting_as(&user()).await;
-        if response.status() == StatusCode::TOO_MANY_REQUESTS {
-            limited += 1;
-        } else {
-            response.assert_ok();
-        }
+    for _ in 0..120 {
+        app.get("/actions/heartbeat.php")
+            .acting_as(&user())
+            .with_ip([127, 0, 0, 9])
+            .await
+            .assert_ok();
     }
+    let blocked = app
+        .get("/actions/heartbeat.php")
+        .acting_as(&user())
+        .with_ip([127, 0, 0, 9])
+        .await;
+    assert_eq!(blocked.status(), StatusCode::TOO_MANY_REQUESTS);
     assert!(
-        limited > 0,
-        "the rate limiter should reject requests above its replenishing allowance"
+        blocked
+            .header("retry-after")
+            .and_then(|value| value.parse::<u64>().ok())
+            .is_some_and(|seconds| seconds > 0)
     );
+    let payload = blocked.json();
+    assert_eq!(payload["success"], false);
+    assert_eq!(payload["message"], "Heartbeat terlalu sering.");
+    assert!(payload["retry_after"].as_u64().is_some_and(|seconds| seconds > 0));
+
+    app.get("/actions/heartbeat.php")
+        .acting_as(&user())
+        .with_ip([127, 0, 0, 10])
+        .await
+        .assert_ok();
+    let mut other_user = user();
+    other_user.id = 43;
+    app.get("/actions/heartbeat.php")
+        .acting_as(&other_user)
+        .with_ip([127, 0, 0, 9])
+        .await
+        .assert_ok();
 
     Ok(())
 }
