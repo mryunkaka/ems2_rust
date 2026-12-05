@@ -76,6 +76,24 @@ async fn load_json<T: DeserializeOwned>(path: &'static str) -> Result<T, String>
         .map_err(|_| "Data belum dapat dimuat.".to_owned())
 }
 
+async fn post_json_dynamic<T: DeserializeOwned>(
+    path: &str,
+    csrf_token: &str,
+    body: &serde_json::Value,
+) -> Result<T, String> {
+    let request = Request::post(path).header("X-CSRF-TOKEN", csrf_token);
+    let request = request
+        .json(body)
+        .map_err(|_| "Status kerja sama tidak dapat dimuat.".to_owned())?;
+    request
+        .send()
+        .await
+        .map_err(|_| "Status kerja sama tidak dapat dimuat.".to_owned())?
+        .json::<T>()
+        .await
+        .map_err(|_| "Status kerja sama tidak dapat dimuat.".to_owned())
+}
+
 async fn load_pharmacy_sales() -> Result<PharmacySalesData, String> {
     let query = web_sys::window()
         .and_then(|window| window.location().search().ok())
@@ -1341,6 +1359,27 @@ struct PharmacyPackage {
 }
 
 #[derive(Clone, Deserialize, PartialEq)]
+struct CooperationStatusEnvelope {
+    is_cooperation_member: bool,
+    member: Option<CooperationMemberStatus>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct CooperationMemberStatus {
+    institution_name: String,
+    period_label: String,
+    claim_scope_label: String,
+    packages: Vec<CooperationPackageStatus>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct CooperationPackageStatus {
+    id: i64,
+    name: String,
+    claimed_in_period: bool,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
 struct PharmacySale {
     id: i64,
     created_at: String,
@@ -1782,6 +1821,23 @@ fn PharmacySalesList(data: PharmacySalesData, csrf_token: String) -> Element {
 
 #[component]
 fn PharmacySalesEntry(data: PharmacySalesFormData, csrf_token: String) -> Element {
+    let mut consumer_id = use_signal(String::new);
+    let mut cooperation_status = use_signal(|| None::<Result<CooperationStatusEnvelope, String>>);
+    let claimed_package_names = cooperation_status
+        .read()
+        .as_ref()
+        .and_then(|result| result.as_ref().ok())
+        .and_then(|status| status.member.as_ref())
+        .map(|member| {
+            member
+                .packages
+                .iter()
+                .filter(|package| package.claimed_in_period)
+                .map(|package| package.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+        .unwrap_or_default();
     rsx! {
         if !data.profile_complete {
             p { class: "notice notice--warning", role: "status", "Lengkapi tanggal masuk, Citizen ID, dan batch profil sebelum mencatat transaksi." }
@@ -1792,7 +1848,54 @@ fn PharmacySalesEntry(data: PharmacySalesFormData, csrf_token: String) -> Elemen
                 input { name: "_token", r#type: "hidden", value: "{csrf_token}" }
                 input { name: "tx_token", r#type: "hidden", value: "{data.tx_token}" }
                 label { class: "field", "Citizen ID konsumen"
-                    input { name: "consumer_name", required: true, minlength: "6", maxlength: "20", autocomplete: "off", autocapitalize: "characters", pattern: "[A-Za-z0-9]+", placeholder: "Huruf/angka, bukan angka saja" }
+                    input {
+                        name: "consumer_name",
+                        required: true,
+                        minlength: "6",
+                        maxlength: "20",
+                        autocomplete: "off",
+                        autocapitalize: "characters",
+                        pattern: "[A-Za-z0-9]+",
+                        placeholder: "Huruf/angka, bukan angka saja",
+                        oninput: move |event| {
+                            let normalized = event.value().trim().to_ascii_uppercase().chars().filter(char::is_ascii_alphanumeric).collect::<String>();
+                            consumer_id.set(normalized.clone());
+                            if (6..=20).contains(&normalized.len()) && !normalized.chars().all(|character| character.is_ascii_digit()) {
+                                cooperation_status.set(None);
+                                let unit = data.unit.clone();
+                                let token = csrf_token.clone();
+                                spawn(async move {
+                                    let result = post_json_dynamic::<CooperationStatusEnvelope>(
+                                        "/api/pharmacy/cooperation-member-status",
+                                        &token,
+                                        &serde_json::json!({ "citizen_id": normalized, "unit": unit }),
+                                    ).await;
+                                    if consumer_id.read().as_str() == normalized {
+                                        cooperation_status.set(Some(result));
+                                    }
+                                });
+                            } else {
+                                cooperation_status.set(None);
+                            }
+                        }
+                    }
+                }
+                if let Some(Ok(status)) = cooperation_status.read().as_ref() {
+                    if status.is_cooperation_member {
+                        if let Some(member) = status.member.as_ref() {
+                            p { class: "notice notice--success", role: "status",
+                                "Anggota kerja sama {member.institution_name} · {member.period_label} · {member.claim_scope_label}."
+                            }
+                            if !claimed_package_names.is_empty() {
+                                p { class: "content-copy", "Paket kerja sama yang sudah digunakan pada periode ini: {claimed_package_names}." }
+                            }
+                        }
+                    } else {
+                        p { class: "content-copy", role: "status", "ID ini tidak terdaftar sebagai anggota kerja sama pada unit aktif." }
+                    }
+                }
+                if matches!(cooperation_status.read().as_ref(), Some(Err(_))) {
+                    p { class: "content-copy", role: "status", "Status kerja sama belum dapat diperiksa; transaksi tetap divalidasi server." }
                 }
                 fieldset { class: "pharmacy-package-options",
                     legend { "Pilih maksimal empat paket" }

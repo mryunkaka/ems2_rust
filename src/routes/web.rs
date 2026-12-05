@@ -132,10 +132,11 @@ pub fn routes(route: &mut Router) {
         )
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
-        .get(
+        .post(
             "/api/pharmacy/cooperation-member-status",
-            cooperation_member_status::show,
+            cooperation_member_status::show_post,
         )
+        .middleware(PreventRequestForgery::new())
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .post("/ajax/ai_queue_submit.php", ai_queue_submit::store)

@@ -1,6 +1,7 @@
 use app::models::User;
 use laravel::hash::PasswordHash;
 use laravel::testing::prelude::*;
+use serde_json::json;
 use tokio::sync::Mutex;
 
 static TEST_DATABASE_LOCK: Mutex<()> = Mutex::const_new(());
@@ -105,8 +106,10 @@ async fn returns_member_packages_and_marks_claims_only_inside_member_scope(app: 
         .await?;
 
     let after_claim = app
-        .get("/api/pharmacy/cooperation-member-status?citizen_id=ABC123456")
+        .post("/api/pharmacy/cooperation-member-status")
         .acting_as(&staff("roxwood", false))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(json!({ "citizen_id": "ABC123456", "unit": "roxwood" }))
         .await;
     after_claim.assert_ok();
     let payload = after_claim.json();

@@ -11,6 +11,12 @@ pub struct CooperationMemberQuery {
     unit: Option<String>,
 }
 
+#[laravel::input]
+pub struct CooperationMemberRequest {
+    citizen_id: Option<String>,
+    unit: Option<String>,
+}
+
 #[derive(laravel::db::FromRow)]
 struct MemberRow {
     cooperation_id: i64,
@@ -38,7 +44,25 @@ pub async fn show(
     Query(query): Query<CooperationMemberQuery>,
     session: Session,
 ) -> laravel::Result<Json<serde_json::Value>> {
-    let citizen_id = normalize_citizen_id(query.citizen_id.as_deref().unwrap_or_default());
+    show_status(user, query.citizen_id, query.unit, session).await
+}
+
+pub async fn show_post(
+    Authenticated(user): Authenticated<User>,
+    session: Session,
+    request: Request,
+) -> laravel::Result<Json<serde_json::Value>> {
+    let input: CooperationMemberRequest = request.parse()?;
+    show_status(user, input.citizen_id, input.unit, session).await
+}
+
+async fn show_status(
+    user: User,
+    citizen_id_input: Option<String>,
+    requested_unit: Option<String>,
+    session: Session,
+) -> laravel::Result<Json<serde_json::Value>> {
+    let citizen_id = normalize_citizen_id(citizen_id_input.as_deref().unwrap_or_default());
     if !looks_like_citizen_id(&citizen_id) {
         return Ok(Json(serde_json::json!({
             "success": true,
@@ -47,7 +71,7 @@ pub async fn show(
         })));
     }
 
-    let unit = effective_unit(&user, &session, query.unit.as_deref());
+    let unit = effective_unit(&user, &session, requested_unit.as_deref());
     if !tables_ready().await? {
         return Ok(Json(serde_json::json!({
             "success": true,
