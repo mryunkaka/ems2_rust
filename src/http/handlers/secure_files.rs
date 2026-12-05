@@ -45,6 +45,10 @@ pub async fn show(
                 .await?
                 .unwrap_or_default()
                 > 0
+    } else if relative.starts_with("storage/disciplinary/cases/") {
+        disciplinary_attachment_allowed(relative, user.id, &division, DisciplinaryAttachment::Case).await?
+    } else if relative.starts_with("storage/disciplinary/warning_letters/") {
+        disciplinary_attachment_allowed(relative, user.id, &division, DisciplinaryAttachment::WarningLetter).await?
     } else if relative.starts_with("storage/applicants/") {
         !staff
             && table_exists("applicant_documents").await?
@@ -213,6 +217,40 @@ async fn secretary_attachment_allowed(
         }
     };
     Ok(scope.is_some_and(|scope| normalize_division(scope.division_scope.as_deref().unwrap_or_default()) == division))
+}
+
+#[derive(Clone, Copy)]
+enum DisciplinaryAttachment {
+    Case,
+    WarningLetter,
+}
+
+async fn disciplinary_attachment_allowed(
+    relative_path: &str,
+    user_id: i64,
+    division: &str,
+    attachment: DisciplinaryAttachment,
+) -> laravel::Result<bool> {
+    let can_view_all = division == "Disciplinary Committee";
+    let permitted: Option<i64> = match attachment {
+        DisciplinaryAttachment::Case => {
+            if !table_exists("disciplinary_case_attachments").await? || !table_exists("disciplinary_cases").await? {
+                return Ok(false);
+            }
+            db::query!("SELECT 1 FROM disciplinary_case_attachments a INNER JOIN disciplinary_cases c ON c.id = a.case_id WHERE a.file_path = {relative_path} AND ({can_view_all} = 1 OR c.subject_user_id = {user_id}) LIMIT 1")
+                .scalar().await?
+        }
+        DisciplinaryAttachment::WarningLetter => {
+            if !table_exists("disciplinary_warning_letter_attachments").await?
+                || !table_exists("disciplinary_warning_letters").await?
+            {
+                return Ok(false);
+            }
+            db::query!("SELECT 1 FROM disciplinary_warning_letter_attachments a INNER JOIN disciplinary_warning_letters w ON w.id = a.warning_letter_id WHERE a.file_path = {relative_path} AND ({can_view_all} = 1 OR w.subject_user_id = {user_id}) LIMIT 1")
+                .scalar().await?
+        }
+    };
+    Ok(permitted.is_some())
 }
 
 fn normalize_division(value: &str) -> String {

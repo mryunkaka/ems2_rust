@@ -43,7 +43,7 @@ fn user(id: i64, division: &str) -> User {
 }
 
 async fn create_tables() -> laravel::Result<()> {
-    laravel::db::query!("DROP TABLE IF EXISTS secretary_file_record_attachments, secretary_file_records, secretary_visit_agenda_attachments, secretary_visit_agendas, secretary_internal_coordination_attachments, secretary_internal_coordinations, secretary_confidential_letter_attachments, secretary_confidential_letters, reimbursements, applicant_documents, document_files, incoming_letter_attachments, meeting_minutes_attachments, user_inbox_state, incoming_letters, meeting_minutes, user_inbox")
+    laravel::db::query!("DROP TABLE IF EXISTS disciplinary_case_attachments, disciplinary_cases, disciplinary_warning_letter_attachments, disciplinary_warning_letters, secretary_file_record_attachments, secretary_file_records, secretary_visit_agenda_attachments, secretary_visit_agendas, secretary_internal_coordination_attachments, secretary_internal_coordinations, secretary_confidential_letter_attachments, secretary_confidential_letters, reimbursements, applicant_documents, document_files, incoming_letter_attachments, meeting_minutes_attachments, user_inbox_state, incoming_letters, meeting_minutes, user_inbox")
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE user_inbox (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id BIGINT UNSIGNED NOT NULL, title VARCHAR(150) NOT NULL, message TEXT NOT NULL, type VARCHAR(50) NULL, is_read TINYINT(1) NOT NULL DEFAULT 0, created_at DATETIME NULL)")
@@ -84,6 +84,17 @@ async fn create_tables() -> laravel::Result<()> {
         .update().await?;
     laravel::db::query!("CREATE TABLE secretary_confidential_letter_attachments (id BIGINT UNSIGNED NOT NULL PRIMARY KEY, letter_id BIGINT UNSIGNED NOT NULL, file_path VARCHAR(255) NOT NULL)")
         .update().await?;
+    laravel::db::query!(
+        "CREATE TABLE disciplinary_cases (id BIGINT UNSIGNED NOT NULL PRIMARY KEY, subject_user_id BIGINT NOT NULL)"
+    )
+    .update()
+    .await?;
+    laravel::db::query!("CREATE TABLE disciplinary_case_attachments (id BIGINT UNSIGNED NOT NULL PRIMARY KEY, case_id BIGINT UNSIGNED NOT NULL, file_path VARCHAR(255) NOT NULL)")
+        .update().await?;
+    laravel::db::query!("CREATE TABLE disciplinary_warning_letters (id BIGINT UNSIGNED NOT NULL PRIMARY KEY, subject_user_id BIGINT NOT NULL)")
+        .update().await?;
+    laravel::db::query!("CREATE TABLE disciplinary_warning_letter_attachments (id BIGINT UNSIGNED NOT NULL PRIMARY KEY, warning_letter_id BIGINT UNSIGNED NOT NULL, file_path VARCHAR(255) NOT NULL)")
+        .update().await?;
     laravel::db::query!("CREATE TABLE user_inbox_state (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id BIGINT UNSIGNED NOT NULL, item_type VARCHAR(32) NOT NULL, item_id BIGINT UNSIGNED NOT NULL, is_read TINYINT(1) NOT NULL DEFAULT 0, is_deleted TINYINT(1) NOT NULL DEFAULT 0, read_at DATETIME NULL, deleted_at DATETIME NULL, UNIQUE KEY uniq_user_inbox_state (user_id, item_type, item_id))")
         .update().await?;
     laravel::db::query!("INSERT INTO user_inbox_state (user_id, item_type, item_id, is_read, is_deleted) VALUES (42, 'incoming_letter', 201, 1, 0), (42, 'incoming_letter', 206, 0, 1), (42, 'meeting_minutes', 306, 0, 1)")
@@ -121,6 +132,16 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         "storage/secretary/confidential_letters/synthetic-{}.txt",
         std::process::id()
     );
+    let disciplinary_case_path = format!("storage/disciplinary/cases/synthetic-{}.txt", std::process::id());
+    let warning_letter_path = format!(
+        "storage/disciplinary/warning_letters/synthetic-{}.txt",
+        std::process::id()
+    );
+    let other_subject_case_path = format!("storage/disciplinary/cases/other-subject-{}.txt", std::process::id());
+    let other_subject_warning_path = format!(
+        "storage/disciplinary/warning_letters/other-subject-{}.txt",
+        std::process::id()
+    );
     fs::create_dir_all("storage/reimbursements")?;
     fs::create_dir_all("storage/applicants")?;
     fs::create_dir_all("storage/documents")?;
@@ -129,6 +150,8 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     fs::create_dir_all("storage/secretary/visit_agendas")?;
     fs::create_dir_all("storage/secretary/internal_coordinations")?;
     fs::create_dir_all("storage/secretary/confidential_letters")?;
+    fs::create_dir_all("storage/disciplinary/cases")?;
+    fs::create_dir_all("storage/disciplinary/warning_letters")?;
     fs::write(&outside_file_path, "synthetic outside storage")?;
     symlink(&outside_file_path, &symlink_relative_path)?;
     fs::write(&reimbursement_path, "synthetic reimbursement")?;
@@ -139,6 +162,10 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     fs::write(&visit_agenda_path, "synthetic visit agenda")?;
     fs::write(&coordination_path, "synthetic internal coordination")?;
     fs::write(&confidential_letter_path, "synthetic confidential letter")?;
+    fs::write(&disciplinary_case_path, "synthetic disciplinary case")?;
+    fs::write(&warning_letter_path, "synthetic warning letter")?;
+    fs::write(&other_subject_case_path, "synthetic other subject case")?;
+    fs::write(&other_subject_warning_path, "synthetic other subject warning")?;
     laravel::db::query!("INSERT INTO incoming_letter_attachments (id, incoming_letter_id, file_path, file_name) VALUES (1, 202, {relative_file_path}, 'Synthetic attachment.txt')")
         .insert().await?;
     laravel::db::query!("INSERT INTO incoming_letter_attachments (id, incoming_letter_id, file_path, file_name) VALUES (2, 202, {symlink_relative_path}, 'Synthetic escape.txt')")
@@ -176,6 +203,16 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         .insert()
         .await?;
     laravel::db::query!("INSERT INTO secretary_confidential_letter_attachments (id, letter_id, file_path) VALUES (1, 1, {confidential_letter_path})")
+        .insert().await?;
+    laravel::db::query!("INSERT INTO disciplinary_cases (id, subject_user_id) VALUES (1, 42), (2, 43)")
+        .insert()
+        .await?;
+    laravel::db::query!("INSERT INTO disciplinary_case_attachments (id, case_id, file_path) VALUES (1, 1, {disciplinary_case_path}), (2, 2, {other_subject_case_path})")
+        .insert().await?;
+    laravel::db::query!("INSERT INTO disciplinary_warning_letters (id, subject_user_id) VALUES (1, 42), (2, 43)")
+        .insert()
+        .await?;
+    laravel::db::query!("INSERT INTO disciplinary_warning_letter_attachments (id, warning_letter_id, file_path) VALUES (1, 1, {warning_letter_path}), (2, 2, {other_subject_warning_path})")
         .insert().await?;
 
     let listing = app
@@ -334,6 +371,40 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         .acting_as(&user(42, "Medical"))
         .await
         .assert_status(403);
+    for (path, expected) in [
+        (&disciplinary_case_path, "synthetic disciplinary case"),
+        (&warning_letter_path, "synthetic warning letter"),
+    ] {
+        let encoded = url::form_urlencoded::byte_serialize(path.as_bytes()).collect::<String>();
+        assert_eq!(
+            app.get(format!("/ajax/secure_file.php?path={encoded}"))
+                .acting_as(&user(42, "Medical"))
+                .await
+                .assert_ok()
+                .text(),
+            expected
+        );
+        app.get(format!("/ajax/secure_file.php?path={encoded}"))
+            .acting_as(&user(44, "Medical"))
+            .await
+            .assert_status(403);
+    }
+    let mut committee = user(99, "Disciplinary Committee");
+    committee.role = "Staff".to_owned();
+    for (path, expected) in [
+        (&other_subject_case_path, "synthetic other subject case"),
+        (&other_subject_warning_path, "synthetic other subject warning"),
+    ] {
+        let encoded = url::form_urlencoded::byte_serialize(path.as_bytes()).collect::<String>();
+        assert_eq!(
+            app.get(format!("/ajax/secure_file.php?path={encoded}"))
+                .acting_as(&committee)
+                .await
+                .assert_ok()
+                .text(),
+            expected
+        );
+    }
     let expired_count: i64 = laravel::db::query!("SELECT COUNT(*) AS total FROM user_inbox WHERE id = 102")
         .scalar()
         .await?
@@ -514,5 +585,9 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     fs::remove_file(visit_agenda_path)?;
     fs::remove_file(coordination_path)?;
     fs::remove_file(confidential_letter_path)?;
+    fs::remove_file(disciplinary_case_path)?;
+    fs::remove_file(warning_letter_path)?;
+    fs::remove_file(other_subject_case_path)?;
+    fs::remove_file(other_subject_warning_path)?;
     Ok(())
 }
