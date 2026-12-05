@@ -7,6 +7,7 @@ pub mod ai_queue_work;
 pub mod ai_usage_monitoring;
 pub mod attendance_report;
 pub mod auth;
+pub mod birthday_notices;
 pub mod consumer_import;
 pub mod consumer_name_corrections;
 pub mod consumer_sales;

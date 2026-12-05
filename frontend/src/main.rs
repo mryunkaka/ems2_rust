@@ -68,7 +68,8 @@ fn App() -> Element {
         .and_then(|window| window.location().pathname().ok())
         .unwrap_or_default();
 
-    match pathname.as_str() {
+    let public_route = matches!(pathname.as_str(), "/login" | "/register" | "/auth/register.php");
+    let page = match pathname.as_str() {
         "/dashboard" | "/dashboard/index.php" => rsx! { DashboardPage {} },
         "/inbox" => rsx! { InboxPage {} },
         "/hr/user-availability" | "/dashboard/user_availability.php" => rsx! { UserAvailabilityPage {} },
@@ -88,6 +89,108 @@ fn App() -> Element {
         "/account/documents" => rsx! { ProfileDocumentsPage {} },
         "/register" | "/auth/register.php" => rsx! { RegistrationPage {} },
         _ => rsx! { LoginPage {} },
+    };
+    rsx! {
+        {page}
+        if !public_route { BirthdayTodayModal {} }
+    }
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct BirthdayNoticeResponse {
+    success: bool,
+    viewer_id: i64,
+    date_key: String,
+    items: Vec<BirthdayNoticeItem>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct BirthdayNoticeItem {
+    id: i64,
+    name: String,
+    position: String,
+    division: String,
+    zodiac: String,
+    birthday_label: String,
+    age: i64,
+    turning_age: i64,
+}
+
+#[component]
+fn BirthdayTodayModal() -> Element {
+    let notices = use_resource(|| load_json::<BirthdayNoticeResponse>("/actions/birthday_notices.php"));
+    let mut dismissed = use_signal(|| false);
+    let notices_state = notices.read();
+    let Some(Ok(data)) = notices_state.as_ref() else {
+        return rsx! {};
+    };
+    if !data.success || data.items.is_empty() || *dismissed.read() {
+        return rsx! {};
+    }
+    let storage_key = format!("ems-birthday-modal:{}:{}", data.viewer_id, data.date_key);
+    let already_seen = web_sys::window()
+        .and_then(|window| window.local_storage().ok().flatten())
+        .and_then(|storage| storage.get_item(&storage_key).ok().flatten())
+        .as_deref()
+        == Some("1");
+    if already_seen {
+        return rsx! {};
+    }
+    let close_key = storage_key.clone();
+    let close_key_backdrop = storage_key;
+    rsx! {
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        div {
+            class: "consumer-identity-overlay",
+            role: "dialog",
+            "aria-modal": "true",
+            "aria-labelledby": "birthday-notices-title",
+            onclick: move |_| {
+                if let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten()) {
+                    let _ = storage.set_item(&close_key_backdrop, "1");
+                }
+                dismissed.set(true);
+            },
+            section {
+                class: "consumer-identity-modal inbox-modal",
+                onclick: move |event| event.stop_propagation(),
+                header { class: "content-header",
+                    div {
+                        p { class: "login-eyebrow", "EMS2 • KABAR TIM" }
+                        h2 { id: "birthday-notices-title", "Ulang Tahun Hari Ini" }
+                        p { class: "content-copy", "Daftar ulang tahun anggota aktif hari ini." }
+                    }
+                    Button {
+                        button_type: "button",
+                        variant: ButtonVariant::Outline,
+                        size: ButtonSize::Sm,
+                        aria_label: "Tutup daftar ulang tahun",
+                        onclick: move |_| {
+                            if let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten()) {
+                                let _ = storage.set_item(&close_key, "1");
+                            }
+                            dismissed.set(true);
+                        },
+                        "Tutup"
+                    }
+                }
+                div { class: "consumer-identity-grid",
+                    for item in data.items.iter() {
+                        article { key: "{item.id}", class: "consumer-identity-card",
+                            h3 { "{item.name}" }
+                            p { class: "content-copy", "{item.position} • {item.division}" }
+                            p { class: "content-copy", "{item.birthday_label}" }
+                            p { class: "content-copy",
+                                if item.turning_age > 0 { "Hari ini ulang tahun ke-{item.turning_age}." }
+                                else if item.age > 0 { "Usia saat ini {item.age} tahun." }
+                                else { "Hari ini sedang berulang tahun." }
+                                " Nuansa zodiaknya {item.zodiac}."
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1146,9 +1249,9 @@ fn AiQueueWaitPage() -> Element {
         let mut worker_token = None;
         loop {
             let result = load_ai_queue_wait_status(job_id).await;
-            let should_trigger_worker = result.as_ref().is_ok_and(|job| {
-                job.status == "queued" && job.active.is_empty()
-            });
+            let should_trigger_worker = result
+                .as_ref()
+                .is_ok_and(|job| job.status == "queued" && job.active.is_empty());
             let terminal = result
                 .as_ref()
                 .is_ok_and(|value| matches!(value.status.as_str(), "completed" | "failed"))
@@ -1167,7 +1270,10 @@ fn AiQueueWaitPage() -> Element {
             if should_trigger_worker && worker_token.is_none() {
                 worker_token = load_ai_queue_worker_token().await.ok();
             }
-            if should_trigger_worker && !worker_active() && let Some(token) = worker_token.clone() {
+            if should_trigger_worker
+                && !worker_active()
+                && let Some(token) = worker_token.clone()
+            {
                 worker_active.set(true);
                 let mut worker_active = worker_active;
                 spawn(async move {
