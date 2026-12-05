@@ -109,6 +109,10 @@ async fn ai_queue_status_is_authenticated_owner_scoped_and_redacts_job_reference
     assert_eq!(monitor_json["counts"]["queued"], 2);
     assert_eq!(monitor_json["counts"]["running"], 1);
     assert_eq!(monitor_json["max_concurrent"], 2);
+    assert_eq!(monitor_json["active"].as_array().unwrap().len(), 1);
+    assert_eq!(monitor_json["active"][0]["started_at"].as_str().unwrap().len(), 19);
+    assert_eq!(monitor_json["queued"].as_array().unwrap().len(), 2);
+    assert_eq!(monitor_json["queued"][0]["queued_at"].as_str().unwrap().len(), 19);
     assert!(!monitor_json.to_string().contains("secret_reference"));
 
     let completed = app

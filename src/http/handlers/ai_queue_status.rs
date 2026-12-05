@@ -23,7 +23,10 @@ struct MonitorCount {
 pub async fn monitor(auth: Auth<User>) -> Response {
     let Some(user) = (match auth.user().await {
         Ok(user) => user,
-        Err(_) => return monitor_error(500),
+        Err(_) => {
+            tracing::error!("AI queue monitor authentication lookup failed");
+            return monitor_error(500);
+        }
     }) else {
         return monitor_error(401);
     };
@@ -36,7 +39,10 @@ pub async fn monitor(auth: Auth<User>) -> Response {
         .await
     {
         Ok(count) => count.unwrap_or_default(),
-        Err(_) => return monitor_error(500),
+        Err(_) => {
+            tracing::error!("AI queue monitor schema lookup failed");
+            return monitor_error(500);
+        }
     };
     if table_count == 0 {
         return Json(json!({"ok": true, "available": false}))
@@ -50,7 +56,10 @@ pub async fn monitor(auth: Auth<User>) -> Response {
             .await
         {
             Ok(rows) => rows,
-            Err(_) => return monitor_error(500),
+            Err(_) => {
+                tracing::error!("AI queue monitor count query failed");
+                return monitor_error(500);
+            }
         };
     let count_for = |status: &str| {
         counts
@@ -61,11 +70,17 @@ pub async fn monitor(auth: Auth<User>) -> Response {
     };
     let active = match monitor_jobs("running", false).await {
         Ok(jobs) => jobs,
-        Err(_) => return monitor_error(500),
+        Err(_) => {
+            tracing::error!("AI queue monitor running jobs query failed");
+            return monitor_error(500);
+        }
     };
     let queued = match monitor_jobs("queued", true).await {
         Ok(jobs) => jobs,
-        Err(_) => return monitor_error(500),
+        Err(_) => {
+            tracing::error!("AI queue monitor queued jobs query failed");
+            return monitor_error(500);
+        }
     };
     let concurrency: i64 =
         match db::query!("SELECT ai_max_concurrent_requests FROM system_ai_settings ORDER BY id LIMIT 1")
@@ -89,10 +104,10 @@ pub async fn monitor(auth: Auth<User>) -> Response {
 
 async fn monitor_jobs(status: &str, limit: bool) -> laravel::Result<Vec<Value>> {
     let jobs: Vec<MonitorJob> = if limit {
-        db::query!("SELECT q.feature_label, u.full_name AS requester_name, q.references_json, q.started_at, q.queued_at FROM system_ai_request_queue q LEFT JOIN user_rh u ON u.id = q.requester_id WHERE q.status = {status} ORDER BY q.queued_at, q.id LIMIT 20")
+        db::query!("SELECT q.feature_label, u.full_name AS requester_name, q.references_json, DATE_FORMAT(q.started_at, '%Y-%m-%d %H:%i:%s') AS started_at, DATE_FORMAT(q.queued_at, '%Y-%m-%d %H:%i:%s') AS queued_at FROM system_ai_request_queue q LEFT JOIN user_rh u ON u.id = q.requester_id WHERE q.status = {status} ORDER BY q.queued_at, q.id LIMIT 20")
             .select_as().await?
     } else {
-        db::query!("SELECT q.feature_label, u.full_name AS requester_name, q.references_json, q.started_at, q.queued_at FROM system_ai_request_queue q LEFT JOIN user_rh u ON u.id = q.requester_id WHERE q.status = {status} ORDER BY q.started_at, q.id")
+        db::query!("SELECT q.feature_label, u.full_name AS requester_name, q.references_json, DATE_FORMAT(q.started_at, '%Y-%m-%d %H:%i:%s') AS started_at, DATE_FORMAT(q.queued_at, '%Y-%m-%d %H:%i:%s') AS queued_at FROM system_ai_request_queue q LEFT JOIN user_rh u ON u.id = q.requester_id WHERE q.status = {status} ORDER BY q.started_at, q.id")
             .select_as().await?
     };
     Ok(jobs.into_iter().map(|job| {
