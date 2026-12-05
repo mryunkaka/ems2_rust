@@ -3,6 +3,7 @@ mod button;
 use button::{Button, ButtonSize, ButtonVariant};
 use dioxus::prelude::*;
 use gloo_net::http::Request;
+use gloo_timers::future::TimeoutFuture;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -931,6 +932,17 @@ struct CutiInfo {
 #[component]
 fn InboxPage() -> Element {
     let mut reload = use_signal(|| 0_u64);
+    let _polling = use_future(move || async move {
+        loop {
+            TimeoutFuture::new(30_000).await;
+            let hidden = web_sys::window()
+                .and_then(|window| window.document())
+                .is_some_and(|document| document.hidden());
+            if !hidden {
+                reload.set(reload() + 1);
+            }
+        }
+    });
     let inbox = use_resource(move || {
         let _generation = reload();
         load_inbox()

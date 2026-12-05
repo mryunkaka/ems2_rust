@@ -985,6 +985,7 @@ dependencies = [
  "dioxus",
  "dioxus-web",
  "gloo-net",
+ "gloo-timers",
  "serde",
  "serde_json",
  "wasm-bindgen",
