@@ -148,7 +148,76 @@ body {
     margin-top: 22px;
 }
 
+.medical-service-history {
+    margin-top: 20px;
+}
+
+.medical-history-filter {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    align-items: end;
+    gap: 12px;
+    margin: 20px 0;
+}
+
+.medical-history-filter > .ru-button {
+    min-height: 46px;
+}
+
+.medical-service-recap-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+    margin: 18px 0;
+}
+
+.medical-service-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.medical-service-table {
+    width: 100%;
+    min-width: 650px;
+    border-collapse: collapse;
+    background: white;
+    font-size: 13px;
+}
+
+.medical-service-table th,
+.medical-service-table td {
+    padding: 11px 12px;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+    vertical-align: top;
+}
+
+.medical-service-table th {
+    color: #475569;
+    background: #f8fafc;
+    font-weight: 700;
+}
+
+.medical-service-table td:last-child,
+.medical-service-table th:last-child {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.medical-history-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+}
+
 @media (max-width: 640px) {
+    .medical-history-filter {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
     .medical-preview-form {
         grid-template-columns: 1fr;
         gap: 14px;

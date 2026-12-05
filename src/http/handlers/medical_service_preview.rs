@@ -29,6 +29,53 @@ struct StoreInput {
     payment_type: Option<String>,
 }
 
+#[laravel::query]
+pub struct MedicalServiceSummaryQuery {
+    range: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
+    page: Option<u32>,
+}
+
+#[derive(laravel::db::FromRow, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MedicalServiceSale {
+    id: i64,
+    created_at: String,
+    service_type: String,
+    service_detail: String,
+    patient_name: Option<String>,
+    payment_type: Option<String>,
+    total: i64,
+}
+
+#[derive(laravel::db::FromRow, Serialize)]
+struct MedicalServiceRecap {
+    bandage: i64,
+    p3k: i64,
+    gauze: i64,
+    iodine: i64,
+    syringe: i64,
+    billing: i64,
+    cash: i64,
+    total: i64,
+    record_count: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MedicalServiceSummaryResponse {
+    range: String,
+    from: String,
+    to: String,
+    recap: MedicalServiceRecap,
+    sales: Vec<MedicalServiceSale>,
+    page: u32,
+    per_page: u32,
+    page_count: u32,
+    total_count: i64,
+}
+
 #[derive(laravel::db::FromRow)]
 struct Regulation {
     price_type: String,
@@ -341,6 +388,177 @@ pub async fn store(Authenticated(user): Authenticated<User>, session: Session, r
     Json(serde_json::json!({"success": true, "message": "Data berhasil disimpan", "total": response_total}))
         .into_response()
         .with_header("cache-control", "private, no-store, max-age=0")
+}
+
+pub async fn summary(
+    Authenticated(user): Authenticated<User>,
+    Query(query): Query<MedicalServiceSummaryQuery>,
+) -> Response {
+    if user.id <= 0 {
+        return error_response("Unauthorized", 401);
+    }
+    match auth::user_is_on_cuti(user.id).await {
+        Ok(true) => return error_response("Akses data layanan ditutup selama masa cuti", 403),
+        Ok(false) => {}
+        Err(_) => {
+            tracing::error!("Medical service leave-status check failed; details redacted");
+            return error_response("Status pengguna sementara tidak dapat diperiksa", 503);
+        }
+    }
+    let date_range = match service_date_range(&query) {
+        Ok(range) => range,
+        Err(message) => return error_response(message, 422),
+    };
+    let medic = user.full_name;
+    let page = query.page.unwrap_or(1).clamp(1, 10_000);
+    let offset = i64::from(page - 1) * 100;
+    let recap = laravel::db::query!(
+        "SELECT COALESCE(SUM(CASE WHEN LOWER(COALESCE(medicine_usage, '')) LIKE '%bandage%' THEN 1 ELSE 0 END), 0) AS bandage, COALESCE(SUM(CASE WHEN LOWER(COALESCE(medicine_usage, '')) LIKE '%p3k%' THEN 1 ELSE 0 END), 0) AS p3k, COALESCE(SUM(CASE WHEN LOWER(COALESCE(medicine_usage, '')) LIKE '%gauze%' THEN 1 ELSE 0 END), 0) AS gauze, COALESCE(SUM(CASE WHEN LOWER(COALESCE(medicine_usage, '')) LIKE '%iodine%' THEN 1 ELSE 0 END), 0) AS iodine, COALESCE(SUM(CASE WHEN LOWER(COALESCE(medicine_usage, '')) LIKE '%syringe%' THEN 1 ELSE 0 END), 0) AS syringe, COALESCE(SUM(CASE WHEN payment_type = 'billing' THEN total ELSE 0 END), 0) AS billing, COALESCE(SUM(CASE WHEN payment_type = 'cash' THEN total ELSE 0 END), 0) AS cash, COALESCE(SUM(total), 0) AS total, COUNT(*) AS record_count FROM ems_sales WHERE medic_name = {medic} AND created_at BETWEEN {date_range.start} AND {date_range.end}"
+    )
+    .select_one_as::<MedicalServiceRecap>()
+    .await;
+    let recap = match recap {
+        Ok(Some(recap)) => recap,
+        Ok(None) => MedicalServiceRecap {
+            bandage: 0,
+            p3k: 0,
+            gauze: 0,
+            iodine: 0,
+            syringe: 0,
+            billing: 0,
+            cash: 0,
+            total: 0,
+            record_count: 0,
+        },
+        Err(_) => {
+            tracing::error!("Medical service recap query failed; details redacted");
+            return error_response("Rekap layanan sementara tidak dapat dimuat", 503);
+        }
+    };
+    let count = recap.record_count;
+    let rows = laravel::db::query!(
+        "SELECT id, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at, service_type, service_detail, patient_name, payment_type, total FROM ems_sales WHERE medic_name = {medic} AND created_at BETWEEN {date_range.start} AND {date_range.end} ORDER BY created_at DESC, id DESC LIMIT 100 OFFSET {offset}"
+    )
+    .select_as::<MedicalServiceSale>()
+    .await;
+    let sales = match rows {
+        Ok(sales) => sales,
+        Err(_) => {
+            tracing::error!("Medical service record query failed; details redacted");
+            return error_response("Riwayat layanan sementara tidak dapat dimuat", 503);
+        }
+    };
+    let page_count = u32::try_from((count + 99) / 100).unwrap_or(u32::MAX).max(1);
+    Json(MedicalServiceSummaryResponse {
+        range: date_range.range,
+        from: date_range.from,
+        to: date_range.to,
+        recap,
+        sales,
+        page,
+        per_page: 100,
+        page_count,
+        total_count: count,
+    })
+    .into_response()
+    .with_header("cache-control", "private, no-store, max-age=0")
+}
+
+struct ServiceDateRange {
+    range: String,
+    from: String,
+    to: String,
+    start: String,
+    end: String,
+}
+
+fn service_date_range(query: &MedicalServiceSummaryQuery) -> Result<ServiceDateRange, &'static str> {
+    service_date_range_on(query, jakarta_today())
+}
+
+fn service_date_range_on(
+    query: &MedicalServiceSummaryQuery,
+    today: time::Date,
+) -> Result<ServiceDateRange, &'static str> {
+    let range = query
+        .range
+        .as_deref()
+        .filter(|value| !value.is_empty())
+        .unwrap_or("week4");
+    let (start, end) = match range {
+        "today" => (today, today),
+        "yesterday" => {
+            let day = today - time::Duration::days(1);
+            (day, day)
+        }
+        "last7" => (today - time::Duration::days(6), today),
+        "week1" | "week2" | "week3" | "week4" => {
+            let monday = today - time::Duration::days(i64::from(today.weekday().number_from_monday() - 1));
+            let weeks_ago = match range {
+                "week1" => 3,
+                "week2" => 2,
+                "week3" => 1,
+                _ => 0,
+            };
+            let start = monday - time::Duration::days(7 * weeks_ago);
+            (start, start + time::Duration::days(6))
+        }
+        "month1" => {
+            let first = time::Date::from_calendar_date(today.year(), today.month(), 1)
+                .map_err(|_| "Rentang tanggal tidak valid")?;
+            let (year, month) = if today.month() == time::Month::December {
+                (today.year() + 1, time::Month::January)
+            } else {
+                (today.year(), today.month().next())
+            };
+            let next_first =
+                time::Date::from_calendar_date(year, month, 1).map_err(|_| "Rentang tanggal tidak valid")?;
+            (first, next_first - time::Duration::days(1))
+        }
+        "custom" => match (query.from.as_deref(), query.to.as_deref()) {
+            (Some(from), Some(to)) if !from.is_empty() && !to.is_empty() => {
+                let start = parse_service_date(from).ok_or("Rentang tanggal tidak valid")?;
+                let end = parse_service_date(to).ok_or("Rentang tanggal tidak valid")?;
+                if start > end {
+                    return Err("Tanggal awal harus sebelum tanggal akhir");
+                }
+                (start, end)
+            }
+            _ => {
+                let monday = today - time::Duration::days(i64::from(today.weekday().number_from_monday() - 1));
+                (monday, monday + time::Duration::days(6))
+            }
+        },
+        _ => return Err("Rentang tanggal tidak valid"),
+    };
+    let from = format_service_date(start);
+    let to = format_service_date(end);
+    Ok(ServiceDateRange {
+        range: range.to_owned(),
+        start: format!("{from} 00:00:00"),
+        end: format!("{to} 23:59:59"),
+        from,
+        to,
+    })
+}
+
+fn parse_service_date(value: &str) -> Option<time::Date> {
+    let format = time::format_description::parse_borrowed::<1>("[year]-[month]-[day]").ok()?;
+    let date = time::Date::parse(value, &format).ok()?;
+    (date.format(&format).ok()?.as_str() == value).then_some(date)
+}
+
+fn format_service_date(date: time::Date) -> String {
+    date.format(&time::format_description::parse_borrowed::<1>("[year]-[month]-[day]").expect("fixed date format"))
+        .unwrap_or_default()
+}
+
+fn jakarta_today() -> time::Date {
+    let value = laravel::now()
+        .in_tz("Asia/Jakarta")
+        .map(|now| now.format("%Y-%m-%d"))
+        .unwrap_or_else(|_| laravel::now().format("%Y-%m-%d"));
+    parse_service_date(&value).expect("framework date is valid")
 }
 
 fn effective_unit(user: &User, session: &Session) -> &'static str {
@@ -665,5 +883,60 @@ mod tests {
             "P3K + Obat (Luka Tembak), Head (Gauze), Left Arm (Iodine) [Peluru]"
         );
         assert_eq!(medicine_usage("Treatment", false, None), "Bandage 1 pcs");
+    }
+
+    #[test]
+    fn medical_service_date_ranges_match_legacy_week_and_custom_windows() {
+        let today = time::Date::from_calendar_date(2026, time::Month::December, 5).unwrap();
+        let weekly = service_date_range_on(
+            &MedicalServiceSummaryQuery {
+                range: Some("week4".to_owned()),
+                from: None,
+                to: None,
+                page: None,
+            },
+            today,
+        )
+        .unwrap();
+        let monday = today - time::Duration::days(i64::from(today.weekday().number_from_monday() - 1));
+        assert_eq!(parse_service_date(&weekly.from), Some(monday));
+        assert_eq!(parse_service_date(&weekly.to), Some(monday + time::Duration::days(6)));
+
+        let custom = service_date_range_on(
+            &MedicalServiceSummaryQuery {
+                range: Some("custom".to_owned()),
+                from: Some("2026-12-01".to_owned()),
+                to: Some("2026-12-04".to_owned()),
+                page: Some(1),
+            },
+            today,
+        )
+        .unwrap();
+        assert_eq!(custom.from, "2026-12-01");
+        assert_eq!(custom.to, "2026-12-04");
+        assert!(
+            service_date_range_on(
+                &MedicalServiceSummaryQuery {
+                    range: Some("custom".to_owned()),
+                    from: Some("2026-02-31".to_owned()),
+                    to: Some("2026-03-01".to_owned()),
+                    page: None,
+                },
+                today
+            )
+            .is_err()
+        );
+        assert!(
+            service_date_range_on(
+                &MedicalServiceSummaryQuery {
+                    range: Some("unknown".to_owned()),
+                    from: None,
+                    to: None,
+                    page: None,
+                },
+                today
+            )
+            .is_err()
+        );
     }
 }

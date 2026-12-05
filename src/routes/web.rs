@@ -105,6 +105,9 @@ pub fn routes(route: &mut Router) {
         .get("/medical-services/preview", frontend::medical_service_preview_page)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
+        .get("/api/ui/medical-services", medical_service_preview::summary)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
         .get("/hr/leave-requests", leave_requests::page)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route

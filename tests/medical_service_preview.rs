@@ -229,6 +229,33 @@ async fn preview_matches_legacy_price_rules_and_protects_the_post_route(app: App
         .expect("operation shares must be stored in one transaction");
     assert_eq!(stored_count.count, 4);
 
+    let summary_response = app.get("/api/ui/medical-services?range=today").acting_as(&actor).await;
+    summary_response.assert_ok();
+    assert_eq!(
+        summary_response.header("cache-control"),
+        Some("private, no-store, max-age=0")
+    );
+    let summary = summary_response.json();
+    assert_eq!(summary["recap"]["record_count"], 1);
+    assert_eq!(summary["recap"]["cash"], 130);
+    assert_eq!(summary["recap"]["total"], 130);
+    assert_eq!(summary["recap"]["p3k"], 1);
+    assert_eq!(summary["recap"]["gauze"], 1);
+    assert_eq!(summary["recap"]["iodine"], 1);
+    assert_eq!(summary["sales"][0]["serviceType"], "Pingsan");
+
+    app.get("/api/ui/medical-services?range=custom&from=2026-02-31&to=2026-03-01")
+        .acting_as(&actor)
+        .await
+        .assert_status(422);
+    app.get("/api/ui/medical-services?range=custom&from=2026-03-02&to=2026-03-01")
+        .acting_as(&actor)
+        .await
+        .assert_status(422);
+    app.get("/api/ui/medical-services")
+        .await
+        .assert_redirect_contains("/login");
+
     app.post("/ajax/ems_preview_price.php")
         .acting_as(&actor)
         .header("sec-fetch-site", "cross-site")

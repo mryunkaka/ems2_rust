@@ -380,6 +380,45 @@ struct MedicalServiceCreateInput {
     team_names: Vec<String>,
 }
 
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct MedicalServiceSummaryResponse {
+    range: String,
+    from: String,
+    to: String,
+    recap: MedicalServiceRecap,
+    sales: Vec<MedicalServiceSale>,
+    page: u32,
+    per_page: u32,
+    page_count: u32,
+    total_count: i64,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct MedicalServiceRecap {
+    bandage: i64,
+    p3k: i64,
+    gauze: i64,
+    iodine: i64,
+    syringe: i64,
+    billing: i64,
+    cash: i64,
+    total: i64,
+    record_count: i64,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct MedicalServiceSale {
+    id: i64,
+    created_at: String,
+    service_type: String,
+    service_detail: String,
+    patient_name: Option<String>,
+    payment_type: Option<String>,
+    total: i64,
+}
+
 const MEDICAL_SERVICE_MEDICINE_AREAS: [&str; 8] = [
     "Head",
     "Body",
@@ -448,6 +487,20 @@ async fn store_medical_service(
         return Err("Layanan gagal disimpan. Periksa kembali isian lalu coba lagi.".to_owned());
     }
     Ok(result)
+}
+
+async fn load_medical_service_summary(path: &str) -> Result<MedicalServiceSummaryResponse, String> {
+    let response = Request::get(path)
+        .send()
+        .await
+        .map_err(|_| "Rekap layanan tidak dapat dimuat.".to_owned())?;
+    if !response.ok() {
+        return Err("Rekap layanan tidak dapat dimuat.".to_owned());
+    }
+    response
+        .json::<MedicalServiceSummaryResponse>()
+        .await
+        .map_err(|_| "Respons rekap layanan tidak valid.".to_owned())
 }
 
 async fn load_pharmacy_sales() -> Result<PharmacySalesData, String> {
@@ -4429,6 +4482,20 @@ fn MedicalServicePreviewPage() -> Element {
     let mut busy = use_signal(|| false);
     let mut preview = use_signal(|| None::<Result<MedicalServicePricePreview, String>>);
     let mut stored = use_signal(|| None::<Result<MedicalServiceCreateResponse, String>>);
+    let mut range = use_signal(|| "week4".to_owned());
+    let mut from_date = use_signal(String::new);
+    let mut to_date = use_signal(String::new);
+    let mut current_page = use_signal(|| 1_u32);
+    let mut filter_revision = use_signal(|| 0_u32);
+    let summary_data = use_resource(move || {
+        let range = range.read().clone();
+        let from = from_date.read().clone();
+        let to = to_date.read().clone();
+        let page = current_page();
+        filter_revision();
+        let path = format!("/api/ui/medical-services?range={range}&from={from}&to={to}&page={page}");
+        async move { load_medical_service_summary(&path).await }
+    });
     let csrf_token = use_resource(|| async {
         Request::get("/auth/csrf-token")
             .send()
@@ -4664,6 +4731,9 @@ fn MedicalServicePreviewPage() -> Element {
                                     team_names: teams,
                                 };
                                 let result = store_medical_service(&csrf, &input).await;
+                                if result.is_ok() {
+                                    filter_revision.set(filter_revision() + 1);
+                                }
                                 stored.set(Some(result));
                                 busy.set(false);
                             });
@@ -4689,6 +4759,78 @@ fn MedicalServicePreviewPage() -> Element {
                     },
                     Some(Err(message)) => rsx! { p { class: "notice notice--error", role: "alert", "{message}" } },
                     _ => rsx! {},
+                }
+            }
+            section { class: "content-card medical-service-history",
+                header { class: "content-header",
+                    div {
+                        h2 { "Rekapan Medis & Transaksi" }
+                        p { class: "content-copy", "Rekap pemakaian, pembayaran, dan transaksi layanan Anda." }
+                    }
+                }
+                div { class: "medical-history-filter",
+                    label { class: "field", "Rentang tanggal"
+                        select { value: "{range}", onchange: move |event| { range.set(event.value()); current_page.set(1); },
+                            option { value: "today", "Hari ini" }
+                            option { value: "yesterday", "Kemarin" }
+                            option { value: "last7", "7 hari terakhir" }
+                            option { value: "week1", "Minggu 1" }
+                            option { value: "week2", "Minggu 2" }
+                            option { value: "week3", "Minggu 3" }
+                            option { value: "week4", "Minggu berjalan" }
+                            option { value: "month1", "Bulan ini" }
+                            option { value: "custom", "Custom" }
+                        }
+                    }
+                    if range() == "custom" {
+                        label { class: "field", "Dari tanggal"
+                            input { r#type: "date", value: "{from_date}", oninput: move |event| { from_date.set(event.value()); current_page.set(1); } }
+                        }
+                        label { class: "field", "Sampai tanggal"
+                            input { r#type: "date", value: "{to_date}", oninput: move |event| { to_date.set(event.value()); current_page.set(1); } }
+                        }
+                    }
+                    Button { button_type: "button", variant: ButtonVariant::Outline, onclick: move |_| { current_page.set(1); filter_revision.set(filter_revision() + 1); }, "Terapkan filter" }
+                }
+                match summary_data.read().as_ref() {
+                    None => rsx! { p { class: "notice notice--loading", "Memuat rekap layanan…" } },
+                    Some(Err(message)) => rsx! { p { class: "notice notice--error", role: "alert", "{message}" } },
+                    Some(Ok(data)) => rsx! {
+                        p { class: "content-copy", "Rentang aktif: {data.from} – {data.to}" }
+                        div { class: "data-grid medical-service-recap-grid",
+                            DashboardValue { label: "Bandage", value: data.recap.bandage.to_string() }
+                            DashboardValue { label: "P3K", value: data.recap.p3k.to_string() }
+                            DashboardValue { label: "Gauze", value: data.recap.gauze.to_string() }
+                            DashboardValue { label: "Iodine", value: data.recap.iodine.to_string() }
+                            DashboardValue { label: "Syringe", value: data.recap.syringe.to_string() }
+                            DashboardValue { label: "Billing", value: format!("${}", data.recap.billing) }
+                            DashboardValue { label: "Cash", value: format!("${}", data.recap.cash) }
+                            DashboardValue { label: "Total", value: format!("${}", data.recap.total) }
+                        }
+                        div { class: "medical-service-table-wrap",
+                            table { class: "medical-service-table",
+                                thead { tr { th { "Waktu" } th { "Layanan" } th { "Detail" } th { "Pasien" } th { "Pembayaran" } th { "Total" } } }
+                                tbody {
+                                    for sale in &data.sales {
+                                        {
+                                            let patient_name = sale.patient_name.as_deref().unwrap_or("-").to_owned();
+                                            let payment_type = sale.payment_type.as_deref().unwrap_or("-").to_uppercase();
+                                            rsx! {
+                                                tr { key: "{sale.id}", td { "{sale.created_at}" } td { "{sale.service_type}" } td { "{sale.service_detail}" } td { "{patient_name}" } td { "{payment_type}" } td { "${sale.total}" } }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        div { class: "medical-history-pagination",
+                            p { class: "content-copy", "{data.total_count} transaksi · halaman {data.page} dari {data.page_count}" }
+                            div { class: "medical-preview-actions",
+                                Button { button_type: "button", variant: ButtonVariant::Outline, disabled: data.page <= 1, onclick: move |_| current_page.set(current_page().saturating_sub(1).max(1)), "Sebelumnya" }
+                                Button { button_type: "button", variant: ButtonVariant::Outline, disabled: data.page >= data.page_count, onclick: move |_| current_page.set(current_page() + 1), "Berikutnya" }
+                            }
+                        }
+                    },
                 }
             }
         }
