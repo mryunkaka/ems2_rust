@@ -279,6 +279,10 @@ The legacy `actions/get_activities.php` source is now mapped to authenticated Ru
 
 Release verification for this slice: `cargo build --locked --offline --release` passed. The new release binary started with synthetic testing configuration on loopback port 18085; unauthenticated pharmacy and activity-feed routes both redirected to `/login`, and `/dioxus/index.html` returned HTTP 200. The server was stopped after the smoke check. This does not verify authenticated DB-backed activity queries or visual rendering.
 
+## Staff directory search
+
+`GET /ajax/search_user_rh.php` is implemented as a Rust handler with the legacy empty-array response for queries shorter than two bytes, exact doctor/assistant position allowlists, active-user filtering, alphabetical ordering, ten-result cap, and normalized position/division labels. It returns only the legacy directory fields and requires an authenticated session. Its 20-per-60-second limiter is atomic and keyed by user plus requester IP; rate-limit responses preserve the legacy message and include `retry_after` and `Retry-After`. Synthetic MySQL HTTP coverage exercises filters, inactive exclusion, response fields, and limiter boundary/isolation. The legacy PHP source has no routing migration dependency beyond its endpoint contract; caller-by-caller browser QA remains open.
+
 ## Pharmacy heartbeat rate limit
 
 `GET /actions/heartbeat.php` now matches the legacy user-and-requester-IP allowance of 120 requests per 60 seconds. The counter is consumed atomically in the handler; guest requests retain the legacy inactive response without consuming an authenticated user bucket. A blocked request returns `Heartbeat terlalu sering.` as JSON with `retry_after` and `Retry-After`. Synthetic MySQL HTTP coverage verifies the 121st-request boundary and user/IP bucket isolation.

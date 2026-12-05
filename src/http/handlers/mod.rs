@@ -23,5 +23,6 @@ pub mod push_subscriptions;
 pub mod registration;
 pub mod search_dpjp;
 pub mod search_medic;
+pub mod search_user_rh;
 pub mod secure_files;
 pub mod training_availability;
