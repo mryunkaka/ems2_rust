@@ -98,6 +98,7 @@ fn App() -> Element {
         }
         "/medical-services/preview" => rsx! { MedicalServicePreviewPage {} },
         "/medical-records" | "/dashboard/rekam_medis_list.php" => rsx! { MedicalRecordsPage {} },
+        "/medical-records/detail" | "/dashboard/rekam_medis_view.php" => rsx! { MedicalRecordDetailPage {} },
         "/dashboard/gaji.php" | "/salary/recap" => rsx! { SalaryRecapPage {} },
         "/hr/leave-requests" | "/dashboard/pengajuan_cuti_resign.php" => rsx! { LeaveRequestsPage {} },
         "/hr/leave-tracking" | "/dashboard/tracking_cuti_resign.php" => rsx! { LeaveTrackingPage {} },
@@ -548,6 +549,56 @@ struct MedicalRecordListResponse {
     page: i64,
     per_page: i64,
     migration_missing: bool,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct MedicalRecordDetailResponse {
+    success: bool,
+    record: MedicalRecordDetailData,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct MedicalRecordDetailData {
+    id: i64,
+    record_code: String,
+    patient_name: String,
+    patient_citizen_id: Option<String>,
+    patient_occupation: Option<String>,
+    patient_dob: Option<String>,
+    patient_phone: Option<String>,
+    patient_gender: Option<String>,
+    patient_blood_type: Option<String>,
+    patient_address: Option<String>,
+    patient_status: Option<String>,
+    medical_result_text: String,
+    jenis_operasi: Option<String>,
+    operasi_type: String,
+    doctor_name: Option<String>,
+    assistant_names: Option<String>,
+    created_by_name: Option<String>,
+    created_at: String,
+    source_provider: Option<String>,
+    visibility_scope: String,
+    attachments: Vec<MedicalRecordAttachmentData>,
+    history: Vec<MedicalRecordHistoryData>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct MedicalRecordAttachmentData {
+    label: String,
+    path: String,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct MedicalRecordHistoryData {
+    action: String,
+    actor_name_snapshot: Option<String>,
+    notes: Option<String>,
+    created_at: String,
 }
 
 #[derive(Clone, Deserialize, PartialEq)]
@@ -5939,6 +5990,8 @@ fn MedicalRecordCard(record: MedicalRecordListItem, private_mode: bool) -> Eleme
         .unwrap_or("Pekerjaan belum dicatat");
     let doctor = record.doctor_name.as_deref().unwrap_or("Belum dicatat");
     let operation = record.jenis_operasi.as_deref().unwrap_or("-");
+    let mode = if private_mode { "forensic_private" } else { "standard" };
+    let detail_href = format!("/medical-records/detail?id={}&mode={mode}", record.id);
     rsx! {
         article { class: "medical-record-card",
             div { class: "medical-record-card__heading",
@@ -5962,9 +6015,176 @@ fn MedicalRecordCard(record: MedicalRecordListItem, private_mode: bool) -> Eleme
                 if let Some(level) = &record.operasi_type { " · {level}" }
                 if let Some(provider) = &record.source_provider { " · Sumber: {provider}" }
             }
+            a { class: "medical-record-detail-link", href: "{detail_href}", "Buka detail rekam medis" }
             if !record.can_edit && !record.can_delete && private_mode {
                 p { class: "medical-record-card__permission", "Akses baca saja" }
             }
+        }
+    }
+}
+
+fn current_query_value(name: &str) -> Option<String> {
+    let query = web_sys::window()?.location().search().ok()?;
+    query
+        .trim_start_matches('?')
+        .split('&')
+        .filter_map(|part| part.split_once('='))
+        .find_map(|(key, value)| (key == name).then(|| value.to_owned()))
+}
+
+async fn load_medical_record_detail(path: &str) -> Result<MedicalRecordDetailResponse, String> {
+    let response = Request::get(path)
+        .send()
+        .await
+        .map_err(|_| "Detail rekam medis belum dapat dimuat.".to_owned())?;
+    let status = response.status();
+    let body = response
+        .json::<MedicalRecordDetailResponse>()
+        .await
+        .map_err(|_| "Detail rekam medis belum dapat dimuat.".to_owned())?;
+    if status >= 400 || !body.success {
+        return Err("Detail rekam medis tidak dapat diakses.".to_owned());
+    }
+    Ok(body)
+}
+
+#[component]
+fn MedicalRecordDetailPage() -> Element {
+    let record_id = current_query_value("id").unwrap_or_default();
+    let mode = current_query_value("mode").unwrap_or_else(|| "standard".to_owned());
+    let valid_id = record_id.parse::<i64>().is_ok_and(|id| id > 0);
+    let request_path = format!(
+        "/api/ui/medical-records/{record_id}?mode={}",
+        encode_query_component(&mode)
+    );
+    let detail = use_resource(move || {
+        let request_path = request_path.clone();
+        async move {
+            if !valid_id {
+                Err("ID rekam medis tidak valid.".to_owned())
+            } else {
+                load_medical_record_detail(&request_path).await
+            }
+        }
+    });
+    let result = detail.read().as_ref().cloned();
+    let data = result.as_ref().and_then(|result| result.as_ref().ok());
+    let error = result.as_ref().and_then(|result| result.as_ref().err());
+
+    rsx! {
+        document::Title { "Detail rekam medis | EMS2" }
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page medical-records-page",
+            section { class: "content-card medical-record-detail",
+                header { class: "content-header",
+                    div {
+                        h1 { "Detail rekam medis" }
+                        p { class: "content-copy", "Konten klinis ditampilkan sebagai teks aman. Lampiran dibuka melalui endpoint file terotorisasi." }
+                    }
+                    a { class: "medical-record-back-link", href: "/medical-records?mode={mode}", "Kembali ke daftar" }
+                }
+                if let Some(message) = error {
+                    p { class: "notice notice--error", role: "alert", "{message}" }
+                } else if let Some(response) = data {
+                    MedicalRecordDetailContent { record: response.record.clone() }
+                } else {
+                    p { class: "content-copy", role: "status", "Memuat detail rekam medis…" }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn MedicalRecordDetailContent(record: MedicalRecordDetailData) -> Element {
+    let citizen_id = record.patient_citizen_id.as_deref().unwrap_or("-");
+    let dob = record.patient_dob.as_deref().unwrap_or("-");
+    let occupation = record.patient_occupation.as_deref().unwrap_or("-");
+    let phone = record.patient_phone.as_deref().unwrap_or("-");
+    let gender = record.patient_gender.as_deref().unwrap_or("-");
+    let blood_type = record.patient_blood_type.as_deref().unwrap_or("-");
+    let address = record.patient_address.as_deref().unwrap_or("-");
+    let patient_status = record.patient_status.as_deref().unwrap_or("-");
+    let doctor = record.doctor_name.as_deref().unwrap_or("-");
+    let assistants = record.assistant_names.as_deref().unwrap_or("-");
+    let creator = record.created_by_name.as_deref().unwrap_or("-");
+    let operation = record.jenis_operasi.as_deref().unwrap_or("-");
+    rsx! {
+        section { class: "medical-record-detail__hero",
+            p { class: "medical-record-detail__eyebrow", "{record.record_code} · {record.created_at}" }
+            h2 { "{record.patient_name}" }
+            p { class: "content-copy", "{gender} · {occupation} · Scope {record.visibility_scope}" }
+        }
+        section { class: "medical-record-detail__section",
+            h3 { "Identitas pasien" }
+            dl { class: "medical-record-detail__grid",
+                div { dt { "Citizen ID" } dd { "{citizen_id}" } }
+                div { dt { "Tanggal lahir" } dd { "{dob}" } }
+                div { dt { "Telepon" } dd { "{phone}" } }
+                div { dt { "Golongan darah" } dd { "{blood_type}" } }
+                div { dt { "Alamat" } dd { "{address}" } }
+                div { dt { "Status" } dd { "{patient_status}" } }
+            }
+        }
+        section { class: "medical-record-detail__section",
+            h3 { "Tim dan tindakan" }
+            dl { class: "medical-record-detail__grid",
+                div { dt { "Dokter DPJP" } dd { "{doctor}" } }
+                div { dt { "Asisten" } dd { "{assistants}" } }
+                div { dt { "Jenis operasi" } dd { "{operation} · {record.operasi_type}" } }
+                div { dt { "Dibuat oleh" } dd { "{creator}" } }
+                if let Some(provider) = &record.source_provider {
+                    div { dt { "Sumber" } dd { "{provider}" } }
+                }
+            }
+        }
+        section { class: "medical-record-detail__section",
+            h3 { "Hasil rekam medis" }
+            pre { class: "medical-record-clinical-text", "{record.medical_result_text}" }
+        }
+        section { class: "medical-record-detail__section",
+            h3 { "Lampiran" }
+            if record.attachments.is_empty() {
+                p { class: "content-copy", "Tidak ada lampiran yang terdaftar." }
+            } else {
+                div { class: "medical-record-attachments",
+                    for (index, attachment) in record.attachments.iter().enumerate() {
+                        MedicalRecordAttachmentView { key: "{record.id}-{index}", attachment: attachment.clone() }
+                    }
+                }
+            }
+        }
+        if !record.history.is_empty() {
+            section { class: "medical-record-detail__section",
+                h3 { "Riwayat akses private" }
+                ul { class: "medical-record-history",
+                    for (index, item) in record.history.iter().enumerate() {
+                        MedicalRecordHistoryRow { key: "{record.id}-history-{index}", item: item.clone() }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn MedicalRecordHistoryRow(item: MedicalRecordHistoryData) -> Element {
+    let actor = item.actor_name_snapshot.as_deref().unwrap_or("Pengguna");
+    rsx! {
+        li {
+            "{item.created_at} · {item.action} · {actor}"
+            if let Some(notes) = &item.notes { " · {notes}" }
+        }
+    }
+}
+
+#[component]
+fn MedicalRecordAttachmentView(attachment: MedicalRecordAttachmentData) -> Element {
+    let url = format!("/ajax/secure_file.php?path={}", encode_query_component(&attachment.path));
+    rsx! {
+        article { class: "medical-record-attachment",
+            a { href: "{url}", target: "_blank", rel: "noopener noreferrer", "{attachment.label} · Buka file" }
+            img { src: "{url}", alt: "Pratinjau {attachment.label}", loading: "lazy" }
         }
     }
 }

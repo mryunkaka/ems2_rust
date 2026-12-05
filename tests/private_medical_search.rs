@@ -42,21 +42,25 @@ fn user(id: i64, name: &str, role: &str, division: Option<&str>) -> User {
 
 async fn create_fixture() -> laravel::Result<()> {
     laravel::db::query!(
-        "DROP TABLE IF EXISTS medical_record_assistants, medical_records, forensic_private_access_grants, user_rh"
+        "DROP TABLE IF EXISTS forensic_private_record_logs, medical_record_supporting_images, medical_record_assistants, medical_records, forensic_private_access_grants, user_rh"
     )
     .update()
     .await?;
-    laravel::db::query!("CREATE TABLE forensic_private_access_grants (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, medic_user_id INT NOT NULL UNIQUE, can_view_all TINYINT(1) NOT NULL DEFAULT 0, can_create TINYINT(1) NOT NULL DEFAULT 0)")
+    laravel::db::query!("CREATE TABLE forensic_private_access_grants (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, medic_user_id INT NOT NULL UNIQUE, can_view_all TINYINT(1) NOT NULL DEFAULT 0, can_view_own TINYINT(1) NOT NULL DEFAULT 0, can_create TINYINT(1) NOT NULL DEFAULT 0, can_edit TINYINT(1) NOT NULL DEFAULT 0, can_delete TINYINT(1) NOT NULL DEFAULT 0)")
         .update().await?;
     laravel::db::query!("CREATE TABLE user_rh (id BIGINT NOT NULL PRIMARY KEY, full_name VARCHAR(150) NOT NULL, position VARCHAR(80) NULL, cuti_status VARCHAR(20) NULL, cuti_start_date DATE NULL, cuti_end_date DATE NULL)")
         .update().await?;
     laravel::db::query!("CREATE TABLE medical_record_assistants (id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, medical_record_id BIGINT NOT NULL, assistant_user_id BIGINT NOT NULL, sort_order INT NOT NULL DEFAULT 1)")
         .update().await?;
-    laravel::db::query!("CREATE TABLE medical_records (id BIGINT NOT NULL PRIMARY KEY, record_code VARCHAR(80) NULL, patient_name VARCHAR(150) NULL, patient_citizen_id VARCHAR(80) NULL, patient_dob DATE NULL, patient_gender VARCHAR(40) NULL, patient_occupation VARCHAR(80) NULL, jenis_operasi VARCHAR(120) NULL, operasi_type VARCHAR(30) NULL, doctor_id BIGINT NULL, assistant_id BIGINT NULL, source_provider VARCHAR(50) NULL, visibility_scope VARCHAR(40) NOT NULL DEFAULT 'standard', created_by BIGINT NULL, created_at DATETIME NOT NULL)")
+    laravel::db::query!("CREATE TABLE medical_records (id BIGINT NOT NULL PRIMARY KEY, record_code VARCHAR(80) NULL, patient_name VARCHAR(150) NULL, patient_citizen_id VARCHAR(80) NULL, patient_dob DATE NULL, patient_gender VARCHAR(40) NULL, patient_blood_type VARCHAR(20) NULL, patient_phone VARCHAR(20) NULL, patient_address VARCHAR(255) NULL, patient_status VARCHAR(50) NULL, patient_occupation VARCHAR(80) NULL, jenis_operasi VARCHAR(120) NULL, operasi_type VARCHAR(30) NULL, medical_result_html TEXT NULL, ktp_file_path VARCHAR(255) NULL, mri_file_path VARCHAR(255) NULL, visum_letter_file_path VARCHAR(255) NULL, doctor_id BIGINT NULL, assistant_id BIGINT NULL, source_provider VARCHAR(50) NULL, visibility_scope VARCHAR(40) NOT NULL DEFAULT 'standard', created_by BIGINT NULL, created_at DATETIME NOT NULL)")
+        .update().await?;
+    laravel::db::query!("CREATE TABLE medical_record_supporting_images (id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, medical_record_id BIGINT NOT NULL, file_path VARCHAR(255) NOT NULL, sort_order INT NOT NULL DEFAULT 1)")
+        .update().await?;
+    laravel::db::query!("CREATE TABLE forensic_private_record_logs (id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, medical_record_id BIGINT NOT NULL, resource_type VARCHAR(30) NOT NULL DEFAULT 'rekam_medis_private', action ENUM('created','viewed','edited','deleted') NOT NULL, actor_user_id BIGINT NULL, actor_name_snapshot VARCHAR(150) NULL, notes VARCHAR(255) NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         .update().await?;
     laravel::db::query!("INSERT INTO medical_records (id, record_code, patient_name, patient_citizen_id, patient_dob, visibility_scope, created_by, created_at) VALUES (1, 'SYN-PRIVATE-001', 'Synthetic Private Alpha', 'SYN-CITIZEN-001', '2000-01-02', 'forensic_private', 42, '2026-12-05 10:00:00'), (2, 'SYN-PRIVATE-002', 'Synthetic Private Beta', 'SYN-CITIZEN-002', '2001-02-03', 'forensic_private', 43, '2026-12-05 11:00:00'), (3, 'SYN-STANDARD-003', 'Synthetic Standard Gamma', 'SYN-CITIZEN-003', '2002-03-04', 'standard', 42, '2026-12-05 12:00:00'), (4, 'SYN-PRIVATE-004', 'Synthetic Private Delta', 'SYN-CITIZEN-004', '2003-04-05', 'forensic_private', 44, '2026-12-05 13:00:00')")
         .insert().await?;
-    laravel::db::query!("INSERT INTO forensic_private_access_grants (medic_user_id, can_view_all, can_create) VALUES (44, 0, 1), (45, 1, 0), (46, 1, 1)")
+    laravel::db::query!("INSERT INTO forensic_private_access_grants (medic_user_id, can_view_all, can_view_own, can_create, can_edit, can_delete) VALUES (44, 0, 1, 0, 0, 0), (45, 1, 0, 0, 0, 0), (46, 1, 0, 1, 0, 0)")
         .insert().await?;
     laravel::db::query!("INSERT INTO user_rh (id, full_name, position) VALUES (1, 'Synthetic Doctor', 'Medic'), (2, 'Synthetic Assistant', 'Medic'), (50, 'Synthetic Medic on Leave', 'Medic')")
         .insert().await?;
@@ -64,11 +68,15 @@ async fn create_fixture() -> laravel::Result<()> {
         .update().await?;
     laravel::db::query!("UPDATE medical_records SET patient_occupation = 'Civilian', patient_gender = 'Perempuan', jenis_operasi = 'ORIF', operasi_type = 'major', doctor_id = 1, assistant_id = 2 WHERE id = 1")
         .update().await?;
+    laravel::db::query!("UPDATE medical_records SET medical_result_html = '<p>Hasil sintetis</p><script>alert(1)</script>', ktp_file_path = 'storage/medical_records/ktp/synthetic-ktp.jpg', mri_file_path = 'storage/medical_records/mri/synthetic-mri.jpg' WHERE id = 1")
+        .update().await?;
     laravel::db::query!(
         "INSERT INTO medical_record_assistants (medical_record_id, assistant_user_id, sort_order) VALUES (1, 2, 1)"
     )
     .insert()
     .await?;
+    laravel::db::query!("INSERT INTO medical_record_supporting_images (medical_record_id, file_path, sort_order) VALUES (1, 'storage/medical_records/mri/synthetic-mri.jpg', 1), (1, 'storage/medical_records/mri/synthetic-extra.jpg', 2)")
+        .insert().await?;
     Ok(())
 }
 
@@ -88,6 +96,49 @@ async fn medical_record_list_scopes_modes_grants_search_and_actions(app: Applica
     assert_eq!(private_own.json()["total"], 1);
     assert_eq!(private_own.json()["items"][0]["id"], 4);
     assert_eq!(private_own.json()["items"][0]["canEdit"], false);
+
+    let own_detail = app
+        .get("/api/ui/medical-records/4?mode=forensic_private")
+        .acting_as(&user(44, "Synthetic Granted Medic", "Staff", Some("Medis")))
+        .await;
+    own_detail.assert_ok();
+    assert_eq!(
+        own_detail.header("cache-control"),
+        Some("private, no-store, max-age=0, must-revalidate")
+    );
+    assert_eq!(own_detail.json()["record"]["id"], 4);
+    assert_eq!(own_detail.json()["record"]["history"].as_array().unwrap().len(), 0);
+    assert_eq!(
+        laravel::db::query!("SELECT COUNT(*) AS total FROM forensic_private_record_logs WHERE medical_record_id = 4 AND action = 'viewed'")
+            .scalar::<i64>().await?.unwrap_or_default(),
+        1
+    );
+
+    let all_detail = app
+        .get("/api/ui/medical-records/1?mode=forensic_private")
+        .acting_as(&user(45, "Synthetic Read Only", "Staff", Some("Medis")))
+        .await;
+    all_detail.assert_ok();
+    let all_detail_body = all_detail.json();
+    let clinical_text = all_detail_body["record"]["medicalResultText"].as_str().unwrap();
+    assert!(clinical_text.contains("Hasil sintetis"));
+    assert!(!clinical_text.contains('<'));
+    assert_eq!(all_detail.json()["record"]["attachments"].as_array().unwrap().len(), 3);
+
+    let native_detail = app
+        .get("/api/ui/medical-records/1?mode=forensic_private")
+        .acting_as(&user(42, "Synthetic Forensic Medic", "Staff", Some("Forensic")))
+        .await;
+    native_detail.assert_ok();
+    assert_eq!(native_detail.json()["record"]["history"].as_array().unwrap().len(), 2);
+    app.get("/api/ui/medical-records/3?mode=forensic_private")
+        .acting_as(&user(42, "Synthetic Forensic Medic", "Staff", Some("Forensic")))
+        .await
+        .assert_status(404);
+    app.get("/api/ui/medical-records/1?mode=forensic_private")
+        .acting_as(&user(47, "Synthetic Unassigned", "Staff", Some("Medis")))
+        .await
+        .assert_status(403);
 
     let private_all = app
         .get("/api/ui/medical-records?mode=forensic_private&search=Alpha")

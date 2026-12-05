@@ -13,6 +13,11 @@ pub struct MedicalRecordListQuery {
     page: Option<i64>,
 }
 
+#[laravel::query]
+pub struct MedicalRecordDetailQuery {
+    mode: Option<String>,
+}
+
 #[derive(laravel::db::FromRow, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct MedicalRecordListItem {
@@ -37,6 +42,84 @@ struct GrantColumns {
     column_name: String,
 }
 
+#[derive(laravel::db::FromRow)]
+struct MedicalRecordSupportingImage {
+    file_path: String,
+}
+
+#[derive(laravel::db::FromRow, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MedicalRecordAttachment {
+    label: String,
+    path: String,
+}
+
+#[derive(laravel::db::FromRow, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MedicalRecordHistory {
+    action: String,
+    actor_name_snapshot: Option<String>,
+    notes: Option<String>,
+    created_at: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MedicalRecordDetail {
+    id: i64,
+    record_code: String,
+    patient_name: String,
+    patient_citizen_id: Option<String>,
+    patient_occupation: Option<String>,
+    patient_dob: Option<String>,
+    patient_phone: Option<String>,
+    patient_gender: Option<String>,
+    patient_blood_type: Option<String>,
+    patient_address: Option<String>,
+    patient_status: Option<String>,
+    medical_result_text: String,
+    jenis_operasi: Option<String>,
+    operasi_type: String,
+    doctor_name: Option<String>,
+    assistant_names: Option<String>,
+    created_by_name: Option<String>,
+    created_at: String,
+    source_provider: Option<String>,
+    visibility_scope: String,
+    can_edit: bool,
+    can_delete: bool,
+    attachments: Vec<MedicalRecordAttachment>,
+    history: Vec<MedicalRecordHistory>,
+}
+
+#[derive(laravel::db::FromRow)]
+struct MedicalRecordDetailRow {
+    id: i64,
+    record_code: Option<String>,
+    patient_name: String,
+    patient_citizen_id: Option<String>,
+    patient_occupation: Option<String>,
+    patient_dob: Option<String>,
+    patient_phone: Option<String>,
+    patient_gender: Option<String>,
+    patient_blood_type: Option<String>,
+    patient_address: Option<String>,
+    patient_status: Option<String>,
+    medical_result_text: Option<String>,
+    jenis_operasi: Option<String>,
+    operasi_type: Option<String>,
+    doctor_name: Option<String>,
+    assistant_names: Option<String>,
+    created_by_name: Option<String>,
+    created_at: String,
+    source_provider: Option<String>,
+    visibility_scope: String,
+    created_by: Option<i64>,
+    ktp_file_path: Option<String>,
+    mri_file_path: Option<String>,
+    visum_letter_file_path: Option<String>,
+}
+
 pub async fn index(Authenticated(user): Authenticated<User>, Query(query): Query<MedicalRecordListQuery>) -> Response {
     if user.id <= 0 {
         return fail("Unauthorized", 401);
@@ -44,7 +127,10 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(query): Query
     match auth::user_is_on_cuti(user.id).await {
         Ok(true) => return fail("Akses rekam medis ditutup selama masa cuti", 403),
         Ok(false) => {}
-        Err(_) => return unavailable(),
+        Err(_) => {
+            tracing::error!("Medical-record list cuti check failed; details redacted");
+            return unavailable();
+        }
     }
 
     let mode = query.mode.as_deref().unwrap_or("standard");
@@ -55,7 +141,10 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(query): Query
         match private_permissions(&user).await {
             Ok(Some(permissions)) => permissions,
             Ok(None) => return denied(),
-            Err(_) => return unavailable(),
+            Err(_) => {
+                tracing::error!("Medical-record list permission check failed; details redacted");
+                return unavailable();
+            }
         }
     } else {
         (true, true, true, true)
@@ -73,7 +162,9 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(query): Query
     let user_id = user.id;
     let scope_exists = match column_exists("medical_records", "visibility_scope").await {
         Ok(value) => value,
-        Err(_) => return unavailable(),
+        Err(_) => {
+            return unavailable();
+        }
     };
     if private_mode && !scope_exists {
         return Json(serde_json::json!({"success": true, "items": [], "total": 0, "page": 1, "perPage": 100, "migrationMissing": true}))
@@ -115,6 +206,201 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(query): Query
         }
     };
     Json(serde_json::json!({"success": true, "items": rows, "total": count, "page": page, "perPage": per_page, "migrationMissing": false}))
+        .into_response()
+        .with_header("cache-control", no_store())
+        .with_header("pragma", "no-cache")
+        .with_header("x-content-type-options", "nosniff")
+}
+
+pub async fn show(
+    Authenticated(user): Authenticated<User>,
+    Params(record_id): Params<i64>,
+    Query(query): Query<MedicalRecordDetailQuery>,
+) -> Response {
+    detail(user, record_id, query.mode.as_deref()).await
+}
+
+async fn detail(user: User, record_id: i64, requested_mode: Option<&str>) -> Response {
+    if user.id <= 0 || record_id <= 0 {
+        return fail("ID rekam medis tidak valid", 422);
+    }
+    match auth::user_is_on_cuti(user.id).await {
+        Ok(true) => return fail("Akses rekam medis ditutup selama masa cuti", 403),
+        Ok(false) => {}
+        Err(_) => {
+            return unavailable();
+        }
+    }
+    let mode = requested_mode.unwrap_or("standard");
+    if !matches!(mode, "standard" | "forensic_private") {
+        return fail("Mode rekam medis tidak valid", 422);
+    }
+    let (can_view_all, can_view_own, can_edit, can_delete) = if mode == "forensic_private" {
+        match private_permissions(&user).await {
+            Ok(Some(permissions)) => permissions,
+            Ok(None) => return denied(),
+            Err(_) => {
+                tracing::error!("Medical-record detail permission check failed; details redacted");
+                return unavailable();
+            }
+        }
+    } else {
+        (true, true, true, true)
+    };
+    let user_id = user.id;
+    let private_mode = mode == "forensic_private";
+    let standard_admin = crate::authorization::is_programmer_roxwood(Some(&user.full_name))
+        || secure_files::normalize_division(user.division.as_deref().unwrap_or_default()) == "Executive";
+    let row: Option<MedicalRecordDetailRow> = match laravel::db::query!(
+        "SELECT r.id, COALESCE(r.record_code, CONCAT('MR-', LPAD(r.id, 6, '0'))) AS record_code, r.patient_name, r.patient_citizen_id, r.patient_occupation, DATE_FORMAT(r.patient_dob, '%Y-%m-%d') AS patient_dob, r.patient_phone, r.patient_gender, r.patient_blood_type, r.patient_address, r.patient_status, REGEXP_REPLACE(COALESCE(r.medical_result_html, ''), '<[^>]*>', ' ') AS medical_result_text, r.jenis_operasi, r.operasi_type, d.full_name AS doctor_name, COALESCE(assistants.assistant_names, a.full_name) AS assistant_names, creator.full_name AS created_by_name, DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i:%s') AS created_at, r.source_provider, COALESCE(r.visibility_scope, 'standard') AS visibility_scope, r.created_by, r.ktp_file_path, r.mri_file_path, r.visum_letter_file_path FROM medical_records r LEFT JOIN user_rh d ON d.id = r.doctor_id LEFT JOIN user_rh a ON a.id = r.assistant_id LEFT JOIN user_rh creator ON creator.id = r.created_by LEFT JOIN (SELECT mra.medical_record_id, GROUP_CONCAT(u.full_name ORDER BY mra.sort_order ASC, u.full_name ASC SEPARATOR ', ') AS assistant_names FROM medical_record_assistants mra INNER JOIN user_rh u ON u.id = mra.assistant_user_id GROUP BY mra.medical_record_id) assistants ON assistants.medical_record_id = r.id WHERE r.id = {record_id} AND (({private_mode} = 1 AND COALESCE(r.visibility_scope, 'standard') = 'forensic_private') OR ({private_mode} = 0 AND COALESCE(r.visibility_scope, 'standard') = 'standard')) AND ({private_mode} = 0 OR {can_view_all} = 1 OR ({can_view_own} = 1 AND r.created_by = {user_id})) LIMIT 1"
+    )
+    .select_one_as()
+    .await
+    {
+        Ok(row) => row,
+        Err(_) => {
+            tracing::error!("Medical-record detail query failed; details redacted");
+            return unavailable();
+        },
+    };
+    let Some(row) = row else {
+        return not_found();
+    };
+
+    if private_mode {
+        let has_log_table = match table_exists("forensic_private_record_logs").await {
+            Ok(exists) => exists,
+            Err(_) => {
+                tracing::error!("Medical-record private audit table check failed; details redacted");
+                return unavailable();
+            }
+        };
+        let has_resource_type = match column_exists("forensic_private_record_logs", "resource_type").await {
+            Ok(exists) => exists,
+            Err(_) => {
+                tracing::error!("Medical-record private audit column check failed; details redacted");
+                return unavailable();
+            }
+        };
+        if !has_log_table || !has_resource_type {
+            return unavailable();
+        }
+        let actor_name = user.full_name.trim();
+        if laravel::db::query!(
+            "INSERT INTO forensic_private_record_logs (medical_record_id, resource_type, action, actor_user_id, actor_name_snapshot, notes) VALUES ({record_id}, 'rekam_medis_private', 'viewed', {user_id}, {actor_name}, '')"
+        )
+        .insert()
+        .await
+        .is_err()
+        {
+            tracing::error!("Medical-record private-view audit insert failed; details redacted");
+            return unavailable();
+        }
+    }
+
+    let mut attachments = Vec::new();
+    for (label, path) in [
+        ("KTP", row.ktp_file_path.as_deref()),
+        ("Foto medis", row.mri_file_path.as_deref()),
+        ("Surat visum", row.visum_letter_file_path.as_deref()),
+    ] {
+        if let Some(path) = path.map(str::trim).filter(|path| !path.is_empty()) {
+            attachments.push(MedicalRecordAttachment {
+                label: label.to_owned(),
+                path: path.to_owned(),
+            });
+        }
+    }
+    let support_table = match table_exists("medical_record_supporting_images").await {
+        Ok(exists) => exists,
+        Err(_) => {
+            return unavailable();
+        }
+    };
+    if support_table {
+        let supporting_rows: Vec<MedicalRecordSupportingImage> = match laravel::db::query!(
+            "SELECT file_path FROM medical_record_supporting_images WHERE medical_record_id = {record_id} ORDER BY sort_order, id"
+        )
+        .select_as()
+        .await
+        {
+            Ok(paths) => paths,
+            Err(_) => {
+                tracing::error!("Medical-record supporting image query failed; details redacted");
+                return unavailable();
+            },
+        };
+        for supporting in supporting_rows {
+            let path = supporting.file_path;
+            if !path.trim().is_empty() && !attachments.iter().any(|attachment| attachment.path == path) {
+                attachments.push(MedicalRecordAttachment {
+                    label: "Lampiran medis".to_owned(),
+                    path,
+                });
+            }
+        }
+    }
+
+    let history = if private_mode
+        && secure_files::native_forensic_access(
+            &user,
+            &secure_files::normalize_division(user.division.as_deref().unwrap_or_default()),
+        ) {
+        match laravel::db::query!(
+            "SELECT action, actor_name_snapshot, notes, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at FROM forensic_private_record_logs WHERE medical_record_id = {record_id} AND resource_type = 'rekam_medis_private' ORDER BY created_at DESC, id DESC LIMIT 100"
+        )
+        .select_as()
+        .await
+        {
+            Ok(history) => history,
+            Err(error) => {
+                tracing::error!(error = %error, "Medical-record private history query failed; PHI redacted");
+                return unavailable();
+            },
+        }
+    } else {
+        Vec::new()
+    };
+    let standard_owner_or_admin = standard_admin || row.created_by == Some(user_id);
+    let imported_standard =
+        row.source_provider.as_deref() == Some("medical_center") && row.visibility_scope != "forensic_private";
+    let can_edit = if private_mode {
+        can_edit && (can_view_all || row.created_by == Some(user_id))
+    } else {
+        standard_owner_or_admin
+    } && !imported_standard;
+    let can_delete = if private_mode {
+        can_delete && (can_view_all || row.created_by == Some(user_id))
+    } else {
+        standard_owner_or_admin
+    } && !imported_standard;
+    let detail = MedicalRecordDetail {
+        id: row.id,
+        record_code: row.record_code.unwrap_or_else(|| format!("MR-{:06}", row.id)),
+        patient_name: row.patient_name,
+        patient_citizen_id: row.patient_citizen_id,
+        patient_occupation: row.patient_occupation,
+        patient_dob: row.patient_dob,
+        patient_phone: row.patient_phone,
+        patient_gender: row.patient_gender,
+        patient_blood_type: row.patient_blood_type,
+        patient_address: row.patient_address,
+        patient_status: row.patient_status,
+        medical_result_text: row.medical_result_text.unwrap_or_default(),
+        jenis_operasi: row.jenis_operasi,
+        operasi_type: row.operasi_type.unwrap_or_default(),
+        doctor_name: row.doctor_name,
+        assistant_names: row.assistant_names,
+        created_by_name: row.created_by_name,
+        created_at: row.created_at,
+        source_provider: row.source_provider,
+        visibility_scope: row.visibility_scope,
+        can_edit,
+        can_delete,
+        attachments,
+        history,
+    };
+    Json(serde_json::json!({"success": true, "record": detail}))
         .into_response()
         .with_header("cache-control", no_store())
         .with_header("pragma", "no-cache")
@@ -222,8 +508,17 @@ async fn column_exists(table: &str, column: &str) -> laravel::Result<bool> {
     Ok(count > 0)
 }
 
+async fn table_exists(table: &str) -> laravel::Result<bool> {
+    let count: i64 = laravel::db::query!("SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = {table}")
+        .scalar().await?.unwrap_or_default();
+    Ok(count > 0)
+}
+
 fn denied() -> Response {
     fail("Akses Rekam Medis Private ditolak", 403)
+}
+fn not_found() -> Response {
+    fail("Rekam medis tidak ditemukan", 404)
 }
 fn unavailable() -> Response {
     tracing::error!("Medical-record list query failed; PHI and SQL details redacted");

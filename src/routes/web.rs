@@ -141,8 +141,17 @@ pub fn routes(route: &mut Router) {
         .get("/medical-records", frontend::medical_service_preview_page)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
+        .get("/medical-records/detail", frontend::medical_service_preview_page)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
         .get(
             "/dashboard/rekam_medis_list.php",
+            frontend::medical_service_preview_page,
+        )
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get(
+            "/dashboard/rekam_medis_view.php",
             frontend::medical_service_preview_page,
         )
         .middleware(crate::http::middleware::redirect_unauthenticated);
@@ -154,6 +163,9 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/api/ui/medical-records", medical_records::index)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/api/ui/medical-records/{record_id}", medical_records::show)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/hr/leave-requests", leave_requests::page)
