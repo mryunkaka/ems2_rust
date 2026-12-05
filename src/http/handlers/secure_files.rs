@@ -1,4 +1,5 @@
 use std::path::{Component, Path, PathBuf};
+use std::{fs::File as FsFile, io::Read};
 
 use laravel::db;
 use laravel::http::File;
@@ -164,12 +165,53 @@ pub async fn show(
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
+    let content_type = detect_content_type(&file_path);
     Ok(File::new(file_path.to_string_lossy().into_owned())
         .name(file_name)
+        .content_type(content_type)
         .into_response()
         .with_header("cache-control", "private, no-store, max-age=0, must-revalidate")
         .with_header("pragma", "no-cache")
         .with_header("x-content-type-options", "nosniff"))
+}
+
+fn detect_content_type(path: &Path) -> String {
+    let Ok(mut file) = FsFile::open(path) else {
+        return "application/octet-stream".to_owned();
+    };
+    let mut sample = [0_u8; 8192];
+    let read = file
+        .by_ref()
+        .take(sample.len() as u64)
+        .read(&mut sample)
+        .unwrap_or_default();
+    let sample = &sample[..read];
+    if sample.is_empty() {
+        return "application/x-empty".to_owned();
+    }
+    if let Some(kind) = infer::get(sample) {
+        return kind.mime_type().to_owned();
+    }
+    let Ok(text) = std::str::from_utf8(sample) else {
+        return "application/octet-stream".to_owned();
+    };
+    let text = text.trim_start_matches('\u{feff}').trim_start();
+    if (text.starts_with('{') || text.starts_with('[')) && serde_json::from_str::<serde_json::Value>(text).is_ok() {
+        return "application/json".to_owned();
+    }
+    if text.starts_with("<!DOCTYPE html") || text.starts_with("<html") {
+        return "text/html".to_owned();
+    }
+    if text.starts_with("<?xml") {
+        return "text/xml".to_owned();
+    }
+    if text
+        .chars()
+        .any(|character| character.is_control() && !matches!(character, '\n' | '\r' | '\t' | '\u{000c}'))
+    {
+        return "application/octet-stream".to_owned();
+    }
+    "text/plain".to_owned()
 }
 
 fn valid_work_anniversary_path(path: &str) -> bool {
@@ -248,16 +290,42 @@ async fn medical_record_row_allowed(record: MedicalRecordFile, user: &User, divi
             if !table_exists("forensic_private_access_grants").await? {
                 return Ok(false);
             }
-            let grant: Option<ForensicGrant> = db::query!("SELECT can_view_all, can_view_own, can_create, can_edit, can_delete FROM forensic_private_access_grants WHERE medic_user_id = {user.id} LIMIT 1")
-                .select_one_as().await?;
-            Ok(grant.is_some_and(|grant| {
-                grant.can_view_all != 0
-                    || ((grant.can_view_own != 0
-                        || grant.can_create != 0
-                        || grant.can_edit != 0
-                        || grant.can_delete != 0)
-                        && record.created_by == Some(user.id))
-            }))
+            let available: Vec<AvailableColumn> = db::query!("SELECT column_name AS column_name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'forensic_private_access_grants' AND column_name IN ('can_view_all', 'can_view_own', 'can_create', 'can_edit', 'can_delete')")
+                .select_as().await?;
+            let available: Vec<&str> = available.iter().map(|column| column.column_name.as_str()).collect();
+            if available.len() == 5 {
+                let grant: Option<ForensicGrant> = db::query!("SELECT can_view_all, can_view_own, can_create, can_edit, can_delete FROM forensic_private_access_grants WHERE medic_user_id = {user.id} LIMIT 1")
+                    .select_one_as().await?;
+                return Ok(grant.is_some_and(|grant| {
+                    grant.can_view_all != 0
+                        || ((grant.can_view_own != 0
+                            || grant.can_create != 0
+                            || grant.can_edit != 0
+                            || grant.can_delete != 0)
+                            && record.created_by == Some(user.id))
+                }));
+            }
+            let mut can_view_all = false;
+            let mut can_view_own = false;
+            for column in ["can_view_all", "can_view_own", "can_create", "can_edit", "can_delete"] {
+                if !available.contains(&column) {
+                    continue;
+                }
+                let granted = match column {
+                    "can_view_all" => db::query!("SELECT can_view_all FROM forensic_private_access_grants WHERE medic_user_id = {user.id} LIMIT 1").scalar::<i64>().await?.unwrap_or_default() != 0,
+                    "can_view_own" => db::query!("SELECT can_view_own FROM forensic_private_access_grants WHERE medic_user_id = {user.id} LIMIT 1").scalar::<i64>().await?.unwrap_or_default() != 0,
+                    "can_create" => db::query!("SELECT can_create FROM forensic_private_access_grants WHERE medic_user_id = {user.id} LIMIT 1").scalar::<i64>().await?.unwrap_or_default() != 0,
+                    "can_edit" => db::query!("SELECT can_edit FROM forensic_private_access_grants WHERE medic_user_id = {user.id} LIMIT 1").scalar::<i64>().await?.unwrap_or_default() != 0,
+                    "can_delete" => db::query!("SELECT can_delete FROM forensic_private_access_grants WHERE medic_user_id = {user.id} LIMIT 1").scalar::<i64>().await?.unwrap_or_default() != 0,
+                    _ => false,
+                };
+                if column == "can_view_all" {
+                    can_view_all = granted;
+                } else {
+                    can_view_own |= granted;
+                }
+            }
+            Ok(can_view_all || (can_view_own && record.created_by == Some(user.id)))
         }
         _ => Ok(false),
     }

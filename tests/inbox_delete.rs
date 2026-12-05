@@ -187,6 +187,10 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         "storage/medical_records/synthetic-private-supporting-{}.txt",
         std::process::id()
     );
+    let private_capability_path = format!(
+        "storage/medical_records/synthetic-private-capability-{}.txt",
+        std::process::id()
+    );
     fs::create_dir_all("storage/reimbursements")?;
     fs::create_dir_all("storage/applicants")?;
     fs::create_dir_all("storage/documents")?;
@@ -235,6 +239,7 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     fs::write(&private_own_medical_path, "synthetic private own medical record")?;
     fs::write(&private_other_medical_path, "synthetic private other medical record")?;
     fs::write(&private_supporting_path, "synthetic private supporting image")?;
+    fs::write(&private_capability_path, "synthetic private capability grant")?;
     laravel::db::query!("INSERT INTO incoming_letter_attachments (id, incoming_letter_id, file_path, file_name) VALUES (1, 202, {relative_file_path}, 'Synthetic attachment.txt')")
         .insert().await?;
     laravel::db::query!("INSERT INTO incoming_letter_attachments (id, incoming_letter_id, file_path, file_name) VALUES (2, 202, {symlink_relative_path}, 'Synthetic escape.txt')")
@@ -311,6 +316,8 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     .await?;
     laravel::db::query!("INSERT INTO medical_record_supporting_images (id, medical_record_id, file_path) VALUES (1, 4, {private_supporting_path})")
         .insert().await?;
+    laravel::db::query!("INSERT INTO medical_records (id, ktp_file_path, visibility_scope, created_by) VALUES (5, {private_capability_path}, 'forensic_private', 46)")
+        .insert().await?;
     laravel::db::query!(
         "INSERT INTO forensic_private_access_grants (id, medic_user_id, can_view_own) VALUES (1, 42, 1)"
     )
@@ -321,6 +328,9 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     )
     .insert()
     .await?;
+    laravel::db::query!("INSERT INTO forensic_private_access_grants (id, medic_user_id, can_edit) VALUES (3, 46, 1)")
+        .insert()
+        .await?;
 
     let listing = app
         .get("/actions/get_inbox.php")
@@ -448,14 +458,13 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         "synthetic reimbursement"
     );
     let encoded_identity = url::form_urlencoded::byte_serialize(identity_path.as_bytes()).collect::<String>();
-    assert_eq!(
-        app.get(format!("/ajax/secure_file.php?path={encoded_identity}"))
-            .acting_as(&user(42, "Medical"))
-            .await
-            .assert_ok()
-            .text(),
-        "synthetic identity document"
-    );
+    let identity_response = app
+        .get(format!("/ajax/secure_file.php?path={encoded_identity}"))
+        .acting_as(&user(42, "Medical"))
+        .await;
+    let identity_response = identity_response.assert_ok();
+    assert_eq!(identity_response.text(), "synthetic identity document");
+    assert_eq!(identity_response.header("content-type"), Some("text/plain"));
     let encoded_restaurant = url::form_urlencoded::byte_serialize(restaurant_path.as_bytes()).collect::<String>();
     assert_eq!(
         app.get(format!("/ajax/secure_file.php?path={encoded_restaurant}"))
@@ -709,6 +718,38 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
             .await
             .assert_status(403);
     }
+    let encoded_private_capability =
+        url::form_urlencoded::byte_serialize(private_capability_path.as_bytes()).collect::<String>();
+    assert_eq!(
+        app.get(format!("/ajax/secure_file.php?path={encoded_private_capability}"))
+            .acting_as(&user(46, "Medical"))
+            .await
+            .assert_ok()
+            .text(),
+        "synthetic private capability grant"
+    );
+    app.get(format!("/ajax/secure_file.php?path={encoded_private_capability}"))
+        .acting_as(&user(44, "Medical"))
+        .await
+        .assert_status(403);
+
+    laravel::db::query!("ALTER TABLE forensic_private_access_grants DROP COLUMN can_view_own, DROP COLUMN can_create, DROP COLUMN can_edit, DROP COLUMN can_delete")
+        .update().await?;
+    assert_eq!(
+        app.get(format!("/ajax/secure_file.php?path={encoded_private_for_programmer}"))
+            .acting_as(&user(43, "Medical"))
+            .await
+            .assert_ok()
+            .text(),
+        "synthetic private other medical record"
+    );
+    laravel::db::query!("ALTER TABLE forensic_private_access_grants DROP COLUMN can_view_all")
+        .update()
+        .await?;
+    app.get(format!("/ajax/secure_file.php?path={encoded_private_for_programmer}"))
+        .acting_as(&user(43, "Medical"))
+        .await
+        .assert_status(403);
     let expired_count: i64 = laravel::db::query!("SELECT COUNT(*) AS total FROM user_inbox WHERE id = 102")
         .scalar()
         .await?

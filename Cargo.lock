@@ -1190,6 +1190,7 @@ dependencies = [
  "getrandom 0.3.4",
  "http 0.2.12",
  "image",
+ "infer",
  "laravel-rust",
  "mimalloc",
  "openssl",
