@@ -4,7 +4,7 @@ use laravel::validation::ValidRequest;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use crate::authorization::can_access_pharmacy_recap;
+use crate::authorization::{can_access_pharmacy_recap, can_enter_manual_pharmacy};
 use crate::http::handlers::auth;
 use crate::models::User;
 
@@ -84,10 +84,39 @@ pub async fn create_form(
         .select_as::<PharmacyPackage>()
         .await?
     };
-    let mut random = [0_u8; 32];
-    getrandom::fill(&mut random).map_err(|_| laravel::Error::msg("Token transaksi tidak tersedia"))?;
-    let tx_token = random.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+    let tx_token = match session
+        .get::<String>("pharmacy_tx_token")
+        .filter(|token| token.len() == 64)
+    {
+        Some(token) => token,
+        None => {
+            let mut random = [0_u8; 32];
+            getrandom::fill(&mut random).map_err(|_| laravel::Error::msg("Token transaksi tidak tersedia"))?;
+            random.iter().map(|byte| format!("{byte:02x}")).collect::<String>()
+        }
+    };
     session.put("pharmacy_tx_token", tx_token.clone());
+
+    let manual_entry_allowed = can_enter_manual_pharmacy(user.division.as_deref());
+    let manual_tx_token = if manual_entry_allowed {
+        let token = match session
+            .get::<String>("manual_farmasi_token")
+            .filter(|token| token.len() == 64)
+        {
+            Some(token) => token,
+            None => {
+                let mut token = [0_u8; 32];
+                getrandom::fill(&mut token)
+                    .map_err(|_| laravel::Error::msg("Token transaksi manual tidak tersedia"))?;
+                token.iter().map(|byte| format!("{byte:02x}")).collect::<String>()
+            }
+        };
+        session.put("manual_farmasi_token", token.clone());
+        Some(token)
+    } else {
+        session.forget("manual_farmasi_token");
+        None
+    };
 
     Ok(Json(serde_json::json!({
         "packages": packages,
@@ -95,6 +124,8 @@ pub async fn create_form(
             && profile.citizen_id.as_deref().is_some_and(|value| !value.trim().is_empty())
             && profile.batch.is_some_and(|value| value > 0),
         "txToken": tx_token,
+        "manualEntryAllowed": manual_entry_allowed,
+        "manualTxToken": manual_tx_token,
         "unit": unit,
     })))
 }

@@ -1346,6 +1346,8 @@ struct PharmacySalesFormData {
     profile_complete: bool,
     tx_token: String,
     unit: String,
+    manual_entry_allowed: bool,
+    manual_tx_token: Option<String>,
 }
 
 #[derive(Clone, Deserialize, PartialEq)]
@@ -1651,6 +1653,13 @@ fn PharmacyRecapPage() -> Element {
                             data: data.clone(),
                             csrf_token: csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default(),
                         }
+                        if data.manual_entry_allowed {
+                            ManualPharmacySalesEntry {
+                                packages: data.packages.clone(),
+                                csrf_token: csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default(),
+                                tx_token: data.manual_tx_token.clone().unwrap_or_default(),
+                            }
+                        }
                     }
                 }
                 PharmacyQuizPanel {
@@ -1916,6 +1925,227 @@ fn PharmacySalesEntry(data: PharmacySalesFormData, csrf_token: String) -> Elemen
                 }
                 p { class: "content-copy", "Satu Citizen ID hanya dapat memiliki satu transaksi per hari. Batas harian: 30 bandage, 10 IFAKS, dan 10 painkiller." }
                 Button { button_type: "submit", disabled: csrf_token.is_empty(), variant: ButtonVariant::Success, "Simpan transaksi" }
+            }
+        }
+    }
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct SearchableMedic {
+    id: i64,
+    full_name: Option<String>,
+    position: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct MedicSearchResponse {
+    success: bool,
+    medics: Vec<SearchableMedic>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ManualSaleResponse {
+    success: bool,
+    message: String,
+    manual_tx_token: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ManualSaleTokenResponse {
+    manual_tx_token: Option<String>,
+}
+
+fn encode_query_component(value: &str) -> String {
+    let mut encoded = String::new();
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            encoded.push(char::from(byte));
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    encoded
+}
+
+#[component]
+fn ManualPharmacySalesEntry(
+    packages: Vec<PharmacyPackage>,
+    csrf_token: String,
+    tx_token: String,
+) -> Element {
+    let mut date = use_signal(String::new);
+    let mut consumer_id = use_signal(String::new);
+    let mut medic_query = use_signal(String::new);
+    let mut medics = use_signal(|| None::<Result<Vec<SearchableMedic>, String>>);
+    let mut selected_medic = use_signal(|| None::<SearchableMedic>);
+    let mut standard_package = use_signal(|| None::<i64>);
+    let mut bandage_package = use_signal(|| None::<i64>);
+    let mut ifaks_package = use_signal(|| None::<i64>);
+    let mut painkiller_package = use_signal(|| None::<i64>);
+    let mut custom_package = use_signal(|| false);
+    let mut token = use_signal(|| tx_token.clone());
+    let mut busy = use_signal(|| false);
+    let mut notice = use_signal(|| None::<(bool, String)>);
+
+    let combo_packages = packages.iter().filter(|package| {
+        let mut parts = package.name.split_whitespace();
+        parts.next().is_some_and(|word| word.eq_ignore_ascii_case("paket"))
+            && parts.next().is_some_and(|word| word.chars().all(|ch| ch.is_ascii_alphabetic()))
+    }).cloned().collect::<Vec<_>>();
+    let bandage_packages = packages.iter().filter(|package| package.bandage_qty > 0 && package.ifaks_qty == 0 && package.painkiller_qty == 0).cloned().collect::<Vec<_>>();
+    let ifaks_packages = packages.iter().filter(|package| package.ifaks_qty > 0 && package.bandage_qty == 0 && package.painkiller_qty == 0).cloned().collect::<Vec<_>>();
+    let painkiller_packages = packages.iter().filter(|package| package.painkiller_qty > 0 && package.bandage_qty == 0 && package.ifaks_qty == 0).cloned().collect::<Vec<_>>();
+
+    let search_rows = medics.read().as_ref().and_then(|result| result.as_ref().ok()).cloned().unwrap_or_default();
+    let error_message = medics.read().as_ref().and_then(|result| result.as_ref().err()).cloned();
+    let no_medic_results = matches!(medics.read().as_ref(), Some(Ok(rows)) if rows.is_empty());
+    let selected_ids = if custom_package() {
+        [bandage_package(), ifaks_package(), painkiller_package()].into_iter().flatten().collect::<Vec<_>>()
+    } else {
+        standard_package().into_iter().collect::<Vec<_>>()
+    };
+    let selected_medic_name = selected_medic().and_then(|medic| medic.full_name.clone()).unwrap_or_default();
+
+    rsx! {
+        section { class: "pharmacy-sales-entry",
+            h2 { "Input rekap farmasi manual" }
+            p { class: "content-copy", "Khusus Executive dan General Affair. Pilih tenaga medis dari unit aktif dan masukkan tanggal transaksi." }
+            label { class: "field", "Tanggal transaksi"
+                input { r#type: "date", required: true, value: "{date}", oninput: move |event| date.set(event.value()) }
+            }
+            label { class: "field", "Citizen ID konsumen"
+                input {
+                    r#type: "text", required: true, minlength: "6", maxlength: "20", autocomplete: "off", autocapitalize: "characters",
+                    placeholder: "Contoh: RH39IQLC", value: "{consumer_id}",
+                    oninput: move |event| consumer_id.set(event.value().trim().to_ascii_uppercase().chars().filter(char::is_ascii_alphanumeric).collect())
+                }
+            }
+            div { class: "field",
+                label { "Cari tenaga medis" }
+                div { class: "pharmacy-manual-medic-search",
+                    input { r#type: "search", autocomplete: "off", placeholder: "Ketik minimal dua karakter", value: "{medic_query}", oninput: move |event| { medic_query.set(event.value()); selected_medic.set(None); medics.set(None); } }
+                    Button {
+                        button_type: "button",
+                        variant: ButtonVariant::Outline,
+                        disabled: medic_query.read().trim().chars().count() < 2,
+                        onclick: move |_| {
+                            let query = medic_query.read().trim().to_owned();
+                            spawn(async move {
+                                let path = format!("/actions/search_medic.php?q={}", encode_query_component(&query));
+                                let result = async {
+                                    let response = Request::get(&path).send().await.map_err(|_| "Pencarian medis tidak tersedia.".to_owned())?;
+                                    if !response.ok() { return Err("Pencarian medis tidak tersedia.".to_owned()); }
+                                    let payload = response.json::<MedicSearchResponse>().await.map_err(|_| "Respons pencarian medis tidak valid.".to_owned())?;
+                                    if payload.success { Ok(payload.medics) } else { Ok(Vec::new()) }
+                                }.await;
+                                if medic_query.read().trim() == query { medics.set(Some(result)); }
+                            });
+                        },
+                        "Cari"
+                    }
+                }
+                if let Some(error) = error_message { p { class: "notice notice--error", role: "alert", "{error}" } }
+                if no_medic_results { p { class: "content-copy", role: "status", "Tidak ada tenaga medis aktif yang cocok." } }
+                if !search_rows.is_empty() {
+                    div { class: "pharmacy-manual-medic-results", role: "listbox", aria_label: "Hasil pencarian tenaga medis",
+                        for medic in search_rows {
+                            button { class: "pharmacy-manual-medic-option", r#type: "button", role: "option", key: "{medic.id}",
+                                onclick: move |_| { selected_medic.set(Some(medic.clone())); medic_query.set(medic.full_name.clone().unwrap_or_default()); medics.set(None); },
+                                strong { "{medic.full_name.as_deref().unwrap_or_default()}" }
+                                span { "{medic.position.as_deref().unwrap_or_default()}" }
+                            }
+                        }
+                    }
+                }
+                if !selected_medic_name.is_empty() {
+                    p { class: "content-copy", role: "status", "Tenaga medis dipilih: {selected_medic_name}" }
+                }
+            }
+            label { class: "field field--inline",
+                input { r#type: "checkbox", checked: custom_package(), onchange: move |event| {
+                    let enabled = event.checked();
+                    custom_package.set(enabled);
+                    standard_package.set(None);
+                    if !enabled { bandage_package.set(None); ifaks_package.set(None); painkiller_package.set(None); }
+                } }
+                span { "Paket Custom (gabungkan maksimal tiga kategori)" }
+            }
+            if custom_package() {
+                label { class: "field", "Paket Bandage"
+                    select { onchange: move |event| bandage_package.set(event.value().parse::<i64>().ok()), option { value: "", "Tidak dipilih" },
+                        for package in &bandage_packages { option { value: "{package.id}", "{package.name} · {rupiah(package.price)}" } }
+                    }
+                }
+                label { class: "field", "Paket IFAKS"
+                    select { onchange: move |event| ifaks_package.set(event.value().parse::<i64>().ok()), option { value: "", "Tidak dipilih" },
+                        for package in &ifaks_packages { option { value: "{package.id}", "{package.name} · {rupiah(package.price)}" } }
+                    }
+                }
+                label { class: "field", "Paket Painkiller"
+                    select { onchange: move |event| painkiller_package.set(event.value().parse::<i64>().ok()), option { value: "", "Tidak dipilih" },
+                        for package in &painkiller_packages { option { value: "{package.id}", "{package.name} · {rupiah(package.price)}" } }
+                    }
+                }
+            } else {
+                label { class: "field", "Paket"
+                    select { onchange: move |event| standard_package.set(event.value().parse::<i64>().ok()), option { value: "", "Pilih paket" },
+                        for package in &combo_packages { option { value: "{package.id}", "{package.name} · {rupiah(package.price)}" } }
+                    }
+                }
+            }
+            if selected_ids.is_empty() { p { class: "content-copy", "Pilih minimal satu paket." } }
+            if let Some((success, message)) = notice() {
+                p { class: if success { "notice notice--success" } else { "notice notice--error" }, role: "status", "{message}" }
+            }
+            Button {
+                button_type: "button",
+                variant: ButtonVariant::Success,
+                disabled: busy() || csrf_token.is_empty() || token.read().is_empty() || selected_medic().is_none() || selected_ids.is_empty() || date.read().is_empty() || consumer_id.read().len() < 6,
+                onclick: move |_| {
+                    let Some(medic) = selected_medic() else { return; };
+                    let body = serde_json::json!({
+                        "tx_token": token.read().clone(),
+                        "transaction_date": date.read().clone(),
+                        "consumer_name": consumer_id.read().clone(),
+                        "medic_user_id": medic.id,
+                        "medic_name": medic.full_name.unwrap_or_default(),
+                        "package_ids": selected_ids.clone(),
+                        "custom_package": custom_package(),
+                    });
+                    let csrf = csrf_token.clone();
+                    busy.set(true);
+                    notice.set(None);
+                    spawn(async move {
+                        let result = async {
+                            let request = Request::post("/api/pharmacy/manual-sales").header("X-CSRF-TOKEN", &csrf).json(&body).map_err(|_| "Input manual tidak dapat dikirim.".to_owned())?;
+                            let response = request.send().await.map_err(|_| "Input manual tidak dapat dikirim.".to_owned())?;
+                            let status = response.status();
+                            let payload = response.json::<ManualSaleResponse>().await.map_err(|_| "Input manual gagal; periksa tanggal, Citizen ID, dokter, paket, dan transaksi duplikat.".to_owned())?;
+                            if status >= 400 || !payload.success { return Err(payload.message); }
+                            Ok(payload)
+                        }.await;
+                        match result {
+                            Ok(payload) => {
+                                if let Some(next_token) = payload.manual_tx_token { token.set(next_token); }
+                                notice.set(Some((true, payload.message)));
+                            }
+                            Err(message) => {
+                                notice.set(Some((false, message)));
+                                if let Ok(response) = Request::get("/api/ui/pharmacy-sales-form").send().await {
+                                    if let Ok(payload) = response.json::<ManualSaleTokenResponse>().await {
+                                        if let Some(next_token) = payload.manual_tx_token {
+                                            token.set(next_token);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        busy.set(false);
+                    });
+                },
+                if busy() { "Menyimpan…" } else { "Simpan rekap manual" }
             }
         }
     }

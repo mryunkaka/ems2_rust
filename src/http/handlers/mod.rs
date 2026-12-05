@@ -10,6 +10,7 @@ pub mod heartbeat;
 pub mod inbox;
 pub mod leave_requests;
 pub mod medical_center_pulls;
+pub mod pharmacy_manual_sales;
 pub mod pharmacy_quiz;
 pub mod pharmacy_sales;
 pub mod profile_documents;

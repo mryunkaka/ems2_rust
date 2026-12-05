@@ -527,6 +527,68 @@ body {
     font-weight: 750;
 }
 
+.pharmacy-manual-medic-search {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.pharmacy-manual-medic-search input {
+    flex: 1 1 240px;
+}
+
+.pharmacy-manual-medic-results {
+    display: grid;
+    gap: 6px;
+    max-height: 240px;
+    margin-top: 8px;
+    overflow-y: auto;
+    border: 1px solid #dbe4e8;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.pharmacy-manual-medic-option {
+    display: grid;
+    gap: 3px;
+    padding: 10px 12px;
+    border: 0;
+    border-bottom: 1px solid #e2e8f0;
+    background: transparent;
+    color: #0f172a;
+    text-align: left;
+    cursor: pointer;
+}
+
+.pharmacy-manual-medic-option:hover,
+.pharmacy-manual-medic-option:focus-visible {
+    background: #ecfdf5;
+    outline-color: #059669;
+}
+
+.pharmacy-manual-medic-option span {
+    color: #64748b;
+    font-size: 13px;
+}
+
+.pharmacy-sales-entry select {
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #fff;
+    color: #0f172a;
+    font: inherit;
+    font-weight: 400;
+}
+
+.pharmacy-sales-entry input[type="checkbox"] {
+    width: 18px;
+    min-height: 18px;
+    accent-color: #059669;
+}
+
 .pharmacy-sales {
     margin-top: 28px;
     padding-top: 22px;
