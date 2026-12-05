@@ -1,0 +1,1615 @@
+TABLE_NAME	ORDINAL_POSITION	COLUMN_NAME	COLUMN_TYPE	IS_NULLABLE	COALESCE(column_default,'<NULL>')	EXTRA
+account_logs	1	id	int	NO	<NULL>	auto_increment
+account_logs	2	user_id	int	NO	<NULL>	<EMPTY>
+account_logs	3	full_name_before	varchar(100)	YES	<NULL>	<EMPTY>
+account_logs	4	full_name_after	varchar(100)	YES	<NULL>	<EMPTY>
+account_logs	5	position_before	varchar(100)	YES	<NULL>	<EMPTY>
+account_logs	6	position_after	varchar(100)	YES	<NULL>	<EMPTY>
+account_logs	7	pin_changed	tinyint(1)	YES	0	<EMPTY>
+account_logs	8	created_at	datetime	YES	<NULL>	<EMPTY>
+account_update_logs	1	id	int unsigned	NO	<NULL>	auto_increment
+account_update_logs	2	target_user_id	int	NO	<NULL>	<EMPTY>
+account_update_logs	3	target_name	varchar(100)	NO	<NULL>	<EMPTY>
+account_update_logs	4	editor_user_id	int	YES	<NULL>	<EMPTY>
+account_update_logs	5	editor_name	varchar(100)	YES	<NULL>	<EMPTY>
+account_update_logs	6	editor_role	varchar(100)	YES	<NULL>	<EMPTY>
+account_update_logs	7	action_type	varchar(50)	NO	edit	<EMPTY>
+account_update_logs	8	summary	varchar(255)	YES	<NULL>	<EMPTY>
+account_update_logs	9	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+ai_diagnosis_reports	1	id	int	NO	<NULL>	auto_increment
+ai_diagnosis_reports	2	report_code	varchar(40)	YES	<NULL>	<EMPTY>
+ai_diagnosis_reports	3	user_id	int	NO	<NULL>	<EMPTY>
+ai_diagnosis_reports	4	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+ai_diagnosis_reports	5	division_snapshot	varchar(60)	YES	<NULL>	<EMPTY>
+ai_diagnosis_reports	6	anamnesis	text	NO	<NULL>	<EMPTY>
+ai_diagnosis_reports	7	patient_name	varchar(150)	YES	<NULL>	<EMPTY>
+ai_diagnosis_reports	8	patient_gender	varchar(20)	YES	<NULL>	<EMPTY>
+ai_diagnosis_reports	9	patient_dob	date	YES	<NULL>	<EMPTY>
+ai_diagnosis_reports	10	patient_citizen_id	varchar(50)	YES	<NULL>	<EMPTY>
+ai_diagnosis_reports	11	result_json	longtext	YES	<NULL>	<EMPTY>
+ai_diagnosis_reports	12	status	enum('done','error')	NO	done	<EMPTY>
+ai_diagnosis_reports	13	error_message	text	YES	<NULL>	<EMPTY>
+ai_diagnosis_reports	14	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+ai_surgery_generation_jobs	1	id	bigint unsigned	NO	<NULL>	auto_increment
+ai_surgery_generation_jobs	2	job_token	char(36)	NO	<NULL>	<EMPTY>
+ai_surgery_generation_jobs	3	user_id	int	NO	<NULL>	<EMPTY>
+ai_surgery_generation_jobs	4	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+ai_surgery_generation_jobs	5	division_snapshot	varchar(60)	YES	<NULL>	<EMPTY>
+ai_surgery_generation_jobs	6	jenis_operasi_kategori	enum('Minor','Mayor')	NO	Mayor	<EMPTY>
+ai_surgery_generation_jobs	7	jenis_anestesi_input	varchar(100)	NO	<NULL>	<EMPTY>
+ai_surgery_generation_jobs	8	kompleksitas	enum('Mudah','Sedang','Panjang')	NO	Sedang	<EMPTY>
+ai_surgery_generation_jobs	9	kasus_tindakan	text	NO	<NULL>	<EMPTY>
+ai_surgery_generation_jobs	10	source_report_code	varchar(40)	YES	<NULL>	<EMPTY>
+ai_surgery_generation_jobs	11	diagnosis_context	longtext	YES	<NULL>	<EMPTY>
+ai_surgery_generation_jobs	12	system_prompt	longtext	NO	<NULL>	<EMPTY>
+ai_surgery_generation_jobs	13	user_prompt	longtext	NO	<NULL>	<EMPTY>
+ai_surgery_generation_jobs	14	outline_json	longtext	YES	<NULL>	<EMPTY>
+ai_surgery_generation_jobs	15	status	enum('running','repairing','done','error')	NO	running	<EMPTY>
+ai_surgery_generation_jobs	16	next_stage_no	int	NO	1	<EMPTY>
+ai_surgery_generation_jobs	17	planned_step_count	smallint unsigned	YES	<NULL>	<EMPTY>
+ai_surgery_generation_jobs	18	repair_indexes_json	text	YES	<NULL>	<EMPTY>
+ai_surgery_generation_jobs	19	lock_expires_at	datetime	YES	<NULL>	<EMPTY>
+ai_surgery_generation_jobs	20	final_plan_id	int	YES	<NULL>	<EMPTY>
+ai_surgery_generation_jobs	21	last_error	text	YES	<NULL>	<EMPTY>
+ai_surgery_generation_jobs	22	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+ai_surgery_generation_jobs	23	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+ai_surgery_generation_provider_slots	1	slot_id	tinyint unsigned	NO	<NULL>	<EMPTY>
+ai_surgery_generation_provider_slots	2	job_id	bigint unsigned	YES	<NULL>	<EMPTY>
+ai_surgery_generation_provider_slots	3	lock_token	char(36)	YES	<NULL>	<EMPTY>
+ai_surgery_generation_provider_slots	4	expires_at	datetime	YES	<NULL>	<EMPTY>
+ai_surgery_generation_stages	1	id	bigint unsigned	NO	<NULL>	auto_increment
+ai_surgery_generation_stages	2	job_id	bigint unsigned	NO	<NULL>	<EMPTY>
+ai_surgery_generation_stages	3	stage_no	int	NO	<NULL>	<EMPTY>
+ai_surgery_generation_stages	4	attempt_no	smallint unsigned	NO	1	<EMPTY>
+ai_surgery_generation_stages	5	stage_type	varchar(20)	NO	<NULL>	<EMPTY>
+ai_surgery_generation_stages	6	status	enum('done','error')	NO	<NULL>	<EMPTY>
+ai_surgery_generation_stages	7	result_json	longtext	YES	<NULL>	<EMPTY>
+ai_surgery_generation_stages	8	validation_errors_json	longtext	YES	<NULL>	<EMPTY>
+ai_surgery_generation_stages	9	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+ai_surgery_plans	1	id	int	NO	<NULL>	auto_increment
+ai_surgery_plans	2	user_id	int	NO	<NULL>	<EMPTY>
+ai_surgery_plans	3	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+ai_surgery_plans	4	division_snapshot	varchar(60)	YES	<NULL>	<EMPTY>
+ai_surgery_plans	5	jenis_operasi_kategori	enum('Minor','Mayor')	NO	Mayor	<EMPTY>
+ai_surgery_plans	6	jenis_anestesi_input	varchar(100)	NO	<NULL>	<EMPTY>
+ai_surgery_plans	7	kompleksitas	enum('Mudah','Sedang','Panjang')	NO	Sedang	<EMPTY>
+ai_surgery_plans	8	kasus_tindakan	text	NO	<NULL>	<EMPTY>
+ai_surgery_plans	9	source_report_code	varchar(40)	YES	<NULL>	<EMPTY>
+ai_surgery_plans	10	result_json	longtext	YES	<NULL>	<EMPTY>
+ai_surgery_plans	11	status	enum('done','error')	NO	done	<EMPTY>
+ai_surgery_plans	12	error_message	text	YES	<NULL>	<EMPTY>
+ai_surgery_plans	13	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+ai_test_results	1	id	int	NO	<NULL>	auto_increment
+ai_test_results	2	applicant_id	int	NO	<NULL>	<EMPTY>
+ai_test_results	3	answers_json	longtext	NO	<NULL>	<EMPTY>
+ai_test_results	4	duration_seconds	int	YES	<NULL>	<EMPTY>
+ai_test_results	5	score_total	int	YES	<NULL>	<EMPTY>
+ai_test_results	6	consistency_score	int	YES	<NULL>	<EMPTY>
+ai_test_results	7	focus_score	int	YES	<NULL>	<EMPTY>
+ai_test_results	8	honesty_score	int	YES	0	<EMPTY>
+ai_test_results	9	attitude_score	int	YES	<NULL>	<EMPTY>
+ai_test_results	10	loyalty_score	int	YES	<NULL>	<EMPTY>
+ai_test_results	11	social_score	int	YES	<NULL>	<EMPTY>
+ai_test_results	12	risk_flags	text	YES	<NULL>	<EMPTY>
+ai_test_results	13	personality_summary	text	YES	<NULL>	<EMPTY>
+ai_test_results	14	decision	enum('recommended','consider','not_recommended')	YES	<NULL>	<EMPTY>
+ai_test_results	15	created_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+announcement_dismissals	1	id	int	NO	<NULL>	auto_increment
+announcement_dismissals	2	announcement_id	int	NO	<NULL>	<EMPTY>
+announcement_dismissals	3	user_id	int	NO	<NULL>	<EMPTY>
+announcement_dismissals	4	dismissed_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+announcements	1	id	int	NO	<NULL>	auto_increment
+announcements	2	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+announcements	3	title	varchar(255)	NO	<NULL>	<EMPTY>
+announcements	4	message	text	NO	<NULL>	<EMPTY>
+announcements	5	target_type	enum('scope','user')	NO	scope	<EMPTY>
+announcements	6	target_scope	varchar(60)	YES	<NULL>	<EMPTY>
+announcements	7	target_user_id	int	YES	<NULL>	<EMPTY>
+announcements	8	target_user_name_snapshot	varchar(150)	YES	<NULL>	<EMPTY>
+announcements	9	frequency	enum('once','every_login','every_visit')	NO	once	<EMPTY>
+announcements	10	is_active	tinyint(1)	NO	1	<EMPTY>
+announcements	11	created_by	int	YES	<NULL>	<EMPTY>
+announcements	12	created_by_name_snapshot	varchar(150)	YES	<NULL>	<EMPTY>
+announcements	13	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+announcements	14	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+api_tokens	1	id	int	NO	<NULL>	auto_increment
+api_tokens	2	token	varchar(64)	NO	<NULL>	<EMPTY>
+api_tokens	3	name	varchar(100)	YES	<NULL>	<EMPTY>
+api_tokens	4	is_active	tinyint(1)	YES	1	<EMPTY>
+api_tokens	5	created_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+api_tokens	6	client_id	varchar(50)	YES	<NULL>	<EMPTY>
+applicant_documents	1	id	int	NO	<NULL>	auto_increment
+applicant_documents	2	applicant_id	int	NO	<NULL>	<EMPTY>
+applicant_documents	3	document_type	enum('ktp_ic','skb','sim','kta','surat_keterangan_sehat','surat_keterangan_psikolog')	NO	<NULL>	<EMPTY>
+applicant_documents	4	file_path	varchar(255)	NO	<NULL>	<EMPTY>
+applicant_documents	5	is_valid	tinyint(1)	YES	<NULL>	<EMPTY>
+applicant_documents	6	validation_notes	text	YES	<NULL>	<EMPTY>
+applicant_documents	7	uploaded_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+applicant_final_decisions	1	id	int	NO	<NULL>	auto_increment
+applicant_final_decisions	2	applicant_id	int	NO	<NULL>	<EMPTY>
+applicant_final_decisions	3	system_result	enum('lolos','tidak_lolos')	NO	<NULL>	<EMPTY>
+applicant_final_decisions	4	overridden	tinyint(1)	YES	0	<EMPTY>
+applicant_final_decisions	5	override_reason	text	YES	<NULL>	<EMPTY>
+applicant_final_decisions	6	final_result	enum('lolos','tidak_lolos')	NO	<NULL>	<EMPTY>
+applicant_final_decisions	7	recommended_role	varchar(100)	YES	<NULL>	<EMPTY>
+applicant_final_decisions	8	recommended_division	varchar(150)	YES	<NULL>	<EMPTY>
+applicant_final_decisions	9	recommended_position	varchar(100)	YES	<NULL>	<EMPTY>
+applicant_final_decisions	10	recommended_batch	int	YES	<NULL>	<EMPTY>
+applicant_final_decisions	11	linked_user_id	int	YES	<NULL>	<EMPTY>
+applicant_final_decisions	12	decided_by	varchar(100)	NO	<NULL>	<EMPTY>
+applicant_final_decisions	13	revised_by	varchar(150)	YES	<NULL>	<EMPTY>
+applicant_final_decisions	14	revised_at	datetime	YES	<NULL>	<EMPTY>
+applicant_final_decisions	15	decided_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+applicant_interview_question_packs	1	id	int	NO	<NULL>	auto_increment
+applicant_interview_question_packs	2	applicant_id	int	NO	<NULL>	<EMPTY>
+applicant_interview_question_packs	3	hr_id	int	NO	<NULL>	<EMPTY>
+applicant_interview_question_packs	4	recruitment_type	varchar(50)	NO	medical_candidate	<EMPTY>
+applicant_interview_question_packs	5	provider	varchar(50)	NO	system	<EMPTY>
+applicant_interview_question_packs	6	model_name	varchar(100)	YES	<NULL>	<EMPTY>
+applicant_interview_question_packs	7	question_pack_json	longtext	NO	<NULL>	<EMPTY>
+applicant_interview_question_packs	8	generated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+applicant_interview_question_packs	9	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+applicant_interview_question_responses	1	id	int	NO	<NULL>	auto_increment
+applicant_interview_question_responses	2	applicant_id	int	NO	<NULL>	<EMPTY>
+applicant_interview_question_responses	3	hr_id	int	NO	<NULL>	<EMPTY>
+applicant_interview_question_responses	4	question_key	varchar(100)	NO	<NULL>	<EMPTY>
+applicant_interview_question_responses	5	question_category	varchar(50)	NO	<NULL>	<EMPTY>
+applicant_interview_question_responses	6	criterion_code	varchar(100)	YES	<NULL>	<EMPTY>
+applicant_interview_question_responses	7	question_text	text	NO	<NULL>	<EMPTY>
+applicant_interview_question_responses	8	good_answer_guide	text	YES	<NULL>	<EMPTY>
+applicant_interview_question_responses	9	bad_answer_guide	text	YES	<NULL>	<EMPTY>
+applicant_interview_question_responses	10	score	tinyint	NO	<NULL>	<EMPTY>
+applicant_interview_question_responses	11	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+applicant_interview_question_responses	12	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+applicant_interview_results	1	id	int	NO	<NULL>	auto_increment
+applicant_interview_results	2	applicant_id	int	NO	<NULL>	<EMPTY>
+applicant_interview_results	3	total_hr	int	NO	<NULL>	<EMPTY>
+applicant_interview_results	4	average_score	decimal(5,2)	NO	<NULL>	<EMPTY>
+applicant_interview_results	5	final_grade	enum('sangat_buruk','buruk','sedang','baik','sangat_baik')	NO	<NULL>	<EMPTY>
+applicant_interview_results	6	final_notes	text	YES	<NULL>	<EMPTY>
+applicant_interview_results	7	hr_notes	text	YES	<NULL>	<EMPTY>
+applicant_interview_results	8	ml_flags	text	YES	<NULL>	<EMPTY>
+applicant_interview_results	9	ml_confidence	decimal(5,2)	YES	<NULL>	<EMPTY>
+applicant_interview_results	10	ml_notes	text	YES	<NULL>	<EMPTY>
+applicant_interview_results	11	is_locked	tinyint(1)	YES	0	<EMPTY>
+applicant_interview_results	12	locked_at	timestamp	YES	<NULL>	<EMPTY>
+applicant_interview_results	13	calculated_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+applicant_interview_scores	1	id	int	NO	<NULL>	auto_increment
+applicant_interview_scores	2	applicant_id	int	NO	<NULL>	<EMPTY>
+applicant_interview_scores	3	hr_id	int	NO	<NULL>	<EMPTY>
+applicant_interview_scores	4	criteria_id	int	NO	<NULL>	<EMPTY>
+applicant_interview_scores	5	score	tinyint	NO	<NULL>	<EMPTY>
+applicant_interview_scores	6	notes	text	YES	<NULL>	<EMPTY>
+applicant_interview_scores	7	created_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+bot_answer_corrections	1	id	int	NO	<NULL>	auto_increment
+bot_answer_corrections	2	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+bot_answer_corrections	3	conversation_id	int	NO	<NULL>	<EMPTY>
+bot_answer_corrections	4	original_message_id	int	NO	<NULL>	<EMPTY>
+bot_answer_corrections	5	question_snapshot	mediumtext	NO	<NULL>	<EMPTY>
+bot_answer_corrections	6	wrong_answer_snapshot	mediumtext	NO	<NULL>	<EMPTY>
+bot_answer_corrections	7	corrected_answer	mediumtext	NO	<NULL>	<EMPTY>
+bot_answer_corrections	8	submitted_by	int	NO	<NULL>	<EMPTY>
+bot_answer_corrections	9	submitted_by_name	varchar(150)	NO	<NULL>	<EMPTY>
+bot_answer_corrections	10	verification_status	enum('pending','verified','rejected')	NO	pending	<EMPTY>
+bot_answer_corrections	11	verification_note	text	YES	<NULL>	<EMPTY>
+bot_answer_corrections	12	reviewed_by	int	YES	<NULL>	<EMPTY>
+bot_answer_corrections	13	reviewed_by_name	varchar(150)	YES	<NULL>	<EMPTY>
+bot_answer_corrections	14	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+bot_answer_corrections	15	reviewed_at	datetime	YES	<NULL>	<EMPTY>
+bot_conversations	1	id	int	NO	<NULL>	auto_increment
+bot_conversations	2	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+bot_conversations	3	user_id	int	NO	<NULL>	<EMPTY>
+bot_conversations	4	title	varchar(255)	YES	<NULL>	<EMPTY>
+bot_conversations	5	status	enum('active','archived')	NO	active	<EMPTY>
+bot_conversations	6	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+bot_conversations	7	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+bot_conversations	8	last_message_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+bot_knowledge_base	1	id	int	NO	<NULL>	auto_increment
+bot_knowledge_base	2	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+bot_knowledge_base	3	category	varchar(100)	YES	<NULL>	<EMPTY>
+bot_knowledge_base	4	title	varchar(255)	NO	<NULL>	<EMPTY>
+bot_knowledge_base	5	content	mediumtext	NO	<NULL>	<EMPTY>
+bot_knowledge_base	6	tags	varchar(255)	YES	<NULL>	<EMPTY>
+bot_knowledge_base	7	created_by	int	YES	<NULL>	<EMPTY>
+bot_knowledge_base	8	created_by_name_snapshot	varchar(150)	YES	<NULL>	<EMPTY>
+bot_knowledge_base	9	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+bot_knowledge_base	10	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+bot_learned_answers	1	id	int	NO	<NULL>	auto_increment
+bot_learned_answers	2	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+bot_learned_answers	3	question_hash	char(64)	NO	<NULL>	<EMPTY>
+bot_learned_answers	4	question_text	mediumtext	NO	<NULL>	<EMPTY>
+bot_learned_answers	5	answer_text	mediumtext	NO	<NULL>	<EMPTY>
+bot_learned_answers	6	source_correction_id	int	NO	<NULL>	<EMPTY>
+bot_learned_answers	7	times_reused	int	NO	0	<EMPTY>
+bot_learned_answers	8	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+bot_learned_answers	9	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+bot_messages	1	id	int	NO	<NULL>	auto_increment
+bot_messages	2	conversation_id	int	NO	<NULL>	<EMPTY>
+bot_messages	3	user_id	int	NO	<NULL>	<EMPTY>
+bot_messages	4	sender	enum('user','bot')	NO	<NULL>	<EMPTY>
+bot_messages	5	content	mediumtext	NO	<NULL>	<EMPTY>
+bot_messages	6	reply_to_message_id	int	YES	<NULL>	<EMPTY>
+bot_messages	7	answer_source	enum('knowledge_base','learned_correction','free_model','gemini_personal','global_provider')	YES	<NULL>	<EMPTY>
+bot_messages	8	expression_tag	varchar(30)	YES	<NULL>	<EMPTY>
+bot_messages	9	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+consumer_blacklist	1	id	int unsigned	NO	<NULL>	auto_increment
+consumer_blacklist	2	unit_code	varchar(20)	NO	<NULL>	<EMPTY>
+consumer_blacklist	3	consumer_name	varchar(255)	NO	<NULL>	<EMPTY>
+consumer_blacklist	4	consumer_name_key	varchar(255)	NO	<NULL>	<EMPTY>
+consumer_blacklist	5	note	text	YES	<NULL>	<EMPTY>
+consumer_blacklist	6	is_active	tinyint(1)	NO	1	<EMPTY>
+consumer_blacklist	7	created_by	int unsigned	YES	<NULL>	<EMPTY>
+consumer_blacklist	8	updated_by	int unsigned	YES	<NULL>	<EMPTY>
+consumer_blacklist	9	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+consumer_blacklist	10	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+cuti_requests	1	id	int	NO	<NULL>	auto_increment
+cuti_requests	2	user_id	int	NO	<NULL>	<EMPTY>
+cuti_requests	3	request_code	varchar(50)	YES	<NULL>	<EMPTY>
+cuti_requests	4	start_date	date	NO	<NULL>	<EMPTY>
+cuti_requests	5	end_date	date	NO	<NULL>	<EMPTY>
+cuti_requests	6	actual_end_date	date	YES	<NULL>	<EMPTY>
+cuti_requests	7	days_total	int	NO	<NULL>	<EMPTY>
+cuti_requests	8	actual_days_used	int	YES	<NULL>	<EMPTY>
+cuti_requests	9	reason_ic	text	YES	<NULL>	<EMPTY>
+cuti_requests	10	reason_ooc	text	YES	<NULL>	<EMPTY>
+cuti_requests	11	manager_approval_reply	text	YES	<NULL>	<EMPTY>
+cuti_requests	12	status	enum('pending','approved','rejected')	NO	pending	<EMPTY>
+cuti_requests	13	approved_by	int	YES	<NULL>	<EMPTY>
+cuti_requests	14	approved_at	datetime	YES	<NULL>	<EMPTY>
+cuti_requests	15	returned_to_work_at	datetime	YES	<NULL>	<EMPTY>
+cuti_requests	16	returned_to_work_by	int	YES	<NULL>	<EMPTY>
+cuti_requests	17	rejection_reason	text	YES	<NULL>	<EMPTY>
+cuti_requests	18	status_change_reason	text	YES	<NULL>	<EMPTY>
+cuti_requests	19	status_changed_by	int	YES	<NULL>	<EMPTY>
+cuti_requests	20	status_changed_at	datetime	YES	<NULL>	<EMPTY>
+cuti_requests	21	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+cuti_requests	22	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+disciplinary_case_attachments	1	id	bigint unsigned	NO	<NULL>	auto_increment
+disciplinary_case_attachments	2	case_id	bigint unsigned	NO	<NULL>	<EMPTY>
+disciplinary_case_attachments	3	file_name	varchar(255)	NO	<NULL>	<EMPTY>
+disciplinary_case_attachments	4	file_path	varchar(255)	NO	<NULL>	<EMPTY>
+disciplinary_case_attachments	5	extracted_text	mediumtext	YES	<NULL>	<EMPTY>
+disciplinary_case_attachments	6	extraction_status	enum('pending','done','unsupported','failed','manual')	NO	pending	<EMPTY>
+disciplinary_case_attachments	7	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+disciplinary_case_items	1	id	bigint unsigned	NO	<NULL>	auto_increment
+disciplinary_case_items	2	case_id	bigint unsigned	NO	<NULL>	<EMPTY>
+disciplinary_case_items	3	indication_id	bigint unsigned	YES	<NULL>	<EMPTY>
+disciplinary_case_items	4	indication_name_snapshot	varchar(150)	NO	<NULL>	<EMPTY>
+disciplinary_case_items	5	points_snapshot	int	NO	0	<EMPTY>
+disciplinary_case_items	6	tolerance_type_snapshot	enum('tolerable','non_tolerable')	NO	tolerable	<EMPTY>
+disciplinary_case_items	7	notes	text	YES	<NULL>	<EMPTY>
+disciplinary_case_items	8	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+disciplinary_case_items	9	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+disciplinary_cases	1	id	bigint unsigned	NO	<NULL>	auto_increment
+disciplinary_cases	2	case_code	varchar(100)	NO	<NULL>	<EMPTY>
+disciplinary_cases	3	subject_user_id	int	NO	<NULL>	<EMPTY>
+disciplinary_cases	4	case_name	varchar(150)	NO	<NULL>	<EMPTY>
+disciplinary_cases	5	case_date	date	NO	<NULL>	<EMPTY>
+disciplinary_cases	6	summary	text	YES	<NULL>	<EMPTY>
+disciplinary_cases	7	status	enum('open','reviewed','escalated','closed')	NO	open	<EMPTY>
+disciplinary_cases	8	total_points	int	NO	0	<EMPTY>
+disciplinary_cases	9	tolerable_count	int	NO	0	<EMPTY>
+disciplinary_cases	10	non_tolerable_count	int	NO	0	<EMPTY>
+disciplinary_cases	11	tolerance_summary	enum('tolerable','mixed','non_tolerable')	NO	tolerable	<EMPTY>
+disciplinary_cases	12	recommended_action	varchar(100)	NO	coaching	<EMPTY>
+disciplinary_cases	13	letter_status	enum('not_needed','pending','issued')	NO	pending	<EMPTY>
+disciplinary_cases	14	created_by	int	NO	<NULL>	<EMPTY>
+disciplinary_cases	15	reviewed_by	int	YES	<NULL>	<EMPTY>
+disciplinary_cases	16	reviewed_at	datetime	YES	<NULL>	<EMPTY>
+disciplinary_cases	17	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+disciplinary_cases	18	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+disciplinary_indications	1	id	bigint unsigned	NO	<NULL>	auto_increment
+disciplinary_indications	2	code	varchar(100)	NO	<NULL>	<EMPTY>
+disciplinary_indications	3	name	varchar(150)	NO	<NULL>	<EMPTY>
+disciplinary_indications	4	description	text	YES	<NULL>	<EMPTY>
+disciplinary_indications	5	default_points	int	NO	0	<EMPTY>
+disciplinary_indications	6	tolerance_type	enum('tolerable','non_tolerable')	NO	tolerable	<EMPTY>
+disciplinary_indications	7	is_active	tinyint(1)	NO	1	<EMPTY>
+disciplinary_indications	8	created_by	int	YES	<NULL>	<EMPTY>
+disciplinary_indications	9	updated_by	int	YES	<NULL>	<EMPTY>
+disciplinary_indications	10	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+disciplinary_indications	11	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+disciplinary_point_reduction_requests	1	id	bigint unsigned	NO	<NULL>	auto_increment
+disciplinary_point_reduction_requests	2	subject_user_id	int	NO	<NULL>	<EMPTY>
+disciplinary_point_reduction_requests	3	medical_record_id	int	YES	<NULL>	<EMPTY>
+disciplinary_point_reduction_requests	4	related_case_id	bigint unsigned	YES	<NULL>	<EMPTY>
+disciplinary_point_reduction_requests	5	reduction_type	varchar(100)	NO	<NULL>	<EMPTY>
+disciplinary_point_reduction_requests	6	reduction_points	int	NO	0	<EMPTY>
+disciplinary_point_reduction_requests	7	activity_date	date	NO	<NULL>	<EMPTY>
+disciplinary_point_reduction_requests	8	notes	text	YES	<NULL>	<EMPTY>
+disciplinary_point_reduction_requests	9	status	enum('pending','approved','rejected')	NO	pending	<EMPTY>
+disciplinary_point_reduction_requests	10	submitted_by	int	NO	<NULL>	<EMPTY>
+disciplinary_point_reduction_requests	11	reviewed_by	int	YES	<NULL>	<EMPTY>
+disciplinary_point_reduction_requests	12	reviewed_at	datetime	YES	<NULL>	<EMPTY>
+disciplinary_point_reduction_requests	13	review_notes	text	YES	<NULL>	<EMPTY>
+disciplinary_point_reduction_requests	14	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+disciplinary_point_reduction_requests	15	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+disciplinary_point_reductions	1	id	bigint unsigned	NO	<NULL>	auto_increment
+disciplinary_point_reductions	2	medical_record_id	int	YES	<NULL>	<EMPTY>
+disciplinary_point_reductions	3	subject_user_id	int	NO	<NULL>	<EMPTY>
+disciplinary_point_reductions	4	related_case_id	bigint unsigned	YES	<NULL>	<EMPTY>
+disciplinary_point_reductions	5	reduction_type	varchar(100)	NO	<NULL>	<EMPTY>
+disciplinary_point_reductions	6	reduction_points	int	NO	0	<EMPTY>
+disciplinary_point_reductions	7	activity_date	date	NO	<NULL>	<EMPTY>
+disciplinary_point_reductions	8	notes	text	YES	<NULL>	<EMPTY>
+disciplinary_point_reductions	9	created_by	int	NO	<NULL>	<EMPTY>
+disciplinary_point_reductions	10	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+disciplinary_point_reductions	11	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+disciplinary_warning_letter_attachments	1	id	bigint unsigned	NO	<NULL>	auto_increment
+disciplinary_warning_letter_attachments	2	warning_letter_id	bigint unsigned	NO	<NULL>	<EMPTY>
+disciplinary_warning_letter_attachments	3	file_name	varchar(255)	NO	<NULL>	<EMPTY>
+disciplinary_warning_letter_attachments	4	file_path	varchar(255)	NO	<NULL>	<EMPTY>
+disciplinary_warning_letter_attachments	5	extracted_text	mediumtext	YES	<NULL>	<EMPTY>
+disciplinary_warning_letter_attachments	6	extraction_status	enum('pending','done','unsupported','failed','manual')	NO	pending	<EMPTY>
+disciplinary_warning_letter_attachments	7	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+disciplinary_warning_letters	1	id	bigint unsigned	NO	<NULL>	auto_increment
+disciplinary_warning_letters	2	letter_code	varchar(100)	NO	<NULL>	<EMPTY>
+disciplinary_warning_letters	3	case_id	bigint unsigned	NO	<NULL>	<EMPTY>
+disciplinary_warning_letters	4	subject_user_id	int	NO	<NULL>	<EMPTY>
+disciplinary_warning_letters	5	letter_type	varchar(100)	NO	<NULL>	<EMPTY>
+disciplinary_warning_letters	6	issued_date	date	NO	<NULL>	<EMPTY>
+disciplinary_warning_letters	7	effective_date	date	YES	<NULL>	<EMPTY>
+disciplinary_warning_letters	8	title	varchar(200)	NO	<NULL>	<EMPTY>
+disciplinary_warning_letters	9	body_notes	text	YES	<NULL>	<EMPTY>
+disciplinary_warning_letters	10	created_by	int	NO	<NULL>	<EMPTY>
+disciplinary_warning_letters	11	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+disciplinary_warning_letters	12	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+dispatcher_assignment_members	1	id	int	NO	<NULL>	auto_increment
+dispatcher_assignment_members	2	assignment_id	int	NO	<NULL>	<EMPTY>
+dispatcher_assignment_members	3	medic_user_id	int	NO	<NULL>	<EMPTY>
+dispatcher_assignment_members	4	medic_name_snapshot	varchar(100)	YES	<NULL>	<EMPTY>
+dispatcher_assignment_members	5	medic_jabatan_snapshot	varchar(60)	YES	<NULL>	<EMPTY>
+dispatcher_assignment_members	6	joined_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+dispatcher_assignments	1	id	int	NO	<NULL>	auto_increment
+dispatcher_assignments	2	assignment_code	varchar(40)	NO	<NULL>	<EMPTY>
+dispatcher_assignments	3	status_code	varchar(30)	NO	<NULL>	<EMPTY>
+dispatcher_assignments	4	status_label_custom	varchar(100)	YES	<NULL>	<EMPTY>
+dispatcher_assignments	5	coordinate	varchar(100)	YES	<NULL>	<EMPTY>
+dispatcher_assignments	6	location_name	varchar(150)	YES	<NULL>	<EMPTY>
+dispatcher_assignments	7	koordinasi_note	text	YES	<NULL>	<EMPTY>
+dispatcher_assignments	8	note	text	YES	<NULL>	<EMPTY>
+dispatcher_assignments	9	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+dispatcher_assignments	10	status	enum('active','cleared')	NO	active	<EMPTY>
+dispatcher_assignments	11	started_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+dispatcher_assignments	12	cleared_at	datetime	YES	<NULL>	<EMPTY>
+dispatcher_assignments	13	cleared_by	int	YES	<NULL>	<EMPTY>
+dispatcher_assignments	14	cleared_by_name_snapshot	varchar(100)	YES	<NULL>	<EMPTY>
+dispatcher_assignments	15	created_by	int	NO	<NULL>	<EMPTY>
+dispatcher_assignments	16	created_by_name_snapshot	varchar(100)	YES	<NULL>	<EMPTY>
+dispatcher_assignments	17	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+dispatcher_assignments	18	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+dispatcher_roster	1	id	int	NO	<NULL>	auto_increment
+dispatcher_roster	2	medic_user_id	int	NO	<NULL>	<EMPTY>
+dispatcher_roster	3	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+dispatcher_roster	4	medic_name_snapshot	varchar(100)	YES	<NULL>	<EMPTY>
+dispatcher_roster	5	added_by	int	YES	<NULL>	<EMPTY>
+dispatcher_roster	6	added_by_name_snapshot	varchar(100)	YES	<NULL>	<EMPTY>
+dispatcher_roster	7	added_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+dispatcher_supervisors	1	id	int	NO	<NULL>	auto_increment
+dispatcher_supervisors	2	user_id	int	NO	<NULL>	<EMPTY>
+dispatcher_supervisors	3	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+dispatcher_supervisors	4	user_name_snapshot	varchar(100)	YES	<NULL>	<EMPTY>
+dispatcher_supervisors	5	activated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+document_activity_logs	1	id	int	NO	<NULL>	auto_increment
+document_activity_logs	2	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+document_activity_logs	3	document_id	int	YES	<NULL>	<EMPTY>
+document_activity_logs	4	folder_id	int	YES	<NULL>	<EMPTY>
+document_activity_logs	5	division	varchar(60)	YES	<NULL>	<EMPTY>
+document_activity_logs	6	action	enum('uploaded','edited','replaced','moved','deleted','folder_created','folder_renamed','folder_moved','folder_deleted')	NO	<NULL>	<EMPTY>
+document_activity_logs	7	note	varchar(255)	YES	<NULL>	<EMPTY>
+document_activity_logs	8	actor_user_id	int	YES	<NULL>	<EMPTY>
+document_activity_logs	9	actor_name_snapshot	varchar(150)	YES	<NULL>	<EMPTY>
+document_activity_logs	10	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+document_files	1	id	int	NO	<NULL>	auto_increment
+document_files	2	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+document_files	3	folder_id	int	NO	<NULL>	<EMPTY>
+document_files	4	division	varchar(60)	NO	<NULL>	<EMPTY>
+document_files	5	title	varchar(255)	NO	<NULL>	<EMPTY>
+document_files	6	original_filename	varchar(255)	NO	<NULL>	<EMPTY>
+document_files	7	file_path	varchar(255)	NO	<NULL>	<EMPTY>
+document_files	8	file_ext	varchar(10)	YES	<NULL>	<EMPTY>
+document_files	9	mime_type	varchar(100)	YES	<NULL>	<EMPTY>
+document_files	10	file_size_bytes	int	NO	0	<EMPTY>
+document_files	11	source_file_sha256	char(64)	YES	<NULL>	<EMPTY>
+document_files	12	tags	varchar(255)	YES	<NULL>	<EMPTY>
+document_files	13	extracted_text	longtext	YES	<NULL>	<EMPTY>
+document_files	14	extraction_status	enum('pending','done','unsupported','failed','manual')	NO	pending	<EMPTY>
+document_files	15	uploaded_by	int	YES	<NULL>	<EMPTY>
+document_files	16	uploaded_by_name_snapshot	varchar(150)	YES	<NULL>	<EMPTY>
+document_files	17	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+document_files	18	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+document_folders	1	id	int	NO	<NULL>	auto_increment
+document_folders	2	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+document_folders	3	division	varchar(60)	NO	<NULL>	<EMPTY>
+document_folders	4	parent_id	int	YES	<NULL>	<EMPTY>
+document_folders	5	name	varchar(150)	NO	<NULL>	<EMPTY>
+document_folders	6	description	varchar(255)	YES	<NULL>	<EMPTY>
+document_folders	7	sort_order	int	NO	0	<EMPTY>
+document_folders	8	created_by	int	YES	<NULL>	<EMPTY>
+document_folders	9	created_by_name_snapshot	varchar(150)	YES	<NULL>	<EMPTY>
+document_folders	10	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+document_folders	11	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+ems_deploy_migrations	1	migration_id	varchar(255)	NO	<NULL>	<EMPTY>
+ems_deploy_migrations	2	sha256	char(64)	NO	<NULL>	<EMPTY>
+ems_deploy_migrations	3	status	varchar(16)	NO	applied	<EMPTY>
+ems_deploy_migrations	4	applied_at	timestamp	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+ems_sales	1	id	int	NO	<NULL>	auto_increment
+ems_sales	2	service_type	varchar(50)	NO	<NULL>	<EMPTY>
+ems_sales	3	service_detail	varchar(100)	NO	<NULL>	<EMPTY>
+ems_sales	4	operasi_tingkat	varchar(10)	YES	<NULL>	<EMPTY>
+ems_sales	5	medicine_usage	text	YES	<NULL>	<EMPTY>
+ems_sales	6	patient_name	varchar(100)	YES	<NULL>	<EMPTY>
+ems_sales	7	location	varchar(10)	YES	<NULL>	<EMPTY>
+ems_sales	8	qty	int	YES	1	<EMPTY>
+ems_sales	9	price	int	NO	0	<EMPTY>
+ems_sales	10	total	int	NO	0	<EMPTY>
+ems_sales	11	payment_type	varchar(20)	YES	<NULL>	<EMPTY>
+ems_sales	12	medic_name	varchar(100)	NO	<NULL>	<EMPTY>
+ems_sales	13	medic_jabatan	varchar(100)	NO	<NULL>	<EMPTY>
+ems_sales	14	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+ems_sales	15	billing_amount	int	YES	0	<EMPTY>
+ems_sales	16	cash_amount	int	YES	0	<EMPTY>
+ems_sales	17	doctor_share	int	YES	0	<EMPTY>
+ems_sales	18	team_share	int	YES	0	<EMPTY>
+ems_sales	19	unit_code	varchar(20)	YES	<NULL>	<EMPTY>
+emt_doj	1	id	int unsigned	NO	<NULL>	auto_increment
+emt_doj	2	full_name	varchar(150)	NO	<NULL>	<EMPTY>
+emt_doj	3	cid	varchar(20)	NO	<NULL>	<EMPTY>
+emt_doj	4	target_patients	int unsigned	NO	<NULL>	<EMPTY>
+emt_doj	5	is_active	tinyint(1)	NO	1	<EMPTY>
+emt_doj	6	created_by	int	NO	<NULL>	<EMPTY>
+emt_doj	7	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+emt_doj	8	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+emt_doj_deliveries	1	id	int unsigned	NO	<NULL>	auto_increment
+emt_doj_deliveries	2	emt_id	int unsigned	NO	<NULL>	<EMPTY>
+emt_doj_deliveries	3	unit_code	enum('roxwood','alta')	NO	<NULL>	<EMPTY>
+emt_doj_deliveries	4	input_by_user_id	int	NO	<NULL>	<EMPTY>
+emt_doj_deliveries	5	input_by_name_snapshot	varchar(150)	NO	<NULL>	<EMPTY>
+emt_doj_deliveries	6	delivered_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+event_group_members	1	id	int	NO	<NULL>	auto_increment
+event_group_members	2	event_group_id	int	NO	<NULL>	<EMPTY>
+event_group_members	3	user_id	int	NO	<NULL>	<EMPTY>
+event_groups	1	id	int	NO	<NULL>	auto_increment
+event_groups	2	event_id	int	NO	<NULL>	<EMPTY>
+event_groups	3	group_name	varchar(50)	NO	<NULL>	<EMPTY>
+event_groups	4	locked	tinyint(1)	YES	1	<EMPTY>
+event_groups	5	created_at	datetime	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+event_participants	1	id	int	NO	<NULL>	auto_increment
+event_participants	2	event_id	int	NO	<NULL>	<EMPTY>
+event_participants	3	user_id	int	NO	<NULL>	<EMPTY>
+event_participants	4	registered_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+event_registration_history	1	id	int	NO	<NULL>	auto_increment
+event_registration_history	2	event_id	int	NO	<NULL>	<EMPTY>
+event_registration_history	3	user_id	int	NO	<NULL>	<EMPTY>
+event_registration_history	4	action	enum('registered','cancelled')	NO	<NULL>	<EMPTY>
+event_registration_history	5	reason	varchar(1000)	YES	<NULL>	<EMPTY>
+event_registration_history	6	created_at	timestamp	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+events	1	id	int	NO	<NULL>	auto_increment
+events	2	nama_event	varchar(150)	NO	<NULL>	<EMPTY>
+events	3	tanggal_event	date	NO	<NULL>	<EMPTY>
+events	4	lokasi	varchar(150)	YES	<NULL>	<EMPTY>
+events	5	keterangan	text	YES	<NULL>	<EMPTY>
+events	6	is_active	tinyint(1)	YES	1	<EMPTY>
+events	7	created_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+farmasi_activities	1	id	bigint unsigned	NO	<NULL>	auto_increment
+farmasi_activities	2	activity_type	varchar(50)	NO	<NULL>	<EMPTY>
+farmasi_activities	3	medic_user_id	int unsigned	YES	<NULL>	<EMPTY>
+farmasi_activities	4	medic_name	varchar(255)	NO	<NULL>	<EMPTY>
+farmasi_activities	5	description	text	NO	<NULL>	<EMPTY>
+farmasi_activities	6	created_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+farmasi_audit_reviews	1	id	int	NO	<NULL>	auto_increment
+farmasi_audit_reviews	2	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+farmasi_audit_reviews	3	review_date	date	NO	<NULL>	<EMPTY>
+farmasi_audit_reviews	4	medic_user_id	int	NO	<NULL>	<EMPTY>
+farmasi_audit_reviews	5	anomaly_score_snapshot	int	NO	0	<EMPTY>
+farmasi_audit_reviews	6	suspicious_tx_count	int	NO	0	<EMPTY>
+farmasi_audit_reviews	7	same_second_batch_count	int	NO	0	<EMPTY>
+farmasi_audit_reviews	8	estimated_loss_amount	int	NO	0	<EMPTY>
+farmasi_audit_reviews	9	status	enum('pending','clarified','manual_entry_after_service','system_gap','confirmed_violation','cleared')	NO	pending	<EMPTY>
+farmasi_audit_reviews	10	question_prompt	text	YES	<NULL>	<EMPTY>
+farmasi_audit_reviews	11	medic_statement	text	YES	<NULL>	<EMPTY>
+farmasi_audit_reviews	12	reviewer_notes	text	YES	<NULL>	<EMPTY>
+farmasi_audit_reviews	13	reviewed_by	int	YES	<NULL>	<EMPTY>
+farmasi_audit_reviews	14	reviewed_at	datetime	YES	<NULL>	<EMPTY>
+farmasi_audit_reviews	15	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+farmasi_audit_reviews	16	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+farmasi_hospital_billing_entries	1	id	int	NO	<NULL>	auto_increment
+farmasi_hospital_billing_entries	2	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+farmasi_hospital_billing_entries	3	billing_date	date	NO	<NULL>	<EMPTY>
+farmasi_hospital_billing_entries	4	service_category	varchar(50)	NO	other	<EMPTY>
+farmasi_hospital_billing_entries	5	service_label	varchar(150)	NO	<NULL>	<EMPTY>
+farmasi_hospital_billing_entries	6	hospital_billing_amount	int	NO	0	<EMPTY>
+farmasi_hospital_billing_entries	7	expected_pharmacy_amount	int	YES	<NULL>	<EMPTY>
+farmasi_hospital_billing_entries	8	source_reference	varchar(150)	YES	<NULL>	<EMPTY>
+farmasi_hospital_billing_entries	9	notes	text	YES	<NULL>	<EMPTY>
+farmasi_hospital_billing_entries	10	created_by	int	YES	<NULL>	<EMPTY>
+farmasi_hospital_billing_entries	11	updated_by	int	YES	<NULL>	<EMPTY>
+farmasi_hospital_billing_entries	12	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+farmasi_hospital_billing_entries	13	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+farmasi_online_settings	1	id	int	NO	<NULL>	auto_increment
+farmasi_online_settings	2	max_online_medics	int	YES	0	<EMPTY>
+farmasi_online_settings	3	max_duty_minutes	int	YES	0	<EMPTY>
+farmasi_online_settings	4	cooldown_minutes	int	YES	0	<EMPTY>
+farmasi_online_settings	5	updated_by	int	YES	<NULL>	<EMPTY>
+farmasi_online_settings	6	updated_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+farmasi_online_settings	7	created_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+farmasi_quiz_questions	1	id	int unsigned	NO	<NULL>	auto_increment
+farmasi_quiz_questions	2	question_code	varchar(32)	NO	<NULL>	<EMPTY>
+farmasi_quiz_questions	3	category	varchar(100)	NO	<NULL>	<EMPTY>
+farmasi_quiz_questions	4	prompt	text	NO	<NULL>	<EMPTY>
+farmasi_quiz_questions	5	option_a	text	NO	<NULL>	<EMPTY>
+farmasi_quiz_questions	6	option_b	text	NO	<NULL>	<EMPTY>
+farmasi_quiz_questions	7	option_c	text	NO	<NULL>	<EMPTY>
+farmasi_quiz_questions	8	option_d	text	NO	<NULL>	<EMPTY>
+farmasi_quiz_questions	9	option_e	text	NO	<NULL>	<EMPTY>
+farmasi_quiz_questions	10	correct_option	char(1)	NO	<NULL>	<EMPTY>
+farmasi_quiz_questions	11	explanation	text	NO	<NULL>	<EMPTY>
+farmasi_quiz_questions	12	is_active	tinyint(1)	NO	1	<EMPTY>
+farmasi_quiz_questions	13	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+farmasi_quiz_questions	14	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+farmasi_quiz_session_questions	1	id	bigint unsigned	NO	<NULL>	auto_increment
+farmasi_quiz_session_questions	2	session_id	bigint unsigned	NO	<NULL>	<EMPTY>
+farmasi_quiz_session_questions	3	question_id	int unsigned	NO	<NULL>	<EMPTY>
+farmasi_quiz_session_questions	4	question_order	int	NO	<NULL>	<EMPTY>
+farmasi_quiz_session_questions	5	prompt	text	NO	<NULL>	<EMPTY>
+farmasi_quiz_session_questions	6	category	varchar(100)	NO	<NULL>	<EMPTY>
+farmasi_quiz_session_questions	7	option_a	text	NO	<NULL>	<EMPTY>
+farmasi_quiz_session_questions	8	option_b	text	NO	<NULL>	<EMPTY>
+farmasi_quiz_session_questions	9	option_c	text	NO	<NULL>	<EMPTY>
+farmasi_quiz_session_questions	10	option_d	text	NO	<NULL>	<EMPTY>
+farmasi_quiz_session_questions	11	option_e	text	NO	<NULL>	<EMPTY>
+farmasi_quiz_session_questions	12	correct_option	char(1)	NO	<NULL>	<EMPTY>
+farmasi_quiz_session_questions	13	explanation	text	NO	<NULL>	<EMPTY>
+farmasi_quiz_session_questions	14	selected_option	char(1)	YES	<NULL>	<EMPTY>
+farmasi_quiz_session_questions	15	is_correct	tinyint(1)	YES	<NULL>	<EMPTY>
+farmasi_quiz_session_questions	16	answered_at	datetime	YES	<NULL>	<EMPTY>
+farmasi_quiz_session_questions	17	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+farmasi_quiz_session_questions	18	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+farmasi_quiz_sessions	1	id	bigint unsigned	NO	<NULL>	auto_increment
+farmasi_quiz_sessions	2	session_key	varchar(64)	NO	<NULL>	<EMPTY>
+farmasi_quiz_sessions	3	user_id	int	NO	<NULL>	<EMPTY>
+farmasi_quiz_sessions	4	display_name	varchar(190)	NO	<NULL>	<EMPTY>
+farmasi_quiz_sessions	5	week_start	date	NO	<NULL>	<EMPTY>
+farmasi_quiz_sessions	6	generated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+farmasi_quiz_sessions	7	expires_at	datetime	NO	<NULL>	<EMPTY>
+farmasi_quiz_sessions	8	completed_at	datetime	YES	<NULL>	<EMPTY>
+farmasi_quiz_sessions	9	total_questions	int	NO	10	<EMPTY>
+farmasi_quiz_sessions	10	score_correct	int	NO	0	<EMPTY>
+farmasi_quiz_sessions	11	score_wrong	int	NO	0	<EMPTY>
+farmasi_quiz_sessions	12	points	int	NO	0	<EMPTY>
+farmasi_quiz_sessions	13	pass_status	enum('pending','passed','failed')	NO	pending	<EMPTY>
+farmasi_quiz_sessions	14	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+farmasi_quiz_sessions	15	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+farmasi_quiz_weekly_history	1	id	bigint unsigned	NO	<NULL>	auto_increment
+farmasi_quiz_weekly_history	2	season_label	varchar(120)	NO	<NULL>	<EMPTY>
+farmasi_quiz_weekly_history	3	week_start	date	NO	<NULL>	<EMPTY>
+farmasi_quiz_weekly_history	4	week_end	date	NO	<NULL>	<EMPTY>
+farmasi_quiz_weekly_history	5	winner_user_id	int	NO	<NULL>	<EMPTY>
+farmasi_quiz_weekly_history	6	winner_name	varchar(190)	NO	<NULL>	<EMPTY>
+farmasi_quiz_weekly_history	7	points	int	NO	0	<EMPTY>
+farmasi_quiz_weekly_history	8	correct_answers	int	NO	0	<EMPTY>
+farmasi_quiz_weekly_history	9	wrong_answers	int	NO	0	<EMPTY>
+farmasi_quiz_weekly_history	10	completed_sessions	int	NO	0	<EMPTY>
+farmasi_quiz_weekly_history	11	passed_sessions	int	NO	0	<EMPTY>
+farmasi_quiz_weekly_history	12	finalized_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+farmasi_quiz_weekly_history	13	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+farmasi_quiz_weekly_history	14	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+farmasi_quiz_weekly_scores	1	id	bigint unsigned	NO	<NULL>	auto_increment
+farmasi_quiz_weekly_scores	2	week_start	date	NO	<NULL>	<EMPTY>
+farmasi_quiz_weekly_scores	3	user_id	int	NO	<NULL>	<EMPTY>
+farmasi_quiz_weekly_scores	4	display_name	varchar(190)	NO	<NULL>	<EMPTY>
+farmasi_quiz_weekly_scores	5	points	int	NO	0	<EMPTY>
+farmasi_quiz_weekly_scores	6	correct_answers	int	NO	0	<EMPTY>
+farmasi_quiz_weekly_scores	7	wrong_answers	int	NO	0	<EMPTY>
+farmasi_quiz_weekly_scores	8	completed_sessions	int	NO	0	<EMPTY>
+farmasi_quiz_weekly_scores	9	passed_sessions	int	NO	0	<EMPTY>
+farmasi_quiz_weekly_scores	10	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+farmasi_quiz_weekly_scores	11	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+forensic_archives	1	id	bigint unsigned	NO	<NULL>	auto_increment
+forensic_archives	2	archive_code	varchar(100)	NO	<NULL>	<EMPTY>
+forensic_archives	3	private_patient_id	bigint unsigned	YES	<NULL>	<EMPTY>
+forensic_archives	4	visum_result_id	bigint unsigned	YES	<NULL>	<EMPTY>
+forensic_archives	5	archive_title	varchar(180)	NO	<NULL>	<EMPTY>
+forensic_archives	6	document_type	varchar(100)	NO	<NULL>	<EMPTY>
+forensic_archives	7	retention_until	date	YES	<NULL>	<EMPTY>
+forensic_archives	8	status	enum('stored','sealed','released')	NO	stored	<EMPTY>
+forensic_archives	9	notes	text	YES	<NULL>	<EMPTY>
+forensic_archives	10	created_by	int	NO	<NULL>	<EMPTY>
+forensic_archives	11	updated_by	int	YES	<NULL>	<EMPTY>
+forensic_archives	12	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+forensic_archives	13	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+forensic_private_access_grants	1	id	int	NO	<NULL>	auto_increment
+forensic_private_access_grants	2	medic_user_id	int	NO	<NULL>	<EMPTY>
+forensic_private_access_grants	3	medic_name_snapshot	varchar(150)	YES	<NULL>	<EMPTY>
+forensic_private_access_grants	4	can_view_all	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	5	can_view_own	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	6	can_create	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	7	can_edit	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	8	can_delete	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	9	can_view_forensic_medics	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	10	can_view_private_patients	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	11	can_view_visum_results	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	12	can_view_archive	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	13	granted_by	int	YES	<NULL>	<EMPTY>
+forensic_private_access_grants	14	granted_by_name_snapshot	varchar(150)	YES	<NULL>	<EMPTY>
+forensic_private_access_grants	15	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+forensic_private_access_grants	16	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+forensic_private_access_grants	17	patients_view_all	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	18	patients_view_own	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	19	patients_create	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	20	patients_edit	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	21	patients_delete	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	22	visum_view_all	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	23	visum_view_own	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	24	visum_create	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	25	visum_edit	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	26	visum_delete	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	27	archive_view_all	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	28	archive_view_own	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	29	archive_create	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	30	archive_edit	tinyint(1)	NO	0	<EMPTY>
+forensic_private_access_grants	31	archive_delete	tinyint(1)	NO	0	<EMPTY>
+forensic_private_patients	1	id	bigint unsigned	NO	<NULL>	auto_increment
+forensic_private_patients	2	case_code	varchar(100)	NO	<NULL>	<EMPTY>
+forensic_private_patients	3	patient_name	varchar(160)	NO	<NULL>	<EMPTY>
+forensic_private_patients	4	medical_record_no	varchar(100)	YES	<NULL>	<EMPTY>
+forensic_private_patients	5	medical_record_id	int	YES	<NULL>	<EMPTY>
+forensic_private_patients	6	identity_number	varchar(100)	YES	<NULL>	<EMPTY>
+forensic_private_patients	7	birth_date	date	YES	<NULL>	<EMPTY>
+forensic_private_patients	8	gender	enum('male','female','unknown')	NO	unknown	<EMPTY>
+forensic_private_patients	9	case_type	varchar(120)	NO	<NULL>	<EMPTY>
+forensic_private_patients	10	incident_date	date	NO	<NULL>	<EMPTY>
+forensic_private_patients	11	incident_location	varchar(180)	NO	<NULL>	<EMPTY>
+forensic_private_patients	12	confidentiality_level	enum('restricted','confidential','sealed')	NO	confidential	<EMPTY>
+forensic_private_patients	13	status	enum('draft','active','closed','archived')	NO	draft	<EMPTY>
+forensic_private_patients	14	notes	text	YES	<NULL>	<EMPTY>
+forensic_private_patients	15	created_by	int	NO	<NULL>	<EMPTY>
+forensic_private_patients	16	updated_by	int	YES	<NULL>	<EMPTY>
+forensic_private_patients	17	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+forensic_private_patients	18	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+forensic_private_record_logs	1	id	int	NO	<NULL>	auto_increment
+forensic_private_record_logs	2	medical_record_id	int	NO	<NULL>	<EMPTY>
+forensic_private_record_logs	3	resource_type	varchar(30)	NO	rekam_medis_private	<EMPTY>
+forensic_private_record_logs	4	action	enum('created','viewed','edited','deleted')	NO	<NULL>	<EMPTY>
+forensic_private_record_logs	5	actor_user_id	int	YES	<NULL>	<EMPTY>
+forensic_private_record_logs	6	actor_name_snapshot	varchar(150)	YES	<NULL>	<EMPTY>
+forensic_private_record_logs	7	notes	varchar(255)	YES	<NULL>	<EMPTY>
+forensic_private_record_logs	8	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+forensic_visum_results	1	id	bigint unsigned	NO	<NULL>	auto_increment
+forensic_visum_results	2	visum_code	varchar(100)	NO	<NULL>	<EMPTY>
+forensic_visum_results	3	private_patient_id	bigint unsigned	NO	<NULL>	<EMPTY>
+forensic_visum_results	4	examination_date	date	NO	<NULL>	<EMPTY>
+forensic_visum_results	5	doctor_user_id	int	NO	<NULL>	<EMPTY>
+forensic_visum_results	6	requesting_party	varchar(180)	NO	<NULL>	<EMPTY>
+forensic_visum_results	7	finding_summary	text	NO	<NULL>	<EMPTY>
+forensic_visum_results	8	conclusion_text	text	YES	<NULL>	<EMPTY>
+forensic_visum_results	9	recommendation_text	text	YES	<NULL>	<EMPTY>
+forensic_visum_results	10	status	enum('draft','issued','revised','archived')	NO	draft	<EMPTY>
+forensic_visum_results	11	created_by	int	NO	<NULL>	<EMPTY>
+forensic_visum_results	12	updated_by	int	YES	<NULL>	<EMPTY>
+forensic_visum_results	13	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+forensic_visum_results	14	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+general_affair_cooperation_members	1	id	int unsigned	NO	<NULL>	auto_increment
+general_affair_cooperation_members	2	cooperation_id	int unsigned	NO	<NULL>	<EMPTY>
+general_affair_cooperation_members	3	citizen_id	varchar(30)	NO	<NULL>	<EMPTY>
+general_affair_cooperation_members	4	member_name	varchar(150)	YES	<NULL>	<EMPTY>
+general_affair_cooperation_members	5	identity_id	int	YES	<NULL>	<EMPTY>
+general_affair_cooperation_members	6	is_active	tinyint(1)	NO	1	<EMPTY>
+general_affair_cooperation_members	7	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+general_affair_cooperation_members	8	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+general_affair_cooperation_packages	1	id	int unsigned	NO	<NULL>	auto_increment
+general_affair_cooperation_packages	2	cooperation_id	int unsigned	NO	<NULL>	<EMPTY>
+general_affair_cooperation_packages	3	package_id	int	NO	<NULL>	<EMPTY>
+general_affair_cooperation_packages	4	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+general_affair_cooperations	1	id	int unsigned	NO	<NULL>	auto_increment
+general_affair_cooperations	2	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+general_affair_cooperations	3	institution_name	varchar(150)	NO	<NULL>	<EMPTY>
+general_affair_cooperations	4	period_type	enum('daily','weekly','monthly')	NO	daily	<EMPTY>
+general_affair_cooperations	5	notes	text	YES	<NULL>	<EMPTY>
+general_affair_cooperations	6	is_active	tinyint(1)	NO	1	<EMPTY>
+general_affair_cooperations	7	created_by	int	YES	<NULL>	<EMPTY>
+general_affair_cooperations	8	updated_by	int	YES	<NULL>	<EMPTY>
+general_affair_cooperations	9	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+general_affair_cooperations	10	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+general_affair_visits	1	id	bigint unsigned	NO	<NULL>	auto_increment
+general_affair_visits	2	visit_code	varchar(100)	NO	<NULL>	<EMPTY>
+general_affair_visits	3	visitor_name	varchar(150)	NO	<NULL>	<EMPTY>
+general_affair_visits	4	institution_name	varchar(150)	YES	<NULL>	<EMPTY>
+general_affair_visits	5	visitor_phone	varchar(50)	YES	<NULL>	<EMPTY>
+general_affair_visits	6	visit_purpose	text	NO	<NULL>	<EMPTY>
+general_affair_visits	7	visit_date	date	NO	<NULL>	<EMPTY>
+general_affair_visits	8	start_time	time	NO	<NULL>	<EMPTY>
+general_affair_visits	9	end_time	time	YES	<NULL>	<EMPTY>
+general_affair_visits	10	location	varchar(150)	NO	<NULL>	<EMPTY>
+general_affair_visits	11	pic_user_id	int	NO	<NULL>	<EMPTY>
+general_affair_visits	12	status	enum('scheduled','confirmed','in_progress','completed','cancelled')	NO	scheduled	<EMPTY>
+general_affair_visits	13	notes	text	YES	<NULL>	<EMPTY>
+general_affair_visits	14	created_by	int	NO	<NULL>	<EMPTY>
+general_affair_visits	15	updated_by	int	YES	<NULL>	<EMPTY>
+general_affair_visits	16	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+general_affair_visits	17	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+identity_master	1	id	bigint unsigned	NO	<NULL>	auto_increment
+identity_master	2	citizen_id	varchar(32)	NO	<NULL>	<EMPTY>
+identity_master	3	first_name	varchar(100)	NO	<NULL>	<EMPTY>
+identity_master	4	last_name	varchar(100)	NO	<NULL>	<EMPTY>
+identity_master	5	dob	date	YES	<NULL>	<EMPTY>
+identity_master	6	sex	enum('M','F')	YES	<NULL>	<EMPTY>
+identity_master	7	nationality	varchar(50)	YES	<NULL>	<EMPTY>
+identity_master	8	image_path	varchar(255)	YES	<NULL>	<EMPTY>
+identity_master	9	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+identity_master	10	updated_at	datetime	YES	<NULL>	on update CURRENT_TIMESTAMP
+identity_master	11	active_version_id	bigint unsigned	YES	<NULL>	<EMPTY>
+identity_versions	1	id	bigint unsigned	NO	<NULL>	auto_increment
+identity_versions	2	identity_id	bigint unsigned	NO	<NULL>	<EMPTY>
+identity_versions	3	citizen_id	varchar(32)	NO	<NULL>	<EMPTY>
+identity_versions	4	first_name	varchar(100)	NO	<NULL>	<EMPTY>
+identity_versions	5	last_name	varchar(100)	NO	<NULL>	<EMPTY>
+identity_versions	6	dob	date	YES	<NULL>	<EMPTY>
+identity_versions	7	sex	enum('M','F')	YES	<NULL>	<EMPTY>
+identity_versions	8	nationality	varchar(50)	YES	<NULL>	<EMPTY>
+identity_versions	9	image_path	varchar(255)	YES	<NULL>	<EMPTY>
+identity_versions	10	change_reason	text	YES	<NULL>	<EMPTY>
+identity_versions	11	changed_by	bigint unsigned	YES	<NULL>	<EMPTY>
+identity_versions	12	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+incoming_letter_attachments	1	id	bigint unsigned	NO	<NULL>	auto_increment
+incoming_letter_attachments	2	incoming_letter_id	bigint unsigned	NO	<NULL>	<EMPTY>
+incoming_letter_attachments	3	file_path	varchar(255)	NO	<NULL>	<EMPTY>
+incoming_letter_attachments	4	file_name	varchar(255)	YES	<NULL>	<EMPTY>
+incoming_letter_attachments	5	extracted_text	mediumtext	YES	<NULL>	<EMPTY>
+incoming_letter_attachments	6	extraction_status	enum('pending','done','unsupported','failed','manual')	NO	pending	<EMPTY>
+incoming_letter_attachments	7	sort_order	int	NO	1	<EMPTY>
+incoming_letter_attachments	8	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+incoming_letters	1	id	bigint unsigned	NO	<NULL>	auto_increment
+incoming_letters	2	letter_code	varchar(32)	NO	<NULL>	<EMPTY>
+incoming_letters	3	institution_name	varchar(160)	NO	<NULL>	<EMPTY>
+incoming_letters	4	sender_name	varchar(160)	NO	<NULL>	<EMPTY>
+incoming_letters	5	sender_phone	varchar(64)	NO	<NULL>	<EMPTY>
+incoming_letters	6	meeting_topic	varchar(255)	NO	<NULL>	<EMPTY>
+incoming_letters	7	appointment_date	date	NO	<NULL>	<EMPTY>
+incoming_letters	8	appointment_time	time	NO	<NULL>	<EMPTY>
+incoming_letters	9	division_scope	varchar(64)	NO	All Divisi	<EMPTY>
+incoming_letters	10	target_user_id	bigint unsigned	NO	<NULL>	<EMPTY>
+incoming_letters	11	target_name_snapshot	varchar(160)	NO	<NULL>	<EMPTY>
+incoming_letters	12	target_role_snapshot	varchar(64)	NO	<NULL>	<EMPTY>
+incoming_letters	13	notes	text	YES	<NULL>	<EMPTY>
+incoming_letters	14	status	varchar(16)	NO	unread	<EMPTY>
+incoming_letters	15	submitted_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+incoming_letters	16	read_by	bigint unsigned	YES	<NULL>	<EMPTY>
+incoming_letters	17	read_at	datetime	YES	<NULL>	<EMPTY>
+incoming_letters	18	created_ip	varchar(64)	YES	<NULL>	<EMPTY>
+interview_criteria	1	id	int	NO	<NULL>	auto_increment
+interview_criteria	2	code	varchar(50)	NO	<NULL>	<EMPTY>
+interview_criteria	3	label	varchar(100)	NO	<NULL>	<EMPTY>
+interview_criteria	4	description	text	YES	<NULL>	<EMPTY>
+interview_criteria	5	weight	int	YES	1	<EMPTY>
+interview_criteria	6	is_active	tinyint(1)	YES	1	<EMPTY>
+interview_criteria	7	recruitment_type	enum('all','medical_candidate','assistant_manager')	NO	all	<EMPTY>
+medic_operasi_plastik	1	id	int	NO	<NULL>	auto_increment
+medic_operasi_plastik	2	id_user	int	NO	<NULL>	<EMPTY>
+medic_operasi_plastik	3	tanggal	date	NO	<NULL>	<EMPTY>
+medic_operasi_plastik	4	jenis_operasi	enum('Rekonstruksi Wajah','Suntik Putih')	NO	<NULL>	<EMPTY>
+medic_operasi_plastik	5	alasan	text	NO	<NULL>	<EMPTY>
+medic_operasi_plastik	6	status	enum('pending','approved','rejected')	NO	pending	<EMPTY>
+medic_operasi_plastik	7	approved_by	int	YES	<NULL>	<EMPTY>
+medic_operasi_plastik	8	approved_at	datetime	YES	<NULL>	<EMPTY>
+medic_operasi_plastik	9	id_penanggung_jawab	int	NO	<NULL>	<EMPTY>
+medic_operasi_plastik	10	created_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+medical_applicants	1	id	int	NO	<NULL>	auto_increment
+medical_applicants	2	ic_name	varchar(150)	NO	<NULL>	<EMPTY>
+medical_applicants	3	citizen_id	varchar(50)	YES	<NULL>	<EMPTY>
+medical_applicants	4	jenis_kelamin	enum('Laki-laki','Perempuan')	YES	<NULL>	<EMPTY>
+medical_applicants	5	ooc_age	int	NO	<NULL>	<EMPTY>
+medical_applicants	6	ic_phone	varchar(30)	NO	<NULL>	<EMPTY>
+medical_applicants	7	medical_experience	text	YES	<NULL>	<EMPTY>
+medical_applicants	8	city_duration	varchar(100)	YES	<NULL>	<EMPTY>
+medical_applicants	9	online_schedule	varchar(150)	YES	<NULL>	<EMPTY>
+medical_applicants	10	other_city_responsibility	text	YES	<NULL>	<EMPTY>
+medical_applicants	11	motivation	text	YES	<NULL>	<EMPTY>
+medical_applicants	12	work_principle	text	YES	<NULL>	<EMPTY>
+medical_applicants	13	academy_ready	enum('ya','tidak')	NO	<NULL>	<EMPTY>
+medical_applicants	14	academy_reason	text	YES	<NULL>	<EMPTY>
+medical_applicants	15	rule_commitment	enum('ya','tidak')	NO	<NULL>	<EMPTY>
+medical_applicants	16	duty_duration	varchar(150)	YES	<NULL>	<EMPTY>
+medical_applicants	17	recruitment_type	enum('medical_candidate','assistant_manager')	NO	medical_candidate	<EMPTY>
+medical_applicants	18	target_role	varchar(100)	YES	<NULL>	<EMPTY>
+medical_applicants	19	target_division	varchar(150)	YES	<NULL>	<EMPTY>
+medical_applicants	20	ga_batch	int	YES	<NULL>	<EMPTY>
+medical_applicants	21	status	enum('submitted','ai_test','ai_completed','interview','final_review','accepted','rejected')	YES	submitted	<EMPTY>
+medical_applicants	22	rejection_stage	enum('ai','interview')	YES	<NULL>	<EMPTY>
+medical_applicants	23	created_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+medical_record_api_sync_runs	1	id	bigint unsigned	NO	<NULL>	auto_increment
+medical_record_api_sync_runs	2	provider	varchar(50)	NO	medical_center	<EMPTY>
+medical_record_api_sync_runs	3	hospital_code	varchar(50)	NO	<NULL>	<EMPTY>
+medical_record_api_sync_runs	4	status	enum('synced','failed','needs_review')	NO	<NULL>	<EMPTY>
+medical_record_api_sync_runs	5	pages_fetched	int unsigned	NO	0	<EMPTY>
+medical_record_api_sync_runs	6	records_received	int unsigned	NO	0	<EMPTY>
+medical_record_api_sync_runs	7	records_stored	int unsigned	NO	0	<EMPTY>
+medical_record_api_sync_runs	8	records_skipped	int unsigned	NO	0	<EMPTY>
+medical_record_api_sync_runs	9	error_message	text	YES	<NULL>	<EMPTY>
+medical_record_api_sync_runs	10	started_at	datetime	NO	<NULL>	<EMPTY>
+medical_record_api_sync_runs	11	finished_at	datetime	NO	<NULL>	<EMPTY>
+medical_record_assistants	1	id	int	NO	<NULL>	auto_increment
+medical_record_assistants	2	medical_record_id	int	NO	<NULL>	<EMPTY>
+medical_record_assistants	3	assistant_user_id	int	NO	<NULL>	<EMPTY>
+medical_record_assistants	4	sort_order	int	NO	1	<EMPTY>
+medical_record_assistants	5	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+medical_record_integrations	1	id	bigint unsigned	NO	<NULL>	auto_increment
+medical_record_integrations	2	provider	varchar(50)	NO	medical_center	<EMPTY>
+medical_record_integrations	3	hospital_code	varchar(50)	NO	<NULL>	<EMPTY>
+medical_record_integrations	4	remote_record_id	varchar(100)	NO	<NULL>	<EMPTY>
+medical_record_integrations	5	remote_event_at	datetime	YES	<NULL>	<EMPTY>
+medical_record_integrations	6	remote_created_at	datetime	YES	<NULL>	<EMPTY>
+medical_record_integrations	7	remote_updated_at	datetime	YES	<NULL>	<EMPTY>
+medical_record_integrations	8	patient_name	varchar(255)	YES	<NULL>	<EMPTY>
+medical_record_integrations	9	record_payload_json	longtext	NO	<NULL>	<EMPTY>
+medical_record_integrations	10	payload_hash	char(64)	NO	<NULL>	<EMPTY>
+medical_record_integrations	11	sync_state	enum('synced','needs_review','stale')	NO	synced	<EMPTY>
+medical_record_integrations	12	last_pulled_at	datetime	NO	<NULL>	<EMPTY>
+medical_record_integrations	13	last_error	text	YES	<NULL>	<EMPTY>
+medical_record_integrations	14	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+medical_record_integrations	15	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+medical_record_supporting_images	1	id	bigint unsigned	NO	<NULL>	auto_increment
+medical_record_supporting_images	2	medical_record_id	int	NO	<NULL>	<EMPTY>
+medical_record_supporting_images	3	file_path	varchar(255)	NO	<NULL>	<EMPTY>
+medical_record_supporting_images	4	sort_order	int	NO	1	<EMPTY>
+medical_record_supporting_images	5	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+medical_record_validation_findings	1	id	bigint unsigned	NO	<NULL>	auto_increment
+medical_record_validation_findings	2	medical_record_id	int	NO	<NULL>	<EMPTY>
+medical_record_validation_findings	3	subject_user_id	int	YES	<NULL>	<EMPTY>
+medical_record_validation_findings	4	rule_key	varchar(100)	NO	<NULL>	<EMPTY>
+medical_record_validation_findings	5	source	enum('offline','ai')	NO	offline	<EMPTY>
+medical_record_validation_findings	6	severity	enum('administrative','review','risk')	NO	administrative	<EMPTY>
+medical_record_validation_findings	7	finding	text	NO	<NULL>	<EMPTY>
+medical_record_validation_findings	8	recommendation	text	YES	<NULL>	<EMPTY>
+medical_record_validation_findings	9	reference_title	varchar(255)	YES	<NULL>	<EMPTY>
+medical_record_validation_findings	10	reference_location	varchar(100)	YES	<NULL>	<EMPTY>
+medical_record_validation_findings	11	reference_url	varchar(500)	YES	<NULL>	<EMPTY>
+medical_record_validation_findings	12	status	enum('pending','ignored','notice_sent','reported','resolved')	NO	pending	<EMPTY>
+medical_record_validation_findings	13	disciplinary_case_id	bigint unsigned	YES	<NULL>	<EMPTY>
+medical_record_validation_findings	14	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+medical_record_validation_findings	15	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+medical_records	1	id	int	NO	<NULL>	auto_increment
+medical_records	2	source_provider	varchar(50)	YES	<NULL>	<EMPTY>
+medical_records	3	source_hospital	varchar(50)	YES	<NULL>	<EMPTY>
+medical_records	4	remote_record_id	varchar(100)	YES	<NULL>	<EMPTY>
+medical_records	5	remote_record_url	varchar(255)	YES	<NULL>	<EMPTY>
+medical_records	6	remote_event_at	datetime	YES	<NULL>	<EMPTY>
+medical_records	7	remote_created_at	datetime	YES	<NULL>	<EMPTY>
+medical_records	8	remote_updated_at	datetime	YES	<NULL>	<EMPTY>
+medical_records	9	remote_sync_state	enum('synced','stale','needs_review')	YES	<NULL>	<EMPTY>
+medical_records	10	remote_last_pulled_at	datetime	YES	<NULL>	<EMPTY>
+medical_records	11	remote_last_error	text	YES	<NULL>	<EMPTY>
+medical_records	12	remote_payload_json	longtext	YES	<NULL>	<EMPTY>
+medical_records	13	remote_medical_details_json	longtext	YES	<NULL>	<EMPTY>
+medical_records	14	remote_team_json	longtext	YES	<NULL>	<EMPTY>
+medical_records	15	remote_dpjp_json	longtext	YES	<NULL>	<EMPTY>
+medical_records	16	remote_assistants_json	longtext	YES	<NULL>	<EMPTY>
+medical_records	17	remote_photos_json	longtext	YES	<NULL>	<EMPTY>
+medical_records	18	record_code	varchar(100)	YES	<NULL>	<EMPTY>
+medical_records	19	patient_name	varchar(100)	NO	<NULL>	<EMPTY>
+medical_records	20	patient_citizen_id	varchar(50)	YES	<NULL>	<EMPTY>
+medical_records	21	patient_occupation	varchar(50)	YES	Civilian	<EMPTY>
+medical_records	22	patient_dob	date	YES	<NULL>	<EMPTY>
+medical_records	23	patient_phone	varchar(20)	YES	<NULL>	<EMPTY>
+medical_records	24	patient_gender	enum('Laki-laki','Perempuan')	YES	<NULL>	<EMPTY>
+medical_records	25	patient_blood_type	varchar(20)	YES	<NULL>	<EMPTY>
+medical_records	26	remote_record_number	varchar(100)	YES	<NULL>	<EMPTY>
+medical_records	27	patient_address	varchar(255)	YES	INDONESIA	<EMPTY>
+medical_records	28	patient_status	varchar(50)	YES	<NULL>	<EMPTY>
+medical_records	29	remote_location	varchar(255)	YES	<NULL>	<EMPTY>
+medical_records	30	remote_diagnosis	text	YES	<NULL>	<EMPTY>
+medical_records	31	remote_anamnesis	longtext	YES	<NULL>	<EMPTY>
+medical_records	32	remote_past_medical_history	text	YES	<NULL>	<EMPTY>
+medical_records	33	remote_family_history	text	YES	<NULL>	<EMPTY>
+medical_records	34	remote_allergy_history	text	YES	<NULL>	<EMPTY>
+medical_records	35	remote_medication_history	text	YES	<NULL>	<EMPTY>
+medical_records	36	remote_general_condition	varchar(255)	YES	<NULL>	<EMPTY>
+medical_records	37	remote_gcs	varchar(100)	YES	<NULL>	<EMPTY>
+medical_records	38	remote_blood_pressure	varchar(100)	YES	<NULL>	<EMPTY>
+medical_records	39	remote_pulse	varchar(100)	YES	<NULL>	<EMPTY>
+medical_records	40	remote_respiratory_rate	varchar(100)	YES	<NULL>	<EMPTY>
+medical_records	41	remote_temperature	varchar(100)	YES	<NULL>	<EMPTY>
+medical_records	42	remote_oxygen_saturation	varchar(100)	YES	<NULL>	<EMPTY>
+medical_records	43	remote_operation_name	varchar(500)	YES	<NULL>	<EMPTY>
+medical_records	44	remote_operation_start_at	varchar(100)	YES	<NULL>	<EMPTY>
+medical_records	45	remote_operation_end_at	varchar(100)	YES	<NULL>	<EMPTY>
+medical_records	46	remote_operation_steps	longtext	YES	<NULL>	<EMPTY>
+medical_records	47	remote_operation_result	longtext	YES	<NULL>	<EMPTY>
+medical_records	48	remote_anesthesia_type	varchar(255)	YES	<NULL>	<EMPTY>
+medical_records	49	remote_anesthesia_officer	varchar(255)	YES	<NULL>	<EMPTY>
+medical_records	50	remote_preop_medications	longtext	YES	<NULL>	<EMPTY>
+medical_records	51	remote_postop_medications	longtext	YES	<NULL>	<EMPTY>
+medical_records	52	remote_laboratory_result	longtext	YES	<NULL>	<EMPTY>
+medical_records	53	remote_radiology_result	longtext	YES	<NULL>	<EMPTY>
+medical_records	54	remote_postop_advice	longtext	YES	<NULL>	<EMPTY>
+medical_records	55	remote_aldrete	longtext	YES	<NULL>	<EMPTY>
+medical_records	56	ktp_file_path	varchar(255)	YES	<NULL>	<EMPTY>
+medical_records	57	mri_file_path	varchar(255)	YES	<NULL>	<EMPTY>
+medical_records	58	visum_letter_file_path	varchar(255)	YES	<NULL>	<EMPTY>
+medical_records	59	medical_result_html	text	NO	<NULL>	<EMPTY>
+medical_records	60	doctor_id	int	YES	<NULL>	<EMPTY>
+medical_records	61	assistant_id	int	YES	<NULL>	<EMPTY>
+medical_records	62	operasi_type	enum('major','minor')	NO	<NULL>	<EMPTY>
+medical_records	63	jenis_operasi	varchar(255)	YES	<NULL>	<EMPTY>
+medical_records	64	visibility_scope	enum('standard','forensic_private')	NO	standard	<EMPTY>
+medical_records	65	created_by	int	YES	<NULL>	<EMPTY>
+medical_records	66	created_at	datetime	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+medical_records	67	updated_at	datetime	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+medical_regulations	1	id	int	NO	<NULL>	auto_increment
+medical_regulations	2	category	varchar(50)	NO	<NULL>	<EMPTY>
+medical_regulations	3	code	varchar(50)	NO	<NULL>	<EMPTY>
+medical_regulations	4	name	varchar(100)	NO	<NULL>	<EMPTY>
+medical_regulations	5	location	varchar(50)	YES	<NULL>	<EMPTY>
+medical_regulations	6	price_type	enum('FIXED','RANGE')	NO	<NULL>	<EMPTY>
+medical_regulations	7	price_min	int	NO	0	<EMPTY>
+medical_regulations	8	price_max	int	NO	0	<EMPTY>
+medical_regulations	9	cash_amount	int	NO	0	<EMPTY>
+medical_regulations	10	cash_max_amount	int	NO	0	<EMPTY>
+medical_regulations	11	billing_amount	int	NO	0	<EMPTY>
+medical_regulations	12	billing_max_amount	int	NO	0	<EMPTY>
+medical_regulations	13	payment_type	enum('CASH','INVOICE','BILLING')	NO	<NULL>	<EMPTY>
+medical_regulations	14	duration_minutes	int	YES	<NULL>	<EMPTY>
+medical_regulations	15	notes	text	YES	<NULL>	<EMPTY>
+medical_regulations	16	is_active	tinyint(1)	YES	1	<EMPTY>
+medical_regulations	17	created_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+meeting_minutes	1	id	bigint unsigned	NO	<NULL>	auto_increment
+meeting_minutes	2	incoming_letter_id	bigint unsigned	YES	<NULL>	<EMPTY>
+meeting_minutes	3	outgoing_letter_id	bigint unsigned	YES	<NULL>	<EMPTY>
+meeting_minutes	4	minutes_code	varchar(32)	NO	<NULL>	<EMPTY>
+meeting_minutes	5	meeting_title	varchar(255)	NO	<NULL>	<EMPTY>
+meeting_minutes	6	meeting_date	date	NO	<NULL>	<EMPTY>
+meeting_minutes	7	meeting_time	time	NO	<NULL>	<EMPTY>
+meeting_minutes	8	division_scope	varchar(64)	NO	All Divisi	<EMPTY>
+meeting_minutes	9	revision_count	int unsigned	NO	0	<EMPTY>
+meeting_minutes	10	revision_label	varchar(32)	YES	<NULL>	<EMPTY>
+meeting_minutes	11	participants	text	NO	<NULL>	<EMPTY>
+meeting_minutes	12	summary	text	NO	<NULL>	<EMPTY>
+meeting_minutes	13	decisions	text	YES	<NULL>	<EMPTY>
+meeting_minutes	14	follow_up	text	YES	<NULL>	<EMPTY>
+meeting_minutes	15	created_by	bigint unsigned	NO	<NULL>	<EMPTY>
+meeting_minutes	16	updated_by	bigint unsigned	YES	<NULL>	<EMPTY>
+meeting_minutes	17	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+meeting_minutes	18	updated_at	datetime	YES	<NULL>	<EMPTY>
+meeting_minutes_attachments	1	id	bigint unsigned	NO	<NULL>	auto_increment
+meeting_minutes_attachments	2	meeting_minutes_id	bigint unsigned	NO	<NULL>	<EMPTY>
+meeting_minutes_attachments	3	file_path	varchar(255)	NO	<NULL>	<EMPTY>
+meeting_minutes_attachments	4	file_name	varchar(255)	YES	<NULL>	<EMPTY>
+meeting_minutes_attachments	5	extracted_text	mediumtext	YES	<NULL>	<EMPTY>
+meeting_minutes_attachments	6	extraction_status	enum('pending','done','unsupported','failed','manual')	NO	pending	<EMPTY>
+meeting_minutes_attachments	7	sort_order	int	NO	1	<EMPTY>
+meeting_minutes_attachments	8	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+ocr_api_key_bootstrap	1	id	tinyint unsigned	NO	<NULL>	<EMPTY>
+ocr_api_key_bootstrap	2	legacy_imported	tinyint(1)	NO	0	<EMPTY>
+ocr_api_key_rotation	1	id	tinyint unsigned	NO	<NULL>	<EMPTY>
+ocr_api_key_rotation	2	next_key_id	bigint unsigned	YES	<NULL>	<EMPTY>
+ocr_api_keys	1	id	bigint unsigned	NO	<NULL>	auto_increment
+ocr_api_keys	2	label	varchar(100)	NO	<NULL>	<EMPTY>
+ocr_api_keys	3	encrypted_key	text	NO	<NULL>	<EMPTY>
+ocr_api_keys	4	enabled	tinyint(1)	NO	1	<EMPTY>
+ocr_api_keys	5	last_tested_at	datetime	YES	<NULL>	<EMPTY>
+ocr_api_keys	6	last_test_status	varchar(24)	YES	<NULL>	<EMPTY>
+ocr_api_keys	7	last_error_category	varchar(32)	YES	<NULL>	<EMPTY>
+ocr_api_keys	8	last_error_at	datetime	YES	<NULL>	<EMPTY>
+ocr_api_keys	9	last_success_at	datetime	YES	<NULL>	<EMPTY>
+ocr_api_keys	10	count_engine1	int unsigned	YES	<NULL>	<EMPTY>
+ocr_api_keys	11	count_engine2	int unsigned	YES	<NULL>	<EMPTY>
+ocr_api_keys	12	count_engine3	int unsigned	YES	<NULL>	<EMPTY>
+ocr_api_keys	13	usage_checked_at	datetime	YES	<NULL>	<EMPTY>
+ocr_api_keys	14	last_used_at	datetime(6)	YES	<NULL>	<EMPTY>
+ocr_api_keys	15	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+ocr_api_keys	16	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+outgoing_letter_attachments	1	id	bigint unsigned	NO	<NULL>	auto_increment
+outgoing_letter_attachments	2	outgoing_letter_id	bigint unsigned	NO	<NULL>	<EMPTY>
+outgoing_letter_attachments	3	file_path	varchar(255)	NO	<NULL>	<EMPTY>
+outgoing_letter_attachments	4	file_name	varchar(255)	YES	<NULL>	<EMPTY>
+outgoing_letter_attachments	5	extracted_text	mediumtext	YES	<NULL>	<EMPTY>
+outgoing_letter_attachments	6	extraction_status	enum('pending','done','unsupported','failed','manual')	NO	pending	<EMPTY>
+outgoing_letter_attachments	7	sort_order	int	NO	1	<EMPTY>
+outgoing_letter_attachments	8	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+outgoing_letters	1	id	bigint unsigned	NO	<NULL>	auto_increment
+outgoing_letters	2	outgoing_code	varchar(32)	NO	<NULL>	<EMPTY>
+outgoing_letters	3	incoming_letter_id	bigint unsigned	YES	<NULL>	<EMPTY>
+outgoing_letters	4	institution_name	varchar(160)	NO	<NULL>	<EMPTY>
+outgoing_letters	5	recipient_name	varchar(160)	YES	<NULL>	<EMPTY>
+outgoing_letters	6	recipient_contact	varchar(64)	YES	<NULL>	<EMPTY>
+outgoing_letters	7	subject	varchar(255)	NO	<NULL>	<EMPTY>
+outgoing_letters	8	letter_body	text	NO	<NULL>	<EMPTY>
+outgoing_letters	9	appointment_date	date	YES	<NULL>	<EMPTY>
+outgoing_letters	10	appointment_time	time	YES	<NULL>	<EMPTY>
+outgoing_letters	11	division_scope	varchar(64)	NO	All Divisi	<EMPTY>
+outgoing_letters	12	revision_count	int unsigned	NO	0	<EMPTY>
+outgoing_letters	13	revision_label	varchar(32)	YES	<NULL>	<EMPTY>
+outgoing_letters	14	created_by	bigint unsigned	NO	<NULL>	<EMPTY>
+outgoing_letters	15	updated_by	bigint unsigned	YES	<NULL>	<EMPTY>
+outgoing_letters	16	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+outgoing_letters	17	updated_at	datetime	YES	<NULL>	<EMPTY>
+packages	1	id	int	NO	<NULL>	auto_increment
+packages	2	name	varchar(100)	NO	<NULL>	<EMPTY>
+packages	3	bandage_qty	int	NO	0	<EMPTY>
+packages	4	ifaks_qty	int	NO	0	<EMPTY>
+packages	5	painkiller_qty	int	NO	0	<EMPTY>
+packages	6	price	int	NO	<NULL>	<EMPTY>
+packages	7	unit_code	varchar(20)	YES	<NULL>	<EMPTY>
+police_partnership_records	1	id	int	NO	<NULL>	auto_increment
+police_partnership_records	2	police_badge_no	varchar(50)	NO	<NULL>	<EMPTY>
+police_partnership_records	3	badge_file_path	varchar(255)	YES	<NULL>	<EMPTY>
+police_partnership_records	4	action_type	varchar(100)	NO	<NULL>	<EMPTY>
+police_partnership_records	5	treatment_detail	text	YES	<NULL>	<EMPTY>
+police_partnership_records	6	service_date	date	NO	<NULL>	<EMPTY>
+police_partnership_records	7	service_at	datetime	YES	<NULL>	<EMPTY>
+police_partnership_records	8	input_by_user_id	int	YES	<NULL>	<EMPTY>
+police_partnership_records	9	input_by_name	varchar(150)	NO	<NULL>	<EMPTY>
+police_partnership_records	10	input_by_position	varchar(100)	YES	<NULL>	<EMPTY>
+police_partnership_records	11	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+police_partnership_records	12	amount	int	NO	1000	<EMPTY>
+police_partnership_records	13	amount_updated_by	varchar(150)	YES	<NULL>	<EMPTY>
+police_partnership_records	14	amount_updated_at	datetime	YES	<NULL>	<EMPTY>
+police_partnership_records	15	pricing_mode	varchar(20)	NO	per_qty	<EMPTY>
+police_partnership_records	16	payment_status	varchar(20)	NO	pending	<EMPTY>
+police_partnership_records	17	paid_at	datetime	YES	<NULL>	<EMPTY>
+police_partnership_records	18	paid_by	varchar(200)	YES	<NULL>	<EMPTY>
+police_partnership_records	19	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+police_partnership_records	20	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+position_promotion_request_operations	1	id	bigint unsigned	NO	<NULL>	auto_increment
+position_promotion_request_operations	2	request_id	bigint unsigned	NO	<NULL>	<EMPTY>
+position_promotion_request_operations	3	sort_order	int	NO	1	<EMPTY>
+position_promotion_request_operations	4	patient_name	varchar(160)	NO	<NULL>	<EMPTY>
+position_promotion_request_operations	5	procedure_name	varchar(160)	NO	<NULL>	<EMPTY>
+position_promotion_request_operations	6	dpjp	varchar(160)	NO	<NULL>	<EMPTY>
+position_promotion_request_operations	7	operation_role	varchar(32)	YES	<NULL>	<EMPTY>
+position_promotion_request_operations	8	operation_level	varchar(16)	YES	<NULL>	<EMPTY>
+position_promotion_request_operations	9	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+position_promotion_requests	1	id	bigint unsigned	NO	<NULL>	auto_increment
+position_promotion_requests	2	user_id	bigint unsigned	NO	<NULL>	<EMPTY>
+position_promotion_requests	3	from_position	varchar(64)	NO	<NULL>	<EMPTY>
+position_promotion_requests	4	to_position	varchar(64)	NO	<NULL>	<EMPTY>
+position_promotion_requests	5	status	varchar(16)	NO	pending	<EMPTY>
+position_promotion_requests	6	requirement_notes_snapshot	text	YES	<NULL>	<EMPTY>
+position_promotion_requests	7	min_days_since_join_snapshot	int	YES	<NULL>	<EMPTY>
+position_promotion_requests	8	min_operations_snapshot	int	YES	<NULL>	<EMPTY>
+position_promotion_requests	9	join_date_snapshot	date	YES	<NULL>	<EMPTY>
+position_promotion_requests	10	batch_snapshot	int	YES	<NULL>	<EMPTY>
+position_promotion_requests	11	duty_note_snapshot	text	YES	<NULL>	<EMPTY>
+position_promotion_requests	12	case_title	varchar(255)	YES	<NULL>	<EMPTY>
+position_promotion_requests	13	case_subject	text	YES	<NULL>	<EMPTY>
+position_promotion_requests	14	submitted_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+position_promotion_requests	15	reviewed_at	datetime	YES	<NULL>	<EMPTY>
+position_promotion_requests	16	reviewed_by	bigint unsigned	YES	<NULL>	<EMPTY>
+position_promotion_requests	17	reviewer_note	text	YES	<NULL>	<EMPTY>
+position_promotion_requirements	1	id	bigint unsigned	NO	<NULL>	auto_increment
+position_promotion_requirements	2	from_position	varchar(64)	NO	<NULL>	<EMPTY>
+position_promotion_requirements	3	to_position	varchar(64)	NO	<NULL>	<EMPTY>
+position_promotion_requirements	4	min_days_since_join	int	YES	<NULL>	<EMPTY>
+position_promotion_requirements	5	min_operations	int	YES	<NULL>	<EMPTY>
+position_promotion_requirements	6	min_operations_minor	int	YES	<NULL>	<EMPTY>
+position_promotion_requirements	7	min_operations_major	int	YES	<NULL>	<EMPTY>
+position_promotion_requirements	8	dpjp_minor	tinyint unsigned	YES	0	<EMPTY>
+position_promotion_requirements	9	dpjp_major	tinyint unsigned	YES	0	<EMPTY>
+position_promotion_requirements	10	required_documents	varchar(255)	YES	<NULL>	<EMPTY>
+position_promotion_requirements	11	operation_type	varchar(32)	YES	<NULL>	<EMPTY>
+position_promotion_requirements	12	operation_role	varchar(32)	YES	<NULL>	<EMPTY>
+position_promotion_requirements	13	notes	text	YES	<NULL>	<EMPTY>
+position_promotion_requirements	14	is_active	tinyint(1)	NO	1	<EMPTY>
+position_promotion_requirements	15	updated_by	bigint unsigned	YES	<NULL>	<EMPTY>
+position_promotion_requirements	16	updated_at	datetime	YES	<NULL>	<EMPTY>
+position_promotion_requirements	17	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+recruitment_portal_settings	1	id	tinyint unsigned	NO	<NULL>	<EMPTY>
+recruitment_portal_settings	2	track	varchar(30)	NO	medical_candidate	<EMPTY>
+recruitment_portal_settings	3	is_open	tinyint(1)	NO	1	<EMPTY>
+recruitment_portal_settings	4	closed_message	text	YES	<NULL>	<EMPTY>
+recruitment_portal_settings	5	current_batch	int	NO	1	<EMPTY>
+recruitment_portal_settings	6	updated_by_user_id	int	YES	<NULL>	<EMPTY>
+recruitment_portal_settings	7	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+recruitment_portal_settings	8	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+reimbursements	1	id	bigint unsigned	NO	<NULL>	auto_increment
+reimbursements	2	reimbursement_code	varchar(50)	NO	<NULL>	<EMPTY>
+reimbursements	3	billing_source_type	enum('instansi','restoran','toko','vendor','lainnya')	NO	<NULL>	<EMPTY>
+reimbursements	4	billing_source_name	varchar(255)	NO	<NULL>	<EMPTY>
+reimbursements	5	item_name	varchar(255)	NO	<NULL>	<EMPTY>
+reimbursements	6	description	text	YES	<NULL>	<EMPTY>
+reimbursements	7	qty	int	YES	1	<EMPTY>
+reimbursements	8	price	decimal(15,2)	YES	0.00	<EMPTY>
+reimbursements	9	amount	decimal(15,2)	NO	<NULL>	<EMPTY>
+reimbursements	10	receipt_file	varchar(255)	YES	<NULL>	<EMPTY>
+reimbursements	11	status	enum('draft','submitted','paid','rejected')	YES	draft	<EMPTY>
+reimbursements	12	created_by	bigint unsigned	NO	<NULL>	<EMPTY>
+reimbursements	13	paid_by	bigint unsigned	YES	<NULL>	<EMPTY>
+reimbursements	14	submitted_at	datetime	YES	<NULL>	<EMPTY>
+reimbursements	15	paid_at	datetime	YES	<NULL>	<EMPTY>
+reimbursements	16	payment_note	text	YES	<NULL>	<EMPTY>
+reimbursements	17	created_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+reimbursements	18	updated_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+remember_tokens	1	id	int	NO	<NULL>	auto_increment
+remember_tokens	2	user_id	int	NO	<NULL>	<EMPTY>
+remember_tokens	3	token_hash	varchar(255)	NO	<NULL>	<EMPTY>
+remember_tokens	4	expired_at	datetime	NO	<NULL>	<EMPTY>
+remember_tokens	5	created_at	datetime	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+resign_requests	1	id	int	NO	<NULL>	auto_increment
+resign_requests	2	user_id	int	NO	<NULL>	<EMPTY>
+resign_requests	3	request_code	varchar(50)	YES	<NULL>	<EMPTY>
+resign_requests	4	reason_ic	text	YES	<NULL>	<EMPTY>
+resign_requests	5	reason_ooc	text	YES	<NULL>	<EMPTY>
+resign_requests	6	status	enum('pending','approved','rejected')	NO	pending	<EMPTY>
+resign_requests	7	approved_by	int	YES	<NULL>	<EMPTY>
+resign_requests	8	approved_at	datetime	YES	<NULL>	<EMPTY>
+resign_requests	9	rejection_reason	text	YES	<NULL>	<EMPTY>
+resign_requests	10	status_change_reason	text	YES	<NULL>	<EMPTY>
+resign_requests	11	status_changed_by	int	YES	<NULL>	<EMPTY>
+resign_requests	12	status_changed_at	datetime	YES	<NULL>	<EMPTY>
+resign_requests	13	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+resign_requests	14	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+restaurant_consumptions	1	id	int	NO	<NULL>	auto_increment
+restaurant_consumptions	2	consumption_code	varchar(50)	NO	<NULL>	<EMPTY>
+restaurant_consumptions	3	restaurant_id	int	NO	<NULL>	<EMPTY>
+restaurant_consumptions	4	restaurant_name	varchar(255)	NO	<NULL>	<EMPTY>
+restaurant_consumptions	5	recipient_user_id	int	NO	<NULL>	<EMPTY>
+restaurant_consumptions	6	recipient_name	varchar(255)	NO	<NULL>	<EMPTY>
+restaurant_consumptions	7	delivery_date	date	NO	<NULL>	<EMPTY>
+restaurant_consumptions	8	delivery_time	time	NO	<NULL>	<EMPTY>
+restaurant_consumptions	9	packet_count	int	NO	0	<EMPTY>
+restaurant_consumptions	10	price_per_packet	decimal(10,2)	NO	0.00	<EMPTY>
+restaurant_consumptions	11	tax_percentage	decimal(5,2)	NO	5.00	<EMPTY>
+restaurant_consumptions	12	subtotal	decimal(10,2)	NO	0.00	<EMPTY>
+restaurant_consumptions	13	tax_amount	decimal(10,2)	NO	0.00	<EMPTY>
+restaurant_consumptions	14	total_amount	decimal(10,2)	NO	0.00	<EMPTY>
+restaurant_consumptions	15	ktp_file	varchar(500)	YES	<NULL>	<EMPTY>
+restaurant_consumptions	16	notes	text	YES	<NULL>	<EMPTY>
+restaurant_consumptions	17	status	enum('pending','approved','paid','cancelled')	NO	pending	<EMPTY>
+restaurant_consumptions	18	created_at	timestamp	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+restaurant_consumptions	19	updated_at	timestamp	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+restaurant_consumptions	20	created_by	int	NO	<NULL>	<EMPTY>
+restaurant_consumptions	21	approved_by	int	YES	<NULL>	<EMPTY>
+restaurant_consumptions	22	approved_at	timestamp	YES	<NULL>	<EMPTY>
+restaurant_consumptions	23	paid_by	int	YES	<NULL>	<EMPTY>
+restaurant_consumptions	24	paid_at	timestamp	YES	<NULL>	<EMPTY>
+restaurant_settings	1	id	int	NO	<NULL>	auto_increment
+restaurant_settings	2	restaurant_name	varchar(255)	NO	<NULL>	<EMPTY>
+restaurant_settings	3	price_per_packet	decimal(10,2)	NO	0.00	<EMPTY>
+restaurant_settings	4	tax_percentage	decimal(5,2)	NO	5.00	<EMPTY>
+restaurant_settings	5	is_active	tinyint(1)	NO	1	<EMPTY>
+restaurant_settings	6	created_at	timestamp	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+restaurant_settings	7	updated_at	timestamp	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+salary	1	id	int	NO	<NULL>	auto_increment
+salary	2	medic_name	varchar(100)	NO	<NULL>	<EMPTY>
+salary	3	medic_user_id	int	YES	<NULL>	<EMPTY>
+salary	4	medic_jabatan	varchar(100)	YES	<NULL>	<EMPTY>
+salary	5	unit_code	varchar(20)	YES	<NULL>	<EMPTY>
+salary	6	period_start	date	NO	<NULL>	<EMPTY>
+salary	7	period_end	date	NO	<NULL>	<EMPTY>
+salary	8	total_transaksi	int	NO	0	<EMPTY>
+salary	9	total_item	int	NO	0	<EMPTY>
+salary	10	total_rupiah	int	NO	0	<EMPTY>
+salary	11	bonus_40	int	NO	0	<EMPTY>
+salary	12	status	enum('pending','paid')	NO	pending	<EMPTY>
+salary	13	paid_at	datetime	YES	<NULL>	<EMPTY>
+salary	14	paid_by	varchar(100)	YES	<NULL>	<EMPTY>
+salary	15	created_at	datetime	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+sales	1	id	int	NO	<NULL>	auto_increment
+sales	2	consumer_name	varchar(100)	NO	<NULL>	<EMPTY>
+sales	3	consumer_id	bigint unsigned	YES	<NULL>	<EMPTY>
+sales	4	medic_name	varchar(100)	NO	<NULL>	<EMPTY>
+sales	5	medic_user_id	int	YES	<NULL>	<EMPTY>
+sales	6	medic_jabatan	varchar(50)	NO	<NULL>	<EMPTY>
+sales	7	unit_code	varchar(20)	YES	<NULL>	<EMPTY>
+sales	8	package_id	int	NO	<NULL>	<EMPTY>
+sales	9	package_name	varchar(100)	NO	<NULL>	<EMPTY>
+sales	10	price	int	NO	<NULL>	<EMPTY>
+sales	11	original_price	int	YES	<NULL>	<EMPTY>
+sales	12	cooperation_discount_amount	int	NO	0	<EMPTY>
+sales	13	qty_bandage	int	NO	0	<EMPTY>
+sales	14	qty_ifaks	int	NO	0	<EMPTY>
+sales	15	qty_painkiller	int	NO	0	<EMPTY>
+sales	16	keterangan	text	YES	<NULL>	<EMPTY>
+sales	17	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+sales	18	tx_hash	char(64)	NO	<NULL>	<EMPTY>
+sales	19	identity_id	int	YES	<NULL>	<EMPTY>
+sales	20	cooperation_id	int	YES	<NULL>	<EMPTY>
+sales	21	cooperation_member_id	int	YES	<NULL>	<EMPTY>
+sales	22	cooperation_period_type	varchar(20)	YES	<NULL>	<EMPTY>
+sales	23	cooperation_period_key	varchar(20)	YES	<NULL>	<EMPTY>
+sales	24	cooperation_claimed_free	tinyint(1)	NO	0	<EMPTY>
+sales	25	synced_to_sheet	tinyint(1)	NO	0	<EMPTY>
+secretary_confidential_letter_attachments	1	id	bigint unsigned	NO	<NULL>	auto_increment
+secretary_confidential_letter_attachments	2	letter_id	bigint unsigned	NO	<NULL>	<EMPTY>
+secretary_confidential_letter_attachments	3	file_path	varchar(255)	NO	<NULL>	<EMPTY>
+secretary_confidential_letter_attachments	4	file_name	varchar(255)	YES	<NULL>	<EMPTY>
+secretary_confidential_letter_attachments	5	extracted_text	mediumtext	YES	<NULL>	<EMPTY>
+secretary_confidential_letter_attachments	6	extraction_status	enum('pending','done','unsupported','failed','manual')	NO	pending	<EMPTY>
+secretary_confidential_letter_attachments	7	sort_order	int	NO	1	<EMPTY>
+secretary_confidential_letter_attachments	8	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+secretary_confidential_letters	1	id	bigint unsigned	NO	<NULL>	auto_increment
+secretary_confidential_letters	2	owner_division	varchar(120)	NO	<NULL>	<EMPTY>
+secretary_confidential_letters	3	register_code	varchar(100)	NO	<NULL>	<EMPTY>
+secretary_confidential_letters	4	reference_number	varchar(120)	NO	<NULL>	<EMPTY>
+secretary_confidential_letters	5	letter_direction	enum('incoming','outgoing')	NO	incoming	<EMPTY>
+secretary_confidential_letters	6	subject	varchar(200)	NO	<NULL>	<EMPTY>
+secretary_confidential_letters	7	counterparty_name	varchar(180)	NO	<NULL>	<EMPTY>
+secretary_confidential_letters	8	confidentiality_level	enum('confidential','secret','top_secret')	NO	confidential	<EMPTY>
+secretary_confidential_letters	9	letter_date	date	NO	<NULL>	<EMPTY>
+secretary_confidential_letters	10	status	enum('logged','sealed','distributed','archived')	NO	logged	<EMPTY>
+secretary_confidential_letters	11	notes	text	YES	<NULL>	<EMPTY>
+secretary_confidential_letters	12	created_by	int	NO	<NULL>	<EMPTY>
+secretary_confidential_letters	13	updated_by	int	YES	<NULL>	<EMPTY>
+secretary_confidential_letters	14	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+secretary_confidential_letters	15	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+secretary_file_record_attachments	1	id	bigint unsigned	NO	<NULL>	auto_increment
+secretary_file_record_attachments	2	record_id	bigint unsigned	NO	<NULL>	<EMPTY>
+secretary_file_record_attachments	3	file_path	varchar(255)	NO	<NULL>	<EMPTY>
+secretary_file_record_attachments	4	file_name	varchar(255)	YES	<NULL>	<EMPTY>
+secretary_file_record_attachments	5	extracted_text	mediumtext	YES	<NULL>	<EMPTY>
+secretary_file_record_attachments	6	extraction_status	enum('pending','done','unsupported','failed','manual')	NO	pending	<EMPTY>
+secretary_file_record_attachments	7	sort_order	int	NO	1	<EMPTY>
+secretary_file_record_attachments	8	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+secretary_file_records	1	id	bigint unsigned	NO	<NULL>	auto_increment
+secretary_file_records	2	owner_division	varchar(120)	NO	<NULL>	<EMPTY>
+secretary_file_records	3	file_code	varchar(100)	NO	<NULL>	<EMPTY>
+secretary_file_records	4	file_category	enum('proposal','cooperation','contract','report','other')	NO	other	<EMPTY>
+secretary_file_records	5	reference_number	varchar(120)	NO	<NULL>	<EMPTY>
+secretary_file_records	6	title	varchar(200)	NO	<NULL>	<EMPTY>
+secretary_file_records	7	counterparty_name	varchar(180)	NO	<NULL>	<EMPTY>
+secretary_file_records	8	document_date	date	NO	<NULL>	<EMPTY>
+secretary_file_records	9	document_time	time	YES	<NULL>	<EMPTY>
+secretary_file_records	10	status	enum('draft','review','active','paid','archived')	NO	draft	<EMPTY>
+secretary_file_records	11	keywords	varchar(255)	YES	<NULL>	<EMPTY>
+secretary_file_records	12	description	text	YES	<NULL>	<EMPTY>
+secretary_file_records	13	created_by	int	NO	<NULL>	<EMPTY>
+secretary_file_records	14	updated_by	int	YES	<NULL>	<EMPTY>
+secretary_file_records	15	paid_by	int	YES	<NULL>	<EMPTY>
+secretary_file_records	16	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+secretary_file_records	17	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+secretary_file_records	18	paid_at	datetime	YES	<NULL>	<EMPTY>
+secretary_internal_coordination_attachments	1	id	bigint unsigned	NO	<NULL>	auto_increment
+secretary_internal_coordination_attachments	2	coordination_id	bigint unsigned	NO	<NULL>	<EMPTY>
+secretary_internal_coordination_attachments	3	file_path	varchar(255)	NO	<NULL>	<EMPTY>
+secretary_internal_coordination_attachments	4	file_name	varchar(255)	YES	<NULL>	<EMPTY>
+secretary_internal_coordination_attachments	5	extracted_text	mediumtext	YES	<NULL>	<EMPTY>
+secretary_internal_coordination_attachments	6	extraction_status	enum('pending','done','unsupported','failed','manual')	NO	pending	<EMPTY>
+secretary_internal_coordination_attachments	7	sort_order	int	NO	1	<EMPTY>
+secretary_internal_coordination_attachments	8	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+secretary_internal_coordinations	1	id	bigint unsigned	NO	<NULL>	auto_increment
+secretary_internal_coordinations	2	owner_division	varchar(120)	NO	<NULL>	<EMPTY>
+secretary_internal_coordinations	3	coordination_code	varchar(100)	NO	<NULL>	<EMPTY>
+secretary_internal_coordinations	4	title	varchar(180)	NO	<NULL>	<EMPTY>
+secretary_internal_coordinations	5	division_scope	varchar(120)	NO	<NULL>	<EMPTY>
+secretary_internal_coordinations	6	host_user_id	int	NO	<NULL>	<EMPTY>
+secretary_internal_coordinations	7	coordination_date	date	NO	<NULL>	<EMPTY>
+secretary_internal_coordinations	8	start_time	time	NO	<NULL>	<EMPTY>
+secretary_internal_coordinations	9	status	enum('draft','scheduled','done','cancelled')	NO	draft	<EMPTY>
+secretary_internal_coordinations	10	summary_notes	text	YES	<NULL>	<EMPTY>
+secretary_internal_coordinations	11	follow_up_notes	text	YES	<NULL>	<EMPTY>
+secretary_internal_coordinations	12	created_by	int	NO	<NULL>	<EMPTY>
+secretary_internal_coordinations	13	updated_by	int	YES	<NULL>	<EMPTY>
+secretary_internal_coordinations	14	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+secretary_internal_coordinations	15	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+secretary_visit_agenda_attachments	1	id	bigint unsigned	NO	<NULL>	auto_increment
+secretary_visit_agenda_attachments	2	agenda_id	bigint unsigned	NO	<NULL>	<EMPTY>
+secretary_visit_agenda_attachments	3	file_path	varchar(255)	NO	<NULL>	<EMPTY>
+secretary_visit_agenda_attachments	4	file_name	varchar(255)	YES	<NULL>	<EMPTY>
+secretary_visit_agenda_attachments	5	extracted_text	mediumtext	YES	<NULL>	<EMPTY>
+secretary_visit_agenda_attachments	6	extraction_status	enum('pending','done','unsupported','failed','manual')	NO	pending	<EMPTY>
+secretary_visit_agenda_attachments	7	sort_order	int	NO	1	<EMPTY>
+secretary_visit_agenda_attachments	8	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+secretary_visit_agendas	1	id	bigint unsigned	NO	<NULL>	auto_increment
+secretary_visit_agendas	2	owner_division	varchar(120)	NO	<NULL>	<EMPTY>
+secretary_visit_agendas	3	agenda_code	varchar(100)	NO	<NULL>	<EMPTY>
+secretary_visit_agendas	4	visitor_name	varchar(160)	NO	<NULL>	<EMPTY>
+secretary_visit_agendas	5	origin_name	varchar(160)	YES	<NULL>	<EMPTY>
+secretary_visit_agendas	6	visit_purpose	text	NO	<NULL>	<EMPTY>
+secretary_visit_agendas	7	visit_date	date	NO	<NULL>	<EMPTY>
+secretary_visit_agendas	8	visit_time	time	NO	<NULL>	<EMPTY>
+secretary_visit_agendas	9	location	varchar(180)	NO	<NULL>	<EMPTY>
+secretary_visit_agendas	10	pic_user_id	int	NO	<NULL>	<EMPTY>
+secretary_visit_agendas	11	status	enum('scheduled','ongoing','completed','cancelled')	NO	scheduled	<EMPTY>
+secretary_visit_agendas	12	notes	text	YES	<NULL>	<EMPTY>
+secretary_visit_agendas	13	created_by	int	NO	<NULL>	<EMPTY>
+secretary_visit_agendas	14	updated_by	int	YES	<NULL>	<EMPTY>
+secretary_visit_agendas	15	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+secretary_visit_agendas	16	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+sertifikat_heli_registrations	1	id	int	NO	<NULL>	auto_increment
+sertifikat_heli_registrations	2	user_id	int	NO	<NULL>	<EMPTY>
+sertifikat_heli_registrations	3	settings_id	int	YES	<NULL>	<EMPTY>
+sertifikat_heli_registrations	4	user_name	varchar(255)	NO	<NULL>	<EMPTY>
+sertifikat_heli_registrations	5	user_jabatan	varchar(100)	NO	<NULL>	<EMPTY>
+sertifikat_heli_registrations	6	user_division	varchar(100)	YES	<NULL>	<EMPTY>
+sertifikat_heli_registrations	7	registered_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+sertifikat_heli_registrations	8	status	enum('registered','approved','rejected','cancelled')	YES	registered	<EMPTY>
+sertifikat_heli_registrations	9	cancellation_reason	text	YES	<NULL>	<EMPTY>
+sertifikat_heli_registrations	10	cancelled_at	datetime	YES	<NULL>	<EMPTY>
+sertifikat_heli_settings	1	id	int	NO	<NULL>	auto_increment
+sertifikat_heli_settings	2	start_datetime	datetime	NO	<NULL>	<EMPTY>
+sertifikat_heli_settings	3	end_datetime	datetime	NO	<NULL>	<EMPTY>
+sertifikat_heli_settings	4	max_slots	int	NO	10	<EMPTY>
+sertifikat_heli_settings	5	min_jabatan	varchar(100)	YES	<NULL>	<EMPTY>
+sertifikat_heli_settings	6	created_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+sertifikat_heli_settings	7	updated_at	timestamp	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+specialist_authorizations	1	id	bigint unsigned	NO	<NULL>	auto_increment
+specialist_authorizations	2	authorization_code	varchar(100)	NO	<NULL>	<EMPTY>
+specialist_authorizations	3	user_id	int	NO	<NULL>	<EMPTY>
+specialist_authorizations	4	specialty_name	varchar(150)	NO	<NULL>	<EMPTY>
+specialist_authorizations	5	privilege_scope	text	NO	<NULL>	<EMPTY>
+specialist_authorizations	6	effective_date	date	NO	<NULL>	<EMPTY>
+specialist_authorizations	7	expiry_date	date	YES	<NULL>	<EMPTY>
+specialist_authorizations	8	status	enum('active','expired','revoked')	NO	active	<EMPTY>
+specialist_authorizations	9	assessment_id	bigint unsigned	YES	<NULL>	<EMPTY>
+specialist_authorizations	10	approved_by	int	YES	<NULL>	<EMPTY>
+specialist_authorizations	11	created_by	int	NO	<NULL>	<EMPTY>
+specialist_authorizations	12	updated_by	int	YES	<NULL>	<EMPTY>
+specialist_authorizations	13	notes	text	YES	<NULL>	<EMPTY>
+specialist_authorizations	14	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+specialist_authorizations	15	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+specialist_promotion_assessments	1	id	bigint unsigned	NO	<NULL>	auto_increment
+specialist_promotion_assessments	2	assessment_code	varchar(100)	NO	<NULL>	<EMPTY>
+specialist_promotion_assessments	3	promotion_request_id	bigint unsigned	NO	<NULL>	<EMPTY>
+specialist_promotion_assessments	4	assessed_user_id	int	NO	<NULL>	<EMPTY>
+specialist_promotion_assessments	5	assessor_user_id	int	NO	<NULL>	<EMPTY>
+specialist_promotion_assessments	6	clinical_score	int	NO	0	<EMPTY>
+specialist_promotion_assessments	7	training_score	int	NO	0	<EMPTY>
+specialist_promotion_assessments	8	readiness_score	int	NO	0	<EMPTY>
+specialist_promotion_assessments	9	total_score	int	NO	0	<EMPTY>
+specialist_promotion_assessments	10	recommendation	enum('recommended','follow_up_required','not_recommended')	NO	follow_up_required	<EMPTY>
+specialist_promotion_assessments	11	notes	text	YES	<NULL>	<EMPTY>
+specialist_promotion_assessments	12	assessed_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+specialist_promotion_assessments	13	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+specialist_promotion_assessments	14	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+specialist_training_records	1	id	bigint unsigned	NO	<NULL>	auto_increment
+specialist_training_records	2	training_code	varchar(100)	NO	<NULL>	<EMPTY>
+specialist_training_records	3	user_id	int	NO	<NULL>	<EMPTY>
+specialist_training_records	4	training_name	varchar(180)	NO	<NULL>	<EMPTY>
+specialist_training_records	5	provider_name	varchar(180)	YES	<NULL>	<EMPTY>
+specialist_training_records	6	category	varchar(100)	NO	<NULL>	<EMPTY>
+specialist_training_records	7	certificate_number	varchar(120)	YES	<NULL>	<EMPTY>
+specialist_training_records	8	start_date	date	NO	<NULL>	<EMPTY>
+specialist_training_records	9	end_date	date	YES	<NULL>	<EMPTY>
+specialist_training_records	10	status	enum('planned','ongoing','completed','expired')	NO	planned	<EMPTY>
+specialist_training_records	11	notes	text	YES	<NULL>	<EMPTY>
+specialist_training_records	12	created_by	int	NO	<NULL>	<EMPTY>
+specialist_training_records	13	updated_by	int	YES	<NULL>	<EMPTY>
+specialist_training_records	14	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+specialist_training_records	15	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+system_ai_prompt_templates	1	id	int	NO	<NULL>	auto_increment
+system_ai_prompt_templates	2	feature_key	varchar(100)	NO	<NULL>	<EMPTY>
+system_ai_prompt_templates	3	title	varchar(150)	NO	<NULL>	<EMPTY>
+system_ai_prompt_templates	4	system_prompt	mediumtext	YES	<NULL>	<EMPTY>
+system_ai_prompt_templates	5	user_prompt_template	longtext	YES	<NULL>	<EMPTY>
+system_ai_prompt_templates	6	is_active	tinyint(1)	NO	1	<EMPTY>
+system_ai_prompt_templates	7	version_label	varchar(50)	NO	v1	<EMPTY>
+system_ai_prompt_templates	8	created_by	int	YES	<NULL>	<EMPTY>
+system_ai_prompt_templates	9	updated_by	int	YES	<NULL>	<EMPTY>
+system_ai_prompt_templates	10	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+system_ai_prompt_templates	11	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+system_ai_request_logs	1	id	bigint	NO	<NULL>	auto_increment
+system_ai_request_logs	2	feature_key	varchar(100)	NO	<NULL>	<EMPTY>
+system_ai_request_logs	3	provider	varchar(50)	NO	gemini	<EMPTY>
+system_ai_request_logs	4	model_name	varchar(100)	NO	<NULL>	<EMPTY>
+system_ai_request_logs	5	request_hash	char(64)	NO	<NULL>	<EMPTY>
+system_ai_request_logs	6	request_payload	mediumtext	YES	<NULL>	<EMPTY>
+system_ai_request_logs	7	response_payload	mediumtext	YES	<NULL>	<EMPTY>
+system_ai_request_logs	8	prompt_tokens	int	YES	<NULL>	<EMPTY>
+system_ai_request_logs	9	response_tokens	int	YES	<NULL>	<EMPTY>
+system_ai_request_logs	10	total_tokens	int	YES	<NULL>	<EMPTY>
+system_ai_request_logs	11	usage_estimated	tinyint(1)	NO	0	<EMPTY>
+system_ai_request_logs	12	http_status	int	YES	<NULL>	<EMPTY>
+system_ai_request_logs	13	latency_ms	int	YES	<NULL>	<EMPTY>
+system_ai_request_logs	14	success_flag	tinyint(1)	NO	0	<EMPTY>
+system_ai_request_logs	15	error_message	text	YES	<NULL>	<EMPTY>
+system_ai_request_logs	16	created_by	int	YES	<NULL>	<EMPTY>
+system_ai_request_logs	17	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+system_ai_request_queue	1	id	bigint unsigned	NO	<NULL>	auto_increment
+system_ai_request_queue	2	job_type	varchar(80)	NO	<NULL>	<EMPTY>
+system_ai_request_queue	3	requester_id	int	NO	<NULL>	<EMPTY>
+system_ai_request_queue	4	feature_label	varchar(150)	NO	<NULL>	<EMPTY>
+system_ai_request_queue	5	references_json	mediumtext	NO	<NULL>	<EMPTY>
+system_ai_request_queue	6	result_json	longtext	YES	<NULL>	<EMPTY>
+system_ai_request_queue	7	status	enum('queued','running','completed','failed')	NO	queued	<EMPTY>
+system_ai_request_queue	8	dedupe_key	char(64)	NO	<NULL>	<EMPTY>
+system_ai_request_queue	9	active_dedupe_key	char(64)	YES	<NULL>	<EMPTY>
+system_ai_request_queue	10	error_message	text	YES	<NULL>	<EMPTY>
+system_ai_request_queue	11	worker_slot	tinyint unsigned	YES	<NULL>	<EMPTY>
+system_ai_request_queue	12	queued_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+system_ai_request_queue	13	started_at	datetime	YES	<NULL>	<EMPTY>
+system_ai_request_queue	14	completed_at	datetime	YES	<NULL>	<EMPTY>
+system_ai_request_queue	15	lease_expires_at	datetime	YES	<NULL>	<EMPTY>
+system_ai_settings	1	id	int	NO	<NULL>	auto_increment
+system_ai_settings	2	provider	varchar(50)	NO	gemini	<EMPTY>
+system_ai_settings	3	is_enabled	tinyint(1)	NO	1	<EMPTY>
+system_ai_settings	4	gemini_api_key	text	YES	<NULL>	<EMPTY>
+system_ai_settings	5	custom_provider	varchar(100)	NO	OpenAI-Compatible	<EMPTY>
+system_ai_settings	6	custom_api_key	text	YES	<NULL>	<EMPTY>
+system_ai_settings	7	custom_base_url	varchar(255)	YES	<NULL>	<EMPTY>
+system_ai_settings	8	custom_default_model	varchar(100)	YES	<NULL>	<EMPTY>
+system_ai_settings	9	gemini_base_url	varchar(255)	NO	https://generativelanguage.googleapis.com/v1beta	<EMPTY>
+system_ai_settings	10	default_model	varchar(100)	NO	gemini-2.5-flash	<EMPTY>
+system_ai_settings	11	summary_model	varchar(100)	NO	gemini-2.5-flash	<EMPTY>
+system_ai_settings	12	interview_question_model	varchar(100)	NO	gemini-2.5-flash	<EMPTY>
+system_ai_settings	13	criteria_scoring_model	varchar(100)	NO	gemini-2.5-flash	<EMPTY>
+system_ai_settings	14	temperature	decimal(4,2)	NO	0.40	<EMPTY>
+system_ai_settings	15	top_p	decimal(4,2)	NO	0.95	<EMPTY>
+system_ai_settings	16	top_k	int	NO	40	<EMPTY>
+system_ai_settings	17	max_output_tokens	int	NO	2048	<EMPTY>
+system_ai_settings	18	timeout_seconds	int	NO	30	<EMPTY>
+system_ai_settings	19	daily_request_limit	int	NO	200	<EMPTY>
+system_ai_settings	20	ai_max_concurrent_requests	tinyint unsigned	NO	1	<EMPTY>
+system_ai_settings	21	ai_max_queue_size	smallint unsigned	NO	50	<EMPTY>
+system_ai_settings	22	created_by	int	YES	<NULL>	<EMPTY>
+system_ai_settings	23	updated_by	int	YES	<NULL>	<EMPTY>
+system_ai_settings	24	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+system_ai_settings	25	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+training_group_members	1	id	int	NO	<NULL>	auto_increment
+training_group_members	2	group_id	int	NO	<NULL>	<EMPTY>
+training_group_members	3	user_id	int	NO	<NULL>	<EMPTY>
+training_group_members	4	member_role	enum('trainee','mentor')	NO	<NULL>	<EMPTY>
+training_group_members	5	assignment_source	enum('generated','auto_online_fill','manual_manager')	NO	generated	<EMPTY>
+training_group_members	6	is_active	tinyint(1)	NO	1	<EMPTY>
+training_group_members	7	assigned_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+training_group_members	8	unassigned_at	datetime	YES	<NULL>	<EMPTY>
+training_group_members	9	notes	text	YES	<NULL>	<EMPTY>
+training_groups	1	id	int	NO	<NULL>	auto_increment
+training_groups	2	unit_code	varchar(20)	NO	roxwood	<EMPTY>
+training_groups	3	batch	int	NO	<NULL>	<EMPTY>
+training_groups	4	group_code	varchar(30)	NO	<NULL>	<EMPTY>
+training_groups	5	group_name	varchar(150)	NO	<NULL>	<EMPTY>
+training_groups	6	group_philosophy	text	YES	<NULL>	<EMPTY>
+training_groups	7	mentor_summary	text	YES	<NULL>	<EMPTY>
+training_groups	8	target_member_count	int	NO	1	<EMPTY>
+training_groups	9	generated_by	int	YES	<NULL>	<EMPTY>
+training_groups	10	status	enum('active','closed')	NO	active	<EMPTY>
+training_groups	11	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+training_groups	12	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+training_user_availability	1	user_id	int	NO	<NULL>	<EMPTY>
+training_user_availability	2	status	enum('online','offline')	NO	offline	<EMPTY>
+training_user_availability	3	last_activity_at	datetime	YES	<NULL>	<EMPTY>
+training_user_availability	4	last_confirm_at	datetime	YES	<NULL>	<EMPTY>
+training_user_availability	5	current_session_number	int	NO	0	<EMPTY>
+training_user_availability	6	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+training_user_availability	7	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+training_user_availability_sessions	1	id	int	NO	<NULL>	auto_increment
+training_user_availability_sessions	2	user_id	int	NO	<NULL>	<EMPTY>
+training_user_availability_sessions	3	session_number	int	NO	1	<EMPTY>
+training_user_availability_sessions	4	session_start	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+training_user_availability_sessions	5	session_end	datetime	YES	<NULL>	<EMPTY>
+training_user_availability_sessions	6	duration_seconds	int	YES	<NULL>	<EMPTY>
+training_user_availability_sessions	7	end_reason	varchar(50)	YES	<NULL>	<EMPTY>
+training_user_availability_sessions	8	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+user_ai_settings	1	id	int	NO	<NULL>	auto_increment
+user_ai_settings	2	user_id	int	NO	<NULL>	<EMPTY>
+user_ai_settings	3	gemini_api_key	varchar(255)	NO	<NULL>	<EMPTY>
+user_ai_settings	4	gemini_base_url	varchar(255)	NO	https://generativelanguage.googleapis.com/v1beta	<EMPTY>
+user_ai_settings	5	default_model	varchar(100)	NO	gemini-2.5-flash	<EMPTY>
+user_ai_settings	6	groq_api_key	varchar(255)	YES	<NULL>	<EMPTY>
+user_ai_settings	7	groq_default_model	varchar(100)	NO	openai/gpt-oss-120b	<EMPTY>
+user_ai_settings	8	custom_provider	varchar(100)	YES	<NULL>	<EMPTY>
+user_ai_settings	9	custom_api_key	varchar(255)	YES	<NULL>	<EMPTY>
+user_ai_settings	10	custom_base_url	varchar(255)	YES	<NULL>	<EMPTY>
+user_ai_settings	11	custom_default_model	varchar(100)	YES	<NULL>	<EMPTY>
+user_ai_settings	12	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+user_ai_settings	13	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+user_farmasi_force_logs	1	id	int	NO	<NULL>	auto_increment
+user_farmasi_force_logs	2	target_user_id	int	NO	<NULL>	<EMPTY>
+user_farmasi_force_logs	3	forced_by_user_id	int	NO	<NULL>	<EMPTY>
+user_farmasi_force_logs	4	reason	text	NO	<NULL>	<EMPTY>
+user_farmasi_force_logs	5	forced_at	datetime	NO	<NULL>	<EMPTY>
+user_farmasi_force_logs	6	created_at	datetime	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+user_farmasi_notifications	1	id	int	NO	<NULL>	auto_increment
+user_farmasi_notifications	2	user_id	int	NO	<NULL>	<EMPTY>
+user_farmasi_notifications	3	type	varchar(50)	NO	<NULL>	<EMPTY>
+user_farmasi_notifications	4	message	varchar(255)	NO	<NULL>	<EMPTY>
+user_farmasi_notifications	5	is_read	tinyint(1)	NO	0	<EMPTY>
+user_farmasi_notifications	6	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+user_farmasi_sessions	1	id	int	NO	<NULL>	auto_increment
+user_farmasi_sessions	2	user_id	int	NO	<NULL>	<EMPTY>
+user_farmasi_sessions	3	medic_name	varchar(100)	NO	<NULL>	<EMPTY>
+user_farmasi_sessions	4	medic_jabatan	varchar(100)	YES	<NULL>	<EMPTY>
+user_farmasi_sessions	5	session_start	datetime	NO	<NULL>	<EMPTY>
+user_farmasi_sessions	6	session_end	datetime	YES	<NULL>	<EMPTY>
+user_farmasi_sessions	7	duration_seconds	int	YES	<NULL>	<EMPTY>
+user_farmasi_sessions	8	end_reason	enum('manual_offline','auto_offline','force_offline','system')	YES	<NULL>	<EMPTY>
+user_farmasi_sessions	9	ended_by_user_id	int	YES	<NULL>	<EMPTY>
+user_farmasi_sessions	10	created_at	datetime	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+user_farmasi_sessions	11	updated_at	datetime	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+user_farmasi_sessions	12	session_number	int	YES	1	<EMPTY>
+user_farmasi_status	1	user_id	int	NO	<NULL>	<EMPTY>
+user_farmasi_status	2	status	enum('online','offline')	NO	offline	<EMPTY>
+user_farmasi_status	3	last_activity_at	datetime	NO	<NULL>	<EMPTY>
+user_farmasi_status	4	last_confirm_at	datetime	YES	<NULL>	<EMPTY>
+user_farmasi_status	5	auto_offline_at	datetime	YES	<NULL>	<EMPTY>
+user_farmasi_status	6	created_at	datetime	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+user_farmasi_status	7	updated_at	datetime	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+user_farmasi_status	8	current_session_number	int	YES	0	<EMPTY>
+user_inbox	1	id	int	NO	<NULL>	auto_increment
+user_inbox	2	user_id	int	NO	<NULL>	<EMPTY>
+user_inbox	3	title	varchar(150)	NO	<NULL>	<EMPTY>
+user_inbox	4	message	mediumtext	NO	<NULL>	<EMPTY>
+user_inbox	5	type	varchar(50)	YES	<NULL>	<EMPTY>
+user_inbox	6	is_read	tinyint(1)	YES	0	<EMPTY>
+user_inbox	7	created_at	datetime	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+user_inbox_state	1	id	bigint unsigned	NO	<NULL>	auto_increment
+user_inbox_state	2	user_id	bigint unsigned	NO	<NULL>	<EMPTY>
+user_inbox_state	3	item_type	varchar(32)	NO	<NULL>	<EMPTY>
+user_inbox_state	4	item_id	bigint unsigned	NO	<NULL>	<EMPTY>
+user_inbox_state	5	is_read	tinyint(1)	NO	0	<EMPTY>
+user_inbox_state	6	is_deleted	tinyint(1)	NO	0	<EMPTY>
+user_inbox_state	7	read_at	datetime	YES	<NULL>	<EMPTY>
+user_inbox_state	8	deleted_at	datetime	YES	<NULL>	<EMPTY>
+user_inbox_state	9	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+user_inbox_state	10	updated_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+user_push_subscriptions	1	id	int	NO	<NULL>	auto_increment
+user_push_subscriptions	2	user_id	int	NO	<NULL>	<EMPTY>
+user_push_subscriptions	3	endpoint	varchar(512)	NO	<NULL>	<EMPTY>
+user_push_subscriptions	4	p256dh	text	NO	<NULL>	<EMPTY>
+user_push_subscriptions	5	auth	text	NO	<NULL>	<EMPTY>
+user_push_subscriptions	6	created_at	datetime	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+user_push_subscriptions	7	updated_at	datetime	YES	<NULL>	<EMPTY>
+user_rh	1	id	int	NO	<NULL>	auto_increment
+user_rh	2	full_name	varchar(100)	NO	<NULL>	<EMPTY>
+user_rh	3	citizen_id	varchar(30)	YES	<NULL>	<EMPTY>
+user_rh	4	tanggal_lahir_ic	date	YES	<NULL>	<EMPTY>
+user_rh	5	no_hp_ic	varchar(20)	YES	<NULL>	<EMPTY>
+user_rh	6	jenis_kelamin	enum('Laki-laki','Perempuan')	YES	<NULL>	<EMPTY>
+user_rh	7	pin	varchar(255)	NO	<NULL>	<EMPTY>
+user_rh	8	api_token	varchar(64)	YES	<NULL>	<EMPTY>
+user_rh	9	role	enum('Staff','Interviewer & Trainer','Probation Manager','Staff Manager','Manager','Assisten Manager','Lead Manager','Head Manager','Vice Director','Director')	NO	Staff	<EMPTY>
+user_rh	10	division	varchar(150)	YES	<NULL>	<EMPTY>
+user_rh	11	unit_code	varchar(20)	YES	<NULL>	<EMPTY>
+user_rh	12	can_view_all_units	tinyint(1)	YES	<NULL>	<EMPTY>
+user_rh	13	batch	int	YES	<NULL>	<EMPTY>
+user_rh	14	kode_nomor_induk_rs	varchar(30)	YES	<NULL>	<EMPTY>
+user_rh	15	position	varchar(100)	YES	<NULL>	<EMPTY>
+user_rh	16	specialist_degrees	varchar(255)	YES	<NULL>	<EMPTY>
+user_rh	17	tanggal_masuk	date	YES	<NULL>	<EMPTY>
+user_rh	18	tanggal_naik_paramedic	date	YES	<NULL>	<EMPTY>
+user_rh	19	tanggal_naik_co_asst	date	YES	<NULL>	<EMPTY>
+user_rh	20	tanggal_naik_dokter	date	YES	<NULL>	<EMPTY>
+user_rh	21	tanggal_naik_dokter_spesialis	date	YES	<NULL>	<EMPTY>
+user_rh	22	tanggal_join_manager	date	YES	<NULL>	<EMPTY>
+user_rh	23	file_ktp	varchar(255)	YES	<NULL>	<EMPTY>
+user_rh	24	file_sim	varchar(255)	YES	<NULL>	<EMPTY>
+user_rh	25	file_kta	varchar(255)	YES	<NULL>	<EMPTY>
+user_rh	26	file_skb	varchar(255)	YES	<NULL>	<EMPTY>
+user_rh	27	file_kontrak_kerja	varchar(255)	YES	<NULL>	<EMPTY>
+user_rh	28	sertifikat_heli	varchar(255)	YES	<NULL>	<EMPTY>
+user_rh	29	tanggal_dikeluarkan_sertifikat_heli	date	YES	<NULL>	<EMPTY>
+user_rh	30	sertifikat_heli_valid_from	date	YES	<NULL>	<EMPTY>
+user_rh	31	sertifikat_heli_valid_until	date	YES	<NULL>	<EMPTY>
+user_rh	32	sertifikat_operasi	varchar(255)	YES	<NULL>	<EMPTY>
+user_rh	33	sertifikat_pelatihan	varchar(255)	YES	<NULL>	<EMPTY>
+user_rh	34	file_visum	varchar(255)	YES	<NULL>	<EMPTY>
+user_rh	35	tanggal_dikeluarkan_sertifikat_operasi	date	YES	<NULL>	<EMPTY>
+user_rh	36	sertifikat_operasi_plastik	varchar(255)	YES	<NULL>	<EMPTY>
+user_rh	37	tanggal_dikeluarkan_sertifikat_operasi_plastik	date	YES	<NULL>	<EMPTY>
+user_rh	38	sertifikat_operasi_kecil	varchar(255)	YES	<NULL>	<EMPTY>
+user_rh	39	tanggal_dikeluarkan_sertifikat_operasi_kecil	date	YES	<NULL>	<EMPTY>
+user_rh	40	sertifikat_operasi_besar	varchar(255)	YES	<NULL>	<EMPTY>
+user_rh	41	tanggal_dikeluarkan_sertifikat_operasi_besar	date	YES	<NULL>	<EMPTY>
+user_rh	42	sertifikat_class_co_asst	varchar(255)	YES	<NULL>	<EMPTY>
+user_rh	43	tanggal_dikeluarkan_sertifikat_class_co_asst	date	YES	<NULL>	<EMPTY>
+user_rh	44	sertifikat_class_paramedic	varchar(255)	YES	<NULL>	<EMPTY>
+user_rh	45	tanggal_dikeluarkan_sertifikat_class_paramedic	date	YES	<NULL>	<EMPTY>
+user_rh	46	dokumen_lainnya	text	YES	<NULL>	<EMPTY>
+user_rh	47	documents_verified_hash	char(64)	YES	<NULL>	<EMPTY>
+user_rh	48	documents_verified_at	datetime	YES	<NULL>	<EMPTY>
+user_rh	49	documents_verified_by	int	YES	<NULL>	<EMPTY>
+user_rh	50	is_verified	tinyint(1)	NO	0	<EMPTY>
+user_rh	51	created_at	datetime	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED
+user_rh	52	updated_at	datetime	YES	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+user_rh	53	is_active	tinyint(1)	NO	1	<EMPTY>
+user_rh	54	resign_reason	text	YES	<NULL>	<EMPTY>
+user_rh	55	resigned_by	int	YES	<NULL>	<EMPTY>
+user_rh	56	resigned_at	datetime	YES	<NULL>	<EMPTY>
+user_rh	57	reactivated_at	datetime	YES	<NULL>	<EMPTY>
+user_rh	58	reactivated_by	int	YES	<NULL>	<EMPTY>
+user_rh	59	reactivated_note	text	YES	<NULL>	<EMPTY>
+user_rh	60	cuti_start_date	date	YES	<NULL>	<EMPTY>
+user_rh	61	cuti_end_date	date	YES	<NULL>	<EMPTY>
+user_rh	62	cuti_days_total	int	YES	<NULL>	<EMPTY>
+user_rh	63	cuti_original_days	int	YES	<NULL>	<EMPTY>
+user_rh	64	cuti_status	enum('active','inactive')	YES	<NULL>	<EMPTY>
+user_rh	65	cuti_approved_by	int	YES	<NULL>	<EMPTY>
+user_rh	66	cuti_approved_at	datetime	YES	<NULL>	<EMPTY>
+user_rh	67	cuti_ended_at	datetime	YES	<NULL>	<EMPTY>
+user_rh	68	cuti_ended_by	int	YES	<NULL>	<EMPTY>
+user_rh	69	last_farmasi_web_login_at	datetime	YES	<NULL>	<EMPTY>
+work_anniversary_greetings	1	id	bigint unsigned	NO	<NULL>	auto_increment
+work_anniversary_greetings	2	user_id	int	NO	<NULL>	<EMPTY>
+work_anniversary_greetings	3	anniversary_year	smallint	NO	<NULL>	<EMPTY>
+work_anniversary_greetings	4	greeting	text	NO	<NULL>	<EMPTY>
+work_anniversary_greetings	5	created_at	datetime	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED
