@@ -207,6 +207,14 @@ pub fn routes(route: &mut Router) {
         .post("/api/medical-services/price-preview", medical_service_preview::preview)
         .middleware(PreventRequestForgery::new())
         .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post("/api/medical-services", medical_service_preview::store)
+        .middleware(PreventRequestForgery::new())
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post("/dashboard/ems_services.php", medical_service_preview::store)
+        .middleware(PreventRequestForgery::new())
+        .middleware(crate::http::middleware::redirect_unauthenticated);
     route.get("/actions/search_medic.php", search_medic::search);
     route.get("/ajax/search_user_rh.php", search_user_rh::search);
     route.get("/ajax/document_search.php", document_search::search);

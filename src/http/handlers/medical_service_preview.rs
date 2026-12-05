@@ -1,6 +1,7 @@
 use laravel::prelude::*;
 use serde::Serialize;
 
+use crate::http::handlers::auth;
 use crate::models::User;
 
 #[laravel::input]
@@ -11,6 +12,21 @@ struct PreviewInput {
     qty: Option<i64>,
     is_gunshot: Option<String>,
     meds: Option<Vec<String>>,
+}
+
+#[laravel::input]
+struct StoreInput {
+    service_type: Option<String>,
+    service_detail: Option<String>,
+    operasi_tingkat: Option<String>,
+    qty: Option<i64>,
+    is_gunshot: Option<String>,
+    meds: Option<Vec<String>>,
+    dpjp_name: Option<String>,
+    team_names: Option<Vec<String>>,
+    patient_name: Option<String>,
+    location: Option<String>,
+    payment_type: Option<String>,
 }
 
 #[derive(laravel::db::FromRow)]
@@ -57,6 +73,358 @@ pub async fn preview(Authenticated(user): Authenticated<User>, request: Request)
             .with_header("cache-control", "private, no-store, max-age=0"),
         Err((message, status)) => error_response(message, status),
     }
+}
+
+macro_rules! insert_sale {
+    ($tx:ident, $service_type:expr, $detail:expr, $level:expr, $patient:expr, $location:expr, $qty:expr, $payment:expr, $price:expr, $total:expr, $medic:expr, $position:expr, $usage:expr, $unit:expr $(,)?) => {{
+        let service_type = $service_type;
+        let detail = $detail;
+        let level_value = $level;
+        let level = if level_value.is_empty() { None } else { Some(level_value) };
+        let patient_value = $patient;
+        let patient = if patient_value.is_empty() { None } else { Some(patient_value) };
+        let location = $location;
+        let qty = $qty;
+        let payment = $payment;
+        let price = $price;
+        let total = $total;
+        let medic = $medic;
+        let position = $position;
+        let usage_value = $usage;
+        let usage = if usage_value.is_empty() { None } else { Some(usage_value) };
+        let unit_value = $unit;
+        let unit = if unit_value.is_empty() { None } else { Some(unit_value) };
+        laravel::db::query!($tx, "INSERT INTO ems_sales (service_type, service_detail, operasi_tingkat, patient_name, location, qty, payment_type, price, total, medic_name, medic_jabatan, medicine_usage, unit_code) VALUES ({service_type}, {detail}, {level}, {patient}, {location}, {qty}, {payment}, {price}, {total}, {medic}, {position}, {usage}, {unit})")
+            .insert().await
+    }};
+}
+
+pub async fn store(Authenticated(user): Authenticated<User>, session: Session, request: Request) -> Response {
+    if user.id <= 0 {
+        return error_response("Unauthorized", 401);
+    }
+    match auth::user_is_on_cuti(user.id).await {
+        Ok(true) => return error_response("Pengguna yang sedang cuti tidak dapat memasukkan layanan", 403),
+        Ok(false) => {}
+        Err(_) => {
+            tracing::error!("Medical service leave-status check failed; details redacted");
+            return error_response("Status pengguna sementara tidak dapat diperiksa", 503);
+        }
+    }
+    let input: StoreInput = match request.parse() {
+        Ok(input) => input,
+        Err(_) => return error_response("Data layanan tidak valid", 422),
+    };
+    let service_type = input.service_type.as_deref().unwrap_or_default();
+    let service_detail = input.service_detail.as_deref().unwrap_or_default();
+    if !matches!(
+        service_type,
+        "Pingsan" | "Treatment" | "Surat" | "Operasi" | "Rawat Inap" | "Kematian" | "Plastik"
+    ) {
+        return error_response("Jenis layanan tidak valid", 422);
+    }
+    if service_type != "Plastik" && !valid_detail(service_type, service_detail) {
+        return error_response("Detail layanan tidak valid", 422);
+    }
+    let allowed_medicine_areas = [
+        "Head",
+        "Body",
+        "Left Arm",
+        "Right Arm",
+        "Left Leg",
+        "Right Leg",
+        "Left Foot",
+        "Right Foot",
+    ];
+    if let Some(meds) = input.meds.as_ref() {
+        let unique = meds.iter().collect::<std::collections::HashSet<_>>();
+        if !matches!(service_type, "Pingsan" | "Treatment")
+            || meds.len() > allowed_medicine_areas.len()
+            || meds.iter().any(|area| !allowed_medicine_areas.contains(&area.as_str()))
+            || unique.len() != meds.len()
+        {
+            return error_response("Pilihan obat tidak valid", 422);
+        }
+    }
+    let dpjp = input.dpjp_name.as_deref().unwrap_or_default().trim();
+    if service_type == "Operasi" && dpjp.is_empty() {
+        return error_response("DPJP wajib dipilih", 422);
+    }
+    let qty = input.qty.unwrap_or(1).max(1);
+    if qty > 365 {
+        return error_response("Jumlah hari rawat inap tidak valid", 422);
+    }
+    let detail_owned = if service_type == "Plastik" {
+        "Operasi Plastik".to_owned()
+    } else {
+        service_detail.to_owned()
+    };
+    let price = if service_type == "Plastik" {
+        10_140
+    } else {
+        let preview = PreviewInput {
+            service_type: input.service_type.clone(),
+            service_detail: input.service_detail.clone(),
+            operasi_tingkat: input.operasi_tingkat.clone(),
+            qty: Some(qty),
+            is_gunshot: input.is_gunshot.clone(),
+            meds: input.meds.clone(),
+        };
+        match calculate(preview).await {
+            Ok(result) if result.total > 0 => result.total,
+            Ok(_) => return error_response("Total biaya belum dihitung", 422),
+            Err((message, status)) => return error_response(message, status),
+        }
+    };
+    let patient_name = input.patient_name.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    if patient_name.is_some_and(|s| s.chars().count() > 100) {
+        return error_response("Nama pasien terlalu panjang", 422);
+    }
+    let location = if service_type == "Plastik" {
+        "4017"
+    } else {
+        input.location.as_deref().filter(|s| !s.is_empty()).unwrap_or("4017")
+    };
+    if location.chars().count() > 10 {
+        return error_response("Lokasi tidak valid", 422);
+    }
+    let payment = input.payment_type.as_deref().filter(|s| !s.is_empty()).unwrap_or(
+        if matches!(service_type, "Operasi" | "Rawat Inap") {
+            "billing"
+        } else {
+            "cash"
+        },
+    );
+    if !matches!(payment, "cash" | "billing") {
+        return error_response("Metode pembayaran tidak valid", 422);
+    }
+    let medicine_usage = medicine_usage(
+        service_type,
+        input.is_gunshot.as_deref() == Some("1"),
+        input.meds.as_deref(),
+    );
+    let medic_name = user.full_name.trim();
+    let medic_position = position_label(user.position.as_deref().unwrap_or_default());
+    let patient = patient_name.unwrap_or("");
+    let operation_level = input.operasi_tingkat.as_deref().unwrap_or("");
+    let unit = effective_unit(&user, &session);
+    let teams = input
+        .team_names
+        .unwrap_or_default()
+        .into_iter()
+        .map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty())
+        .collect::<Vec<_>>();
+    if teams.len() > 20 || teams.iter().any(|name| name.chars().count() > 100) {
+        return error_response("Daftar tim operasi tidak valid", 422);
+    }
+    let inserted = laravel::db::transaction(async |tx| {
+        if service_type == "Operasi" {
+            let billing = price / 2;
+            let cash = price - billing;
+            let doctor_share = cash / 2;
+            let team_pool = cash - doctor_share;
+            let per_team = if teams.is_empty() {
+                0
+            } else {
+                team_pool / teams.len() as i64
+            };
+            insert_sale!(
+                tx,
+                "Operasi",
+                &detail_owned,
+                operation_level,
+                patient,
+                location,
+                1,
+                "billing",
+                billing,
+                billing,
+                dpjp,
+                "DPJP",
+                "Billing Operasi",
+                unit,
+            )?;
+            insert_sale!(
+                tx,
+                "Operasi",
+                &detail_owned,
+                operation_level,
+                patient,
+                location,
+                1,
+                "cash",
+                doctor_share,
+                doctor_share,
+                dpjp,
+                "DPJP",
+                "Jasa Dokter Operasi",
+                unit,
+            )?;
+            for name in &teams {
+                insert_sale!(
+                    tx,
+                    "Operasi",
+                    &detail_owned,
+                    operation_level,
+                    patient,
+                    location,
+                    1,
+                    "cash",
+                    per_team,
+                    per_team,
+                    name,
+                    "Tim Operasi",
+                    "Jasa Tim Operasi",
+                    unit,
+                )?;
+            }
+        } else if service_type == "Plastik" {
+            insert_sale!(
+                tx,
+                "Plastik",
+                &detail_owned,
+                "",
+                patient,
+                "4017",
+                1,
+                "cash",
+                price,
+                price,
+                medic_name,
+                medic_position.as_str(),
+                "",
+                unit,
+            )?;
+            insert_sale!(
+                tx,
+                "Plastik",
+                &detail_owned,
+                "",
+                patient,
+                "4017",
+                1,
+                "billing",
+                price,
+                price,
+                medic_name,
+                medic_position.as_str(),
+                "",
+                unit,
+            )?;
+        } else {
+            insert_sale!(
+                tx,
+                service_type,
+                &detail_owned,
+                operation_level,
+                patient,
+                location,
+                qty,
+                payment,
+                price,
+                price,
+                medic_name,
+                medic_position.as_str(),
+                &medicine_usage,
+                unit,
+            )?;
+        }
+        Ok::<(), laravel::Error>(())
+    })
+    .await;
+    if inserted.is_err() {
+        tracing::error!("Medical service transaction failed; details redacted");
+        return error_response("Layanan gagal disimpan", 500);
+    }
+    let response_total = if service_type == "Plastik" { price * 2 } else { price };
+    Json(serde_json::json!({"success": true, "message": "Data berhasil disimpan", "total": response_total}))
+        .into_response()
+        .with_header("cache-control", "private, no-store, max-age=0")
+}
+
+fn effective_unit(user: &User, session: &Session) -> &'static str {
+    if user.can_view_all_units.unwrap_or(false) {
+        session
+            .get::<String>("ems_active_unit")
+            .map(|unit| auth::normalize_unit(&unit))
+            .unwrap_or_else(|| auth::normalize_unit(user.unit_code.as_deref().unwrap_or("roxwood")))
+    } else {
+        auth::normalize_unit(user.unit_code.as_deref().unwrap_or("roxwood"))
+    }
+}
+
+fn position_label(value: &str) -> String {
+    match auth::normalize_position(Some(value)).as_str() {
+        "trainee" => "Trainee".to_owned(),
+        "paramedic" => "Paramedic".to_owned(),
+        "co_asst" => "Co. Asst".to_owned(),
+        "general_practitioner" => "Dokter Umum".to_owned(),
+        "specialist" => "Dokter Spesialis".to_owned(),
+        "" => "-".to_owned(),
+        _ => value.to_owned(),
+    }
+}
+
+fn valid_detail(service_type: &str, detail: &str) -> bool {
+    match service_type {
+        "Pingsan" => matches!(detail, "RS" | "Paleto" | "Gunung/Laut" | "Zona Perang" | "UFC"),
+        "Treatment" => matches!(detail, "RS" | "Luar"),
+        "Surat" => matches!(detail, "Kesehatan" | "Psikologi" | "Psychology"),
+        "Operasi" => matches!(detail, "Besar" | "Kecil"),
+        "Rawat Inap" => matches!(detail, "Reguler" | "VIP"),
+        "Kematian" => matches!(detail, "Pemakaman" | "Kremasi"),
+        _ => false,
+    }
+}
+
+fn medicine_usage(service_type: &str, gunshot: bool, meds: Option<&[String]>) -> String {
+    let mut usage = match service_type {
+        "Treatment" => format!("Bandage 1 pcs{}", if gunshot { " (Luka Tembak)" } else { "" }),
+        "Pingsan" => format!(
+            "P3K{}{}",
+            if meds.is_some_and(|items| !items.is_empty()) {
+                " + Obat"
+            } else {
+                ""
+            },
+            if gunshot { " (Luka Tembak)" } else { "" }
+        ),
+        _ => String::new(),
+    };
+    let valid = [
+        "Head",
+        "Body",
+        "Left Arm",
+        "Right Arm",
+        "Left Leg",
+        "Right Leg",
+        "Left Foot",
+        "Right Foot",
+    ];
+    let names = meds
+        .unwrap_or_default()
+        .iter()
+        .filter(|area| valid.contains(&area.as_str()))
+        .map(|area| {
+            let drug = match area.as_str() {
+                "Head" | "Body" => "Gauze",
+                "Left Arm" | "Right Arm" => "Iodine",
+                _ => "Syringe",
+            };
+            format!("{area} ({drug})")
+        })
+        .collect::<Vec<_>>();
+    if !names.is_empty() {
+        if !usage.is_empty() {
+            usage.push_str(", ");
+        }
+        usage.push_str(&names.join(", "));
+        if gunshot {
+            usage.push_str(" [Peluru]");
+        }
+    }
+    usage
 }
 
 async fn calculate(input: PreviewInput) -> Result<PreviewResponse, (&'static str, u16)> {
@@ -270,5 +638,28 @@ mod tests {
             assert_eq!(random_inclusive(7, 7), Some(7));
         }
         assert_eq!(random_inclusive(2, 1), None);
+    }
+
+    #[test]
+    fn service_detail_allowlist_matches_legacy_form_options() {
+        assert!(valid_detail("Pingsan", "Gunung/Laut"));
+        assert!(valid_detail("Treatment", "Luar"));
+        assert!(valid_detail("Surat", "Psikologi"));
+        assert!(valid_detail("Operasi", "Besar"));
+        assert!(valid_detail("Rawat Inap", "VIP"));
+        assert!(valid_detail("Kematian", "Pemakaman"));
+        assert!(!valid_detail("Surat", "Unlisted"));
+    }
+
+    #[test]
+    fn legacy_position_labels_and_medicine_usage_are_preserved() {
+        assert_eq!(position_label("general_practitioner"), "Dokter Umum");
+        assert_eq!(position_label("co_asst"), "Co. Asst");
+        let meds = vec!["Head".to_owned(), "Left Arm".to_owned()];
+        assert_eq!(
+            medicine_usage("Pingsan", true, Some(&meds)),
+            "P3K + Obat (Luka Tembak), Head (Gauze), Left Arm (Iodine) [Peluru]"
+        );
+        assert_eq!(medicine_usage("Treatment", false, None), "Bandage 1 pcs");
     }
 }

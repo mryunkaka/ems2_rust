@@ -41,7 +41,11 @@ fn user() -> User {
 }
 
 async fn create_fixture() -> laravel::Result<()> {
+    laravel::db::query!("DROP TABLE IF EXISTS ems_sales").update().await?;
     laravel::db::query!("DROP TABLE IF EXISTS medical_regulations")
+        .update()
+        .await?;
+    laravel::db::query!("CREATE TABLE ems_sales (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, service_type VARCHAR(50) NOT NULL, service_detail VARCHAR(100) NOT NULL, operasi_tingkat VARCHAR(10) NULL, medicine_usage TEXT NULL, patient_name VARCHAR(100) NULL, location VARCHAR(10) NULL, qty INT NULL DEFAULT 1, price INT NOT NULL DEFAULT 0, total INT NOT NULL DEFAULT 0, payment_type VARCHAR(20) NULL, medic_name VARCHAR(100) NOT NULL, medic_jabatan VARCHAR(100) NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, unit_code VARCHAR(20) NULL)")
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE medical_regulations (code VARCHAR(50) NOT NULL PRIMARY KEY, price_type VARCHAR(20) NOT NULL, price_min INT NOT NULL, price_max INT NOT NULL, is_active TINYINT(1) NOT NULL DEFAULT 1)")
@@ -171,6 +175,51 @@ async fn preview_matches_legacy_price_rules_and_protects_the_post_route(app: App
     assert_eq!(inpatient["total"], 320);
     assert_eq!(inpatient["breakdown"]["base_price"], 0);
 
+    let stored_service = app
+        .post("/api/medical-services")
+        .acting_as(&actor)
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([
+            ("service_type", "Pingsan"),
+            ("service_detail", "RS"),
+            ("is_gunshot", "1"),
+            ("meds[]", "Head"),
+            ("meds[]", "Left Arm"),
+            ("price", "1"),
+            ("total", "1"),
+        ])
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(stored_service["success"], true);
+    assert_eq!(stored_service["total"], 130);
+    let stored_count = laravel::db::query!("SELECT COUNT(*) AS count FROM ems_sales")
+        .select_one_as::<SalesCount>()
+        .await?
+        .expect("synthetic medical service row must be stored");
+    assert_eq!(stored_count.count, 1);
+
+    let stored_operation = app
+        .post("/dashboard/ems_services.php")
+        .acting_as(&actor)
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([
+            ("service_type", "Operasi"),
+            ("service_detail", "Besar"),
+            ("operasi_tingkat", "Sedang"),
+            ("dpjp_name", "Synthetic DPJP"),
+            ("team_names[]", "Synthetic Team"),
+        ])
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(stored_operation["success"], true);
+    let stored_count = laravel::db::query!("SELECT COUNT(*) AS count FROM ems_sales")
+        .select_one_as::<SalesCount>()
+        .await?
+        .expect("operation shares must be stored in one transaction");
+    assert_eq!(stored_count.count, 4);
+
     app.post("/ajax/ems_preview_price.php")
         .acting_as(&actor)
         .header("sec-fetch-site", "cross-site")
@@ -183,4 +232,9 @@ async fn preview_matches_legacy_price_rules_and_protects_the_post_route(app: App
         .await
         .assert_redirect_contains("/login");
     Ok(())
+}
+
+#[derive(laravel::db::FromRow)]
+struct SalesCount {
+    count: i64,
 }
