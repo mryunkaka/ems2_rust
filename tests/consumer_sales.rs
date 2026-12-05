@@ -4,6 +4,15 @@ use laravel::testing::prelude::*;
 
 static CONSUMER_SALES_FIXTURE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+#[derive(laravel::db::FromRow)]
+struct ConsumerNameCorrectionAudit {
+    actor_user_id: i64,
+    unit_code: String,
+    old_name: String,
+    new_name: String,
+    affected_rows: i64,
+}
+
 fn consumer_sales_app() -> Application {
     let database_url = std::env::var("EMS2_CONSUMER_SALES_TEST_DATABASE_URL")
         .expect("EMS2_CONSUMER_SALES_TEST_DATABASE_URL must target a loopback synthetic fixture");
@@ -43,7 +52,7 @@ fn user(unit: &str, position: &str) -> User {
 }
 
 async fn create_fixture() -> laravel::Result<()> {
-    laravel::db::query!("DROP TABLE IF EXISTS identity_versions, identity_master, packages, sales, user_rh")
+    laravel::db::query!("DROP TABLE IF EXISTS consumer_name_correction_logs, identity_versions, identity_master, packages, sales, user_rh")
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE user_rh (id INT NOT NULL PRIMARY KEY, full_name VARCHAR(100) NULL, position VARCHAR(50) NULL, unit_code VARCHAR(20) NULL, is_active TINYINT(1) NOT NULL DEFAULT 1, cuti_status VARCHAR(20) NULL, cuti_start_date DATE NULL, cuti_end_date DATE NULL)")
@@ -53,6 +62,9 @@ async fn create_fixture() -> laravel::Result<()> {
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE sales (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, created_at DATETIME NOT NULL, consumer_name VARCHAR(100) NULL, medic_name VARCHAR(100) NULL, medic_user_id INT NULL, medic_jabatan VARCHAR(50) NULL, package_id INT NULL, package_name VARCHAR(100) NULL, keterangan TEXT NULL, qty_bandage INT NULL, qty_ifaks INT NULL, qty_painkiller INT NULL, price INT NOT NULL, identity_id INT NULL, unit_code VARCHAR(20) NULL, tx_hash CHAR(64) NULL UNIQUE)")
+        .update()
+        .await?;
+    laravel::db::query!("CREATE TABLE consumer_name_correction_logs (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, actor_user_id INT NOT NULL, unit_code VARCHAR(20) NOT NULL, old_name VARCHAR(100) NOT NULL, new_name VARCHAR(100) NOT NULL, affected_rows INT UNSIGNED NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_consumer_name_correction_unit_created (unit_code, created_at), INDEX idx_consumer_name_correction_actor_created (actor_user_id, created_at))")
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE identity_master (id INT NOT NULL PRIMARY KEY, citizen_id VARCHAR(32) NOT NULL, first_name VARCHAR(100) NOT NULL, last_name VARCHAR(100) NOT NULL, dob DATE NULL, sex VARCHAR(5) NULL, nationality VARCHAR(50) NULL, image_path VARCHAR(255) NULL)")
@@ -76,6 +88,118 @@ async fn create_fixture() -> laravel::Result<()> {
     laravel::db::query!("INSERT INTO sales (created_at, consumer_name, medic_name, medic_jabatan, qty_bandage, qty_ifaks, qty_painkiller, price, identity_id, unit_code) VALUES ('2026-12-04 12:00:00', 'SYNTH123', 'Synthetic Medic', 'Medic', 2, 1, 0, 250, 1, 'roxwood'), ('2026-12-04 11:00:00', 'Legacy Sample Name', 'Synthetic Medic', 'Medic', 1, 0, 0, 150, NULL, 'roxwood'), ('2026-12-04 10:00:00', 'ALTAXYZ', 'Synthetic Medic', 'Medic', 1, 0, 0, 500, 2, 'alta')")
         .insert()
         .await?;
+    Ok(())
+}
+
+#[laravel::test(app = consumer_sales_app)]
+async fn consumer_name_correction_is_unit_scoped_authorized_and_audited(app: Application) -> laravel::Result<()> {
+    let _guard = CONSUMER_SALES_FIXTURE_LOCK.lock().await;
+    create_fixture().await?;
+    laravel::db::query!("UPDATE sales SET consumer_name = 'Legacy Sample Name' WHERE unit_code = 'alta'")
+        .update()
+        .await?;
+
+    app.post("/actions/koreksi_nama_konsumen.php")
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("old_name", "Legacy Sample Name"), ("new_name", "Corrected Sample")])
+        .await
+        .assert_redirect_contains("/login");
+
+    app.post("/actions/koreksi_nama_konsumen.php")
+        .acting_as(&import_manager())
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("old_name", "   "), ("new_name", "Corrected Sample")])
+        .await
+        .assert_status(400);
+
+    app.post("/actions/koreksi_nama_konsumen.php")
+        .acting_as(&user("roxwood", "Medic"))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("old_name", "Legacy Sample Name"), ("new_name", "Corrected Sample")])
+        .await
+        .assert_status(403);
+
+    app.post("/actions/koreksi_nama_konsumen.php")
+        .acting_as(&import_manager())
+        .header("sec-fetch-site", "cross-site")
+        .form([("old_name", "Legacy Sample Name"), ("new_name", "Corrected Sample")])
+        .await
+        .assert_status(419);
+
+    let unchanged = app
+        .post("/actions/koreksi_nama_konsumen.php")
+        .acting_as(&import_manager())
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("old_name", "legacy sample name"), ("new_name", "LEGACY SAMPLE NAME")])
+        .await;
+    unchanged.assert_ok();
+    assert_eq!(unchanged.text(), "Nama sama, tidak perlu dikoreksi");
+
+    let response = app
+        .post("/actions/koreksi_nama_konsumen.php")
+        .acting_as(&import_manager())
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("old_name", "Legacy Sample Name"), ("new_name", "Corrected Sample")])
+        .await;
+    response.assert_ok();
+    assert_eq!(response.text(), "OK|1");
+
+    let renamed: i64 = laravel::db::query!(
+        "SELECT COUNT(*) FROM sales WHERE consumer_name = 'Corrected Sample' AND unit_code = 'roxwood'"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(renamed, 1);
+    let unchanged_elsewhere: i64 = laravel::db::query!(
+        "SELECT COUNT(*) FROM sales WHERE consumer_name = 'Legacy Sample Name' AND unit_code = 'alta'"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(unchanged_elsewhere, 1);
+
+    let audit: ConsumerNameCorrectionAudit = laravel::db::query!(
+        "SELECT actor_user_id, unit_code, old_name, new_name, affected_rows FROM consumer_name_correction_logs"
+    )
+    .select_one_as()
+    .await?
+    .unwrap();
+    assert_eq!(audit.actor_user_id, 9002);
+    assert_eq!(audit.unit_code, "roxwood");
+    assert_eq!(audit.old_name, "Legacy Sample Name");
+    assert_eq!(audit.new_name, "Corrected Sample");
+    assert_eq!(audit.affected_rows, 1);
+    Ok(())
+}
+
+#[laravel::test(app = consumer_sales_app)]
+async fn consumer_name_correction_rolls_back_when_audit_insert_fails(app: Application) -> laravel::Result<()> {
+    let _guard = CONSUMER_SALES_FIXTURE_LOCK.lock().await;
+    create_fixture().await?;
+    laravel::db::query!("ALTER TABLE consumer_name_correction_logs ADD CONSTRAINT reject_synthetic_correction CHECK (old_name <> 'Legacy Sample Name')")
+        .update()
+        .await?;
+
+    app.post("/actions/koreksi_nama_konsumen.php")
+        .acting_as(&import_manager())
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("old_name", "Legacy Sample Name"), ("new_name", "Corrected Sample")])
+        .await
+        .assert_status(500);
+
+    let unchanged: i64 = laravel::db::query!(
+        "SELECT COUNT(*) FROM sales WHERE consumer_name = 'Legacy Sample Name' AND unit_code = 'roxwood'"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(unchanged, 1);
+    let audit_rows: i64 = laravel::db::query!("SELECT COUNT(*) FROM consumer_name_correction_logs")
+        .scalar()
+        .await?
+        .unwrap_or_default();
+    assert_eq!(audit_rows, 0);
     Ok(())
 }
 

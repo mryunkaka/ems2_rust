@@ -3,10 +3,10 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_pin, account_profile, ai_queue_status, ai_queue_submit, auth, consumer_import, consumer_sales,
-    cooperation_member_status, deployment_status, frontend, heartbeat, inbox, leave_requests, medical_center_pulls,
-    pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales, profile_documents, push_subscriptions, registration,
-    search_dpjp, search_medic, secure_files,
+    account_pin, account_profile, ai_queue_status, ai_queue_submit, auth, consumer_import, consumer_name_corrections,
+    consumer_sales, cooperation_member_status, deployment_status, frontend, heartbeat, inbox, leave_requests,
+    medical_center_pulls, pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales, profile_documents, push_subscriptions,
+    registration, search_dpjp, search_medic, secure_files,
 };
 
 pub fn routes(route: &mut Router) {
@@ -233,6 +233,10 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .post("/actions/import_sales_excel.php", consumer_import::import_sales)
+        .middleware(PreventRequestForgery::new())
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post("/actions/koreksi_nama_konsumen.php", consumer_name_corrections::store)
         .middleware(PreventRequestForgery::new())
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
