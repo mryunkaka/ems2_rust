@@ -62,6 +62,7 @@ fn App() -> Element {
         "/dashboard" | "/dashboard/index.php" => rsx! { DashboardPage {} },
         "/pharmacy/recap" | "/dashboard/rekap_farmasi.php" => rsx! { PharmacyRecapPage {} },
         "/consumers" | "/dashboard/konsumen.php" => rsx! { ConsumerSalesPage {} },
+        "/medical-center/attendance" | "/dashboard/laporan_absensi.php" => rsx! { AttendanceReportPage {} },
         "/medical-center/monitor" | "/dashboard/medical_center_records_monitor.php" => {
             rsx! { MedicalCenterMonitorPage {} }
         }
@@ -82,6 +83,38 @@ async fn load_json<T: DeserializeOwned>(path: &'static str) -> Result<T, String>
         .json::<T>()
         .await
         .map_err(|_| "Data belum dapat dimuat.".to_owned())
+}
+
+fn current_search() -> String {
+    web_sys::window()
+        .and_then(|window| window.location().search().ok())
+        .unwrap_or_default()
+}
+
+fn search_value(key: &str) -> Option<String> {
+    current_search().trim_start_matches('?').split('&').find_map(|pair| {
+        let (name, value) = pair.split_once('=')?;
+        (name == key).then(|| value.replace('+', " "))
+    })
+}
+
+async fn load_attendance() -> Result<AttendanceData, String> {
+    let query = current_search();
+    let response = Request::get(&format!("/api/ui/attendance-report{query}"))
+        .send()
+        .await
+        .map_err(|_| "Koneksi ke server laporan absensi gagal.".to_owned())?;
+    if !response.ok() {
+        return Err(response
+            .json::<AttendanceError>()
+            .await
+            .map(|error| error.message)
+            .unwrap_or_else(|_| "Data absensi belum dapat dimuat.".to_owned()));
+    }
+    response
+        .json::<AttendanceData>()
+        .await
+        .map_err(|_| "Data absensi belum dapat dimuat.".to_owned())
 }
 
 async fn post_json_dynamic<T: DeserializeOwned>(
@@ -783,6 +816,7 @@ struct DashboardData {
     user: DashboardUser,
     can_view_medical_center_monitor: bool,
     can_view_pharmacy_recap: bool,
+    can_view_attendance_report: bool,
     cuti_info: Option<CutiInfo>,
 }
 
@@ -857,6 +891,12 @@ fn DashboardPage() -> Element {
                             a { class: "nav-link", href: "/medical-center/monitor", "Monitoring Rekam Medis GET" }
                         }
                     }
+                    if data.can_view_attendance_report {
+                        nav { class: "dashboard-nav", "aria-label": "Laporan medis",
+                            h2 { "Laporan medis" }
+                            a { class: "nav-link", href: "/medical-center/attendance", "Laporan Absensi Roxwood" }
+                        }
+                    }
                     if data.can_view_pharmacy_recap {
                         nav { class: "dashboard-nav", "aria-label": "Farmasi",
                             h2 { "Farmasi" }
@@ -876,6 +916,147 @@ fn DashboardPage() -> Element {
             }
         },
     }
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct AttendanceData {
+    period_label: String,
+    report: AttendanceReport,
+    current_ranks: std::collections::HashMap<String, usize>,
+    historical_ranks: std::collections::HashMap<String, Vec<AttendanceAward>>,
+}
+
+#[derive(Deserialize)]
+struct AttendanceError {
+    message: String,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct AttendanceReport {
+    date_range: AttendanceDateRange,
+    rows: Vec<AttendanceRow>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct AttendanceDateRange {
+    from: String,
+    to: String,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct AttendanceRow {
+    name: Option<String>,
+    role: Option<String>,
+    formatted_duty_time: Option<String>,
+    total_sessions: i64,
+    last_duty_at: Option<String>,
+    registered_staff: Option<AttendanceStaff>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct AttendanceStaff {
+    full_name: String,
+    citizen_id: Option<String>,
+    position: String,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct AttendanceAward {
+    month: String,
+    rank: i32,
+}
+
+#[component]
+fn AttendanceReportPage() -> Element {
+    let data = use_resource(load_attendance);
+    let selected_type = search_value("type").unwrap_or_else(|| "monthly".to_owned());
+    let start = search_value("start").unwrap_or_default();
+    let end = search_value("end").unwrap_or_default();
+    let query = current_search();
+    match data.read().as_ref() {
+        None => rsx! { main { class: "content-page", p { "Memuat laporan absensi…" } } },
+        Some(Err(error)) => rsx! {
+            document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+            main { class: "content-page", section { class: "content-card",
+                h1 { "Laporan Absensi Roxwood" }
+                p { class: "notice notice--error", role: "alert", "{error}" }
+                a { class: "nav-link", href: "/dashboard", "Kembali ke dashboard" }
+            } }
+        },
+        Some(Ok(data)) => rsx! {
+            document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+            main { class: "content-page",
+                section { class: "content-card attendance-report",
+                    header { class: "content-header",
+                        div { p { class: "login-eyebrow", "MEDICAL CENTER • ROXWOOD" } h1 { "Laporan Absensi" }
+                            p { "Data langsung dari Medical Center. Periode: {data.report.date_range.from} — {data.report.date_range.to}" }
+                        }
+                        a { class: "nav-link", href: "/dashboard", "Kembali" }
+                    }
+                    form { method: "get", action: "/medical-center/attendance", class: "attendance-filter",
+                        label { "Jenis laporan"
+                            select { name: "type",
+                                option { value: "daily", selected: selected_type == "daily", "Harian" }
+                                option { value: "weekly", selected: selected_type == "weekly", "Mingguan" }
+                                option { value: "monthly", selected: selected_type == "monthly", "Bulanan" }
+                                option { value: "custom", selected: selected_type == "custom", "Rentang tanggal" }
+                            }
+                        }
+                        label { "Tanggal mulai / hari", input { r#type: "date", name: "start", value: "{start}" } }
+                        label { "Tanggal akhir", input { r#type: "date", name: "end", value: "{end}" } }
+                        Button { button_type: "submit", variant: ButtonVariant::Default, "Terapkan" }
+                        a { class: "nav-link attendance-download", href: "/medical-center/attendance.xlsx{query}", "Download Excel" }
+                    }
+                    h2 { "Rekap Medis {data.period_label}" }
+                    div { class: "table-wrapper", table { class: "table-custom attendance-table",
+                        thead { tr { th { "Rank" } th { "Nama Medis" } th { "Citizen ID" } th { "Jabatan" } th { "Total Jam" } th { "Total Sesi" } th { "Duty Terakhir" } } }
+                        tbody {
+                            for (index, row) in data.report.rows.iter().enumerate() {
+                                {attendance_row(index, row, data)}
+                            }
+                            if data.report.rows.is_empty() { tr { td { colspan: "7", "Tidak ada data absensi staf medis Roxwood untuk periode ini." } } }
+                        }
+                    } }
+                }
+            }
+        },
+    }
+}
+
+fn attendance_row(index: usize, row: &AttendanceRow, data: &AttendanceData) -> Element {
+    let staff = row.registered_staff.as_ref();
+    let citizen_id = staff.and_then(|staff| staff.citizen_id.as_deref()).unwrap_or("");
+    let current_rank = data.current_ranks.get(&citizen_id.to_ascii_uppercase()).copied();
+    let historical = data.historical_ranks.get(&citizen_id.to_ascii_uppercase());
+    let row_class = current_rank
+        .map(|rank| format!("attendance-rank-{rank}"))
+        .unwrap_or_default();
+    let display_name = staff
+        .map(|staff| staff.full_name.as_str())
+        .or(row.name.as_deref())
+        .unwrap_or("-");
+    let display_citizen_id = if citizen_id.is_empty() { "-" } else { citizen_id };
+    let display_role = row
+        .role
+        .as_deref()
+        .unwrap_or_else(|| staff.map(|staff| staff.position.as_str()).unwrap_or("-"));
+    let display_hours = row.formatted_duty_time.as_deref().unwrap_or("0 Jam 0 Menit");
+    let last_duty = row.last_duty_at.as_deref().unwrap_or("-");
+    rsx! { tr { class: "{row_class}",
+        td { "{index + 1}" }
+        td { "{display_name}"
+            if current_rank.is_some() || historical.is_some() { span { class: "attendance-rank-stars", "aria-label": "Peringkat duty",
+                if let Some(rank) = current_rank { span { class: "attendance-rank-star attendance-rank-star-{rank}", title: "Peringkat bulan ini: {rank}", "★" } }
+                if let Some(awards) = historical { for award in awards { span { class: "attendance-rank-star attendance-rank-star-{award.rank}", title: "Peringkat {award.month}: {award.rank}", "★" } } }
+            } }
+        }
+        td { "{display_citizen_id}" }
+        td { "{display_role}" }
+        td { "{display_hours}" }
+        td { "{row.total_sessions}" }
+        td { "{last_duty}" }
+    } }
 }
 
 #[derive(Clone, Deserialize, PartialEq)]
@@ -2618,12 +2799,11 @@ fn ManualPharmacySalesEntry(packages: Vec<PharmacyPackage>, csrf_token: String, 
                             }
                             Err(message) => {
                                 notice.set(Some((false, message)));
-                                if let Ok(response) = Request::get("/api/ui/pharmacy-sales-form").send().await {
-                                    if let Ok(payload) = response.json::<ManualSaleTokenResponse>().await {
-                                        if let Some(next_token) = payload.manual_tx_token {
-                                            token.set(next_token);
-                                        }
-                                    }
+                                if let Ok(response) = Request::get("/api/ui/pharmacy-sales-form").send().await
+                                    && let Ok(payload) = response.json::<ManualSaleTokenResponse>().await
+                                    && let Some(next_token) = payload.manual_tx_token
+                                {
+                                    token.set(next_token);
                                 }
                             }
                         }

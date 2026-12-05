@@ -3,10 +3,10 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_pin, account_profile, ai_queue_status, ai_queue_submit, auth, consumer_import, consumer_name_corrections,
-    consumer_sales, cooperation_member_status, deployment_status, frontend, heartbeat, inbox, leave_requests,
-    medical_center_pulls, pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales, profile_documents, push_subscriptions,
-    registration, search_dpjp, search_medic, secure_files,
+    account_pin, account_profile, ai_queue_status, ai_queue_submit, attendance_report, auth, consumer_import,
+    consumer_name_corrections, consumer_sales, cooperation_member_status, deployment_status, frontend, heartbeat,
+    inbox, leave_requests, medical_center_pulls, pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales,
+    profile_documents, push_subscriptions, registration, search_dpjp, search_medic, secure_files,
 };
 
 pub fn routes(route: &mut Router) {
@@ -38,6 +38,21 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/consumers", frontend::consumer_sales_page)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/medical-center/attendance", attendance_report::page)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/medical-center/attendance.xlsx", attendance_report::export)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/dashboard/laporan_absensi.php", attendance_report::page)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/dashboard/laporan_absensi_export.php", attendance_report::export)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/api/ui/attendance-report", attendance_report::index)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/medical-center/monitor", frontend::medical_center_monitor)

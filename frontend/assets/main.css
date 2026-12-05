@@ -914,6 +914,88 @@ body {
     margin: 5px 0;
 }
 
+.attendance-filter {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 14px;
+    align-items: end;
+    margin: 22px 0;
+    padding: 18px;
+    border: 1px solid #dbe4ed;
+    border-radius: 14px;
+    background: #f8fafc;
+}
+
+.attendance-filter label {
+    display: grid;
+    gap: 6px;
+    color: #334155;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.attendance-filter input,
+.attendance-filter select {
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #fff;
+    font: inherit;
+}
+
+.attendance-download {
+    justify-self: start;
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+}
+
+.attendance-table {
+    min-width: 820px;
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.attendance-report .table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #dbe4e8;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.attendance-table th,
+.attendance-table td {
+    padding: 11px 12px;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+}
+
+.attendance-table th {
+    color: #334155;
+    background: #f1f5f9;
+    font-size: .8rem;
+}
+
+.attendance-table tbody tr.attendance-rank-1 td { background: #fef3c7; }
+.attendance-table tbody tr.attendance-rank-2 td { background: #e2e8f0; }
+.attendance-table tbody tr.attendance-rank-3 td { background: #ffedd5; }
+
+.attendance-rank-stars {
+    display: inline-flex;
+    gap: 3px;
+    margin-left: 7px;
+    vertical-align: middle;
+}
+
+.attendance-rank-star { font-size: 1rem; line-height: 1; }
+.attendance-rank-star-1 { color: #d97706; }
+.attendance-rank-star-2 { color: #64748b; }
+.attendance-rank-star-3 { color: #c2410c; }
+
 @media (max-width: 560px) {
     .form-row {
         grid-template-columns: 1fr;

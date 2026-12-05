@@ -307,12 +307,25 @@ pub async fn consumer_sales_page(auth: Auth<User>, session: Session) -> laravel:
     Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
 }
 
-pub async fn dashboard_data(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<serde_json::Value>> {
+pub async fn dashboard_data(
+    Authenticated(user): Authenticated<User>,
+    session: Session,
+) -> laravel::Result<Json<serde_json::Value>> {
     let unit = crate::http::handlers::auth::normalize_unit(user.unit_code.as_deref().unwrap_or("roxwood"));
     let position = crate::http::handlers::auth::normalize_position(user.position.as_deref());
     let division = crate::http::handlers::auth::resolve_division(user.division.as_deref(), &position);
     let can_view_monitor = can_view_medical_center_monitor(Some(&user.full_name), Some(&division));
     let can_view_pharmacy_recap = can_access_pharmacy_recap(user.position.as_deref());
+    let can_view_attendance_report = crate::http::handlers::auth::normalize_position(user.position.as_deref())
+        != "trainee"
+        && (if user.can_view_all_units.unwrap_or(false) {
+            session
+                .get::<String>("ems_active_unit")
+                .map(|unit| crate::http::handlers::auth::normalize_unit(&unit))
+                .unwrap_or_else(|| unit)
+        } else {
+            unit
+        }) == "roxwood";
     let on_cuti = crate::http::handlers::auth::user_is_on_cuti(user.id).await?;
 
     Ok(Json(serde_json::json!({
@@ -326,6 +339,7 @@ pub async fn dashboard_data(Authenticated(user): Authenticated<User>) -> laravel
         },
         "canViewMedicalCenterMonitor": can_view_monitor,
         "canViewPharmacyRecap": can_view_pharmacy_recap && !on_cuti,
+        "canViewAttendanceReport": can_view_attendance_report,
         "cutiInfo": if on_cuti { Some(serde_json::json!({
             "onCuti": true,
             "message": "Anda sedang dalam masa cuti. Sistem tetap dapat diakses."

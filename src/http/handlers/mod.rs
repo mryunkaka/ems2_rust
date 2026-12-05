@@ -2,6 +2,7 @@ pub mod account_pin;
 pub mod account_profile;
 pub mod ai_queue_status;
 pub mod ai_queue_submit;
+pub mod attendance_report;
 pub mod auth;
 pub mod consumer_import;
 pub mod consumer_name_corrections;

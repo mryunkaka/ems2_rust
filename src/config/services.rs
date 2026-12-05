@@ -23,6 +23,14 @@ pub struct MedicalCenterApi {
 }
 
 #[derive(Debug, Clone, Section)]
+pub struct DutyHoursApi {
+    #[env("EMS_DUTY_HOURS_API_KEY")]
+    pub key: Option<String>,
+    #[env("EMS_DUTY_HOURS_API_TIMEOUT", seconds, default = 45)]
+    pub timeout: ExactDuration,
+}
+
+#[derive(Debug, Clone, Section)]
 pub struct WebPush {
     #[env("WEB_PUSH_SUBJECT")]
     pub subject: Option<String>,
