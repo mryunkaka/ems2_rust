@@ -138,6 +138,9 @@ pub fn routes(route: &mut Router) {
         .get("/medical-services/preview", frontend::medical_service_preview_page)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
+        .get("/dashboard/ems_services.php", frontend::medical_service_preview_page)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
         .get("/api/ui/medical-services", medical_service_preview::summary)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
@@ -255,6 +258,17 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .post("/dashboard/ems_services.php", medical_service_preview::store)
+        .middleware(PreventRequestForgery::new())
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post("/api/medical-services/delete", medical_service_preview::destroy)
+        .middleware(PreventRequestForgery::new())
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post(
+            "/dashboard/rekap_delete_bulk.php",
+            medical_service_preview::destroy_legacy,
+        )
         .middleware(PreventRequestForgery::new())
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route.get("/actions/search_medic.php", search_medic::search);

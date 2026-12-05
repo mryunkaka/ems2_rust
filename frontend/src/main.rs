@@ -509,6 +509,14 @@ struct MedicalServiceCreateResponse {
     total: i64,
 }
 
+#[derive(Clone, Deserialize, PartialEq)]
+struct MedicalServiceDeleteResponse {
+    success: bool,
+    #[serde(default)]
+    deleted: u64,
+    message: String,
+}
+
 #[derive(Serialize)]
 struct MedicalServiceCreateInput {
     service_type: String,
@@ -629,6 +637,28 @@ async fn store_medical_service(
         .map_err(|_| "Respons penyimpanan layanan tidak valid.".to_owned())?;
     if !result.success {
         return Err("Layanan gagal disimpan. Periksa kembali isian lalu coba lagi.".to_owned());
+    }
+    Ok(result)
+}
+
+async fn delete_medical_services(
+    csrf_token: &str,
+    ids: &[i64],
+) -> Result<MedicalServiceDeleteResponse, String> {
+    let request = Request::post("/api/medical-services/delete")
+        .header("X-CSRF-TOKEN", csrf_token)
+        .json(&serde_json::json!({"ids": ids}))
+        .map_err(|_| "Pilihan transaksi tidak valid.".to_owned())?;
+    let response = request
+        .send()
+        .await
+        .map_err(|_| "Koneksi penghapusan transaksi gagal.".to_owned())?;
+    let result = response
+        .json::<MedicalServiceDeleteResponse>()
+        .await
+        .map_err(|_| "Respons penghapusan transaksi tidak valid.".to_owned())?;
+    if !response.ok() || !result.success {
+        return Err(result.message);
     }
     Ok(result)
 }
@@ -5761,6 +5791,12 @@ fn MedicalServicePreviewPage() -> Element {
     let mut to_date = use_signal(String::new);
     let mut current_page = use_signal(|| 1_u32);
     let mut filter_revision = use_signal(|| 0_u32);
+    let mut selected_service_ids = use_signal(Vec::<i64>::new);
+    let mut deletion_busy = use_signal(|| false);
+    let mut confirm_service_delete = use_signal(|| false);
+    let mut service_delete_notice = use_signal(|| None::<(bool, String)>);
+    let error = page_message("ems2-error");
+    let status = page_message("ems2-status");
     let summary_data = use_resource(move || {
         let range = range.read().clone();
         let from = from_date.read().clone();
@@ -5787,6 +5823,7 @@ fn MedicalServicePreviewPage() -> Element {
         .unwrap_or_default();
     let preview_csrf = csrf.clone();
     let store_csrf = csrf.clone();
+    let delete_csrf = csrf.clone();
 
     rsx! {
         document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
@@ -5797,6 +5834,15 @@ fn MedicalServicePreviewPage() -> Element {
                         h1 { "Input layanan EMS" }
                         p { class: "content-copy", "Harga dihitung ulang oleh server dari regulasi aktif. Operasi dan operasi plastik disimpan sebagai pembagian billing/cash." }
                     }
+                }
+                if let Some(message) = &error {
+                    p { class: "notice notice--error", role: "alert", "{message}" }
+                }
+                if let Some(message) = &status {
+                    p { class: "notice notice--success", role: "status", "{message}" }
+                }
+                if let Some((success, message)) = service_delete_notice() {
+                    p { class: if success { "notice notice--success" } else { "notice notice--error" }, role: if success { "status" } else { "alert" }, "{message}" }
                 }
                 div { class: "medical-preview-form",
                     label { class: "field", "Jenis layanan"
@@ -6044,7 +6090,7 @@ fn MedicalServicePreviewPage() -> Element {
                 }
                 div { class: "medical-history-filter",
                     label { class: "field", "Rentang tanggal"
-                        select { value: "{range}", onchange: move |event| { range.set(event.value()); current_page.set(1); },
+                        select { value: "{range}", onchange: move |event| { range.set(event.value()); current_page.set(1); selected_service_ids.set(Vec::new()); },
                             option { value: "today", "Hari ini" }
                             option { value: "yesterday", "Kemarin" }
                             option { value: "last7", "7 hari terakhir" }
@@ -6058,18 +6104,22 @@ fn MedicalServicePreviewPage() -> Element {
                     }
                     if range() == "custom" {
                         label { class: "field", "Dari tanggal"
-                            input { r#type: "date", value: "{from_date}", oninput: move |event| { from_date.set(event.value()); current_page.set(1); } }
+                            input { r#type: "date", value: "{from_date}", oninput: move |event| { from_date.set(event.value()); current_page.set(1); selected_service_ids.set(Vec::new()); } }
                         }
                         label { class: "field", "Sampai tanggal"
-                            input { r#type: "date", value: "{to_date}", oninput: move |event| { to_date.set(event.value()); current_page.set(1); } }
+                            input { r#type: "date", value: "{to_date}", oninput: move |event| { to_date.set(event.value()); current_page.set(1); selected_service_ids.set(Vec::new()); } }
                         }
                     }
-                    Button { button_type: "button", variant: ButtonVariant::Outline, onclick: move |_| { current_page.set(1); filter_revision.set(filter_revision() + 1); }, "Terapkan filter" }
+                    Button { button_type: "button", variant: ButtonVariant::Outline, onclick: move |_| { current_page.set(1); selected_service_ids.set(Vec::new()); filter_revision.set(filter_revision() + 1); }, "Terapkan filter" }
                 }
                 match summary_data.read().as_ref() {
                     None => rsx! { p { class: "notice notice--loading", "Memuat rekap layanan…" } },
                     Some(Err(message)) => rsx! { p { class: "notice notice--error", role: "alert", "{message}" } },
-                    Some(Ok(data)) => rsx! {
+                    Some(Ok(data)) => {
+                        let visible_ids = data.sales.iter().map(|sale| sale.id).collect::<Vec<_>>();
+                        let all_visible_selected = !visible_ids.is_empty()
+                            && visible_ids.iter().all(|id| selected_service_ids.read().contains(id));
+                        rsx! {
                         p { class: "content-copy", "Rentang aktif: {data.from} – {data.to}" }
                         div { class: "data-grid medical-service-recap-grid",
                             DashboardValue { label: "Bandage", value: data.recap.bandage.to_string() }
@@ -6083,14 +6133,58 @@ fn MedicalServicePreviewPage() -> Element {
                         }
                         div { class: "medical-service-table-wrap",
                             table { class: "medical-service-table",
-                                thead { tr { th { "Waktu" } th { "Layanan" } th { "Detail" } th { "Pasien" } th { "Pembayaran" } th { "Total" } } }
+                                thead { tr {
+                                    th {
+                                        input {
+                                            r#type: "checkbox",
+                                            checked: all_visible_selected,
+                                            "aria-label": "Pilih semua transaksi di halaman ini",
+                                            onchange: move |event| {
+                                                let mut selected = selected_service_ids();
+                                                if event.checked() {
+                                                    for id in &visible_ids {
+                                                        if !selected.contains(id) { selected.push(*id); }
+                                                    }
+                                                } else {
+                                                    selected.retain(|id| !visible_ids.contains(id));
+                                                }
+                                                selected_service_ids.set(selected);
+                                            }
+                                        }
+                                    }
+                                    th { "Waktu" } th { "Layanan" } th { "Detail" } th { "Pasien" } th { "Pembayaran" } th { "Total" }
+                                } }
                                 tbody {
                                     for sale in &data.sales {
                                         {
+                                            let sale_id = sale.id;
                                             let patient_name = sale.patient_name.as_deref().unwrap_or("-").to_owned();
                                             let payment_type = sale.payment_type.as_deref().unwrap_or("-").to_uppercase();
                                             rsx! {
-                                                tr { key: "{sale.id}", td { "{sale.created_at}" } td { "{sale.service_type}" } td { "{sale.service_detail}" } td { "{patient_name}" } td { "{payment_type}" } td { "${sale.total}" } }
+                                                tr { key: "{sale.id}",
+                                                    td {
+                                                        input {
+                                                            r#type: "checkbox",
+                                                            checked: selected_service_ids.read().contains(&sale_id),
+                                                            "aria-label": "Pilih transaksi {sale_id}",
+                                                            onchange: move |event| {
+                                                                let mut selected = selected_service_ids();
+                                                                if event.checked() {
+                                                                    if !selected.contains(&sale_id) { selected.push(sale_id); }
+                                                                } else {
+                                                                    selected.retain(|id| *id != sale_id);
+                                                                }
+                                                                selected_service_ids.set(selected);
+                                                            }
+                                                        }
+                                                    }
+                                                    td { "{sale.created_at}" }
+                                                    td { "{sale.service_type}" }
+                                                    td { "{sale.service_detail}" }
+                                                    td { "{patient_name}" }
+                                                    td { "{payment_type}" }
+                                                    td { "${sale.total}" }
+                                                }
                                             }
                                         }
                                     }
@@ -6100,10 +6194,62 @@ fn MedicalServicePreviewPage() -> Element {
                         div { class: "medical-history-pagination",
                             p { class: "content-copy", "{data.total_count} transaksi · halaman {data.page} dari {data.page_count}" }
                             div { class: "medical-preview-actions",
-                                Button { button_type: "button", variant: ButtonVariant::Outline, disabled: data.page <= 1, onclick: move |_| current_page.set(current_page().saturating_sub(1).max(1)), "Sebelumnya" }
-                                Button { button_type: "button", variant: ButtonVariant::Outline, disabled: data.page >= data.page_count, onclick: move |_| current_page.set(current_page() + 1), "Berikutnya" }
+                                Button { button_type: "button", variant: ButtonVariant::Outline, disabled: data.page <= 1, onclick: move |_| { selected_service_ids.set(Vec::new()); current_page.set(current_page().saturating_sub(1).max(1)); }, "Sebelumnya" }
+                                Button { button_type: "button", variant: ButtonVariant::Outline, disabled: data.page >= data.page_count, onclick: move |_| { selected_service_ids.set(Vec::new()); current_page.set(current_page() + 1); }, "Berikutnya" }
                             }
                         }
+                        if !selected_service_ids.read().is_empty() {
+                            div { class: "medical-preview-actions",
+                                Button {
+                                    button_type: "button",
+                                    variant: ButtonVariant::Destructive,
+                                    disabled: deletion_busy(),
+                                    onclick: move |_| confirm_service_delete.set(true),
+                                    "Hapus {selected_service_ids.read().len()} transaksi terpilih"
+                                }
+                            }
+                        }
+                        if confirm_service_delete() {
+                            div { class: "salary-payment-overlay", role: "presentation",
+                                section { class: "salary-payment-dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": "medical-service-delete-title",
+                                    h2 { id: "medical-service-delete-title", "Hapus transaksi terpilih?" }
+                                    p { class: "content-copy", "{selected_service_ids.read().len()} transaksi layanan yang dipilih akan dihapus permanen." }
+                                    div { class: "salary-payment-actions",
+                                        Button { button_type: "button", variant: ButtonVariant::Outline, disabled: deletion_busy(), onclick: move |_| confirm_service_delete.set(false), "Batal" }
+                                        Button {
+                                            button_type: "button",
+                                            variant: ButtonVariant::Destructive,
+                                            disabled: deletion_busy(),
+                                            onclick: move |_| {
+                                                let csrf = delete_csrf.clone();
+                                                let ids = selected_service_ids();
+                                                if csrf.is_empty() {
+                                                    service_delete_notice.set(Some((false, "Token sesi tidak tersedia. Muat ulang halaman.".to_owned())));
+                                                    return;
+                                                }
+                                                deletion_busy.set(true);
+                                                confirm_service_delete.set(false);
+                                                service_delete_notice.set(None);
+                                                spawn(async move {
+                                                    match delete_medical_services(&csrf, &ids).await {
+                                                        Ok(result) => {
+                                                            service_delete_notice.set(Some((true, result.message)));
+                                                            selected_service_ids.set(Vec::new());
+                                                            current_page.set(1);
+                                                            filter_revision.set(filter_revision() + 1);
+                                                        }
+                                                        Err(message) => service_delete_notice.set(Some((false, message))),
+                                                    }
+                                                    deletion_busy.set(false);
+                                                });
+                                            },
+                                            if deletion_busy() { "Menghapus…" } else { "Hapus permanen" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     },
                 }
             }

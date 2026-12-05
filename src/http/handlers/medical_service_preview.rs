@@ -1,3 +1,4 @@
+use laravel::db::{self, col};
 use laravel::prelude::*;
 use serde::Serialize;
 
@@ -27,6 +28,12 @@ struct StoreInput {
     patient_name: Option<String>,
     location: Option<String>,
     payment_type: Option<String>,
+}
+
+#[laravel::input]
+struct DeleteMedicalServicesInput {
+    #[serde(default)]
+    ids: Vec<i64>,
 }
 
 #[laravel::query]
@@ -462,6 +469,86 @@ pub async fn summary(
     })
     .into_response()
     .with_header("cache-control", "private, no-store, max-age=0")
+}
+
+pub async fn destroy(Authenticated(user): Authenticated<User>, request: Request) -> Response {
+    if user.id <= 0 {
+        return error_response("Unauthorized", 401);
+    }
+    match auth::user_is_on_cuti(user.id).await {
+        Ok(true) => return error_response("Akses penghapusan layanan ditutup selama masa cuti", 403),
+        Ok(false) => {}
+        Err(_) => {
+            tracing::error!("Medical service leave-status check failed; details redacted");
+            return error_response("Status pengguna sementara tidak dapat diperiksa", 503);
+        }
+    }
+    let input: DeleteMedicalServicesInput = match request.parse() {
+        Ok(input) => input,
+        Err(_) => return error_response("Pilihan transaksi tidak valid", 422),
+    };
+    if !valid_service_delete_ids(&input.ids) {
+        return error_response("Pilih 1 sampai 100 transaksi valid untuk dihapus", 422);
+    }
+    match delete_selected_services(&user, &input.ids).await {
+        Ok(0) => error_response("Tidak ada transaksi milik Anda yang dapat dihapus", 404),
+        Ok(deleted) => Json(serde_json::json!({
+            "success": true,
+            "deleted": deleted,
+            "message": format!("{deleted} data berhasil dihapus"),
+        }))
+        .into_response()
+        .with_header("cache-control", "private, no-store, max-age=0"),
+        Err(_) => {
+            tracing::error!("Medical service delete failed; details redacted");
+            error_response("Transaksi layanan sementara tidak dapat dihapus", 503)
+        }
+    }
+}
+
+pub async fn destroy_legacy(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Redirect> {
+    let back = "/dashboard/ems_services.php";
+    if user.id <= 0 {
+        return Ok(Redirect::to("/login"));
+    }
+    match auth::user_is_on_cuti(user.id).await {
+        Ok(true) => return Ok(Redirect::to("/dashboard/pengajuan_cuti_resign.php")),
+        Ok(false) => {}
+        Err(_) => {
+            tracing::error!("Medical service leave-status check failed; details redacted");
+            return Ok(Redirect::to(back).with("error", "Status pengguna sementara tidak dapat diperiksa."));
+        }
+    }
+    let input: DeleteMedicalServicesInput = match request.parse() {
+        Ok(input) => input,
+        Err(_) => return Ok(Redirect::to(back).with("error", "Pilihan transaksi tidak valid.")),
+    };
+    if !valid_service_delete_ids(&input.ids) {
+        return Ok(Redirect::to(back).with("error", "Pilih 1 sampai 100 transaksi valid untuk dihapus."));
+    }
+    match delete_selected_services(&user, &input.ids).await {
+        Ok(0) => Ok(Redirect::to(back).with("error", "Tidak ada transaksi milik Anda yang dapat dihapus.")),
+        Ok(deleted) => Ok(Redirect::to(back).with("status", format!("{deleted} data berhasil dihapus."))),
+        Err(_) => {
+            tracing::error!("Medical service delete failed; details redacted");
+            Ok(Redirect::to(back).with("error", "Transaksi layanan sementara tidak dapat dihapus."))
+        }
+    }
+}
+
+fn valid_service_delete_ids(ids: &[i64]) -> bool {
+    !ids.is_empty()
+        && ids.len() <= 100
+        && ids.iter().all(|id| *id > 0)
+        && ids.iter().collect::<std::collections::HashSet<_>>().len() == ids.len()
+}
+
+async fn delete_selected_services(user: &User, ids: &[i64]) -> laravel::Result<u64> {
+    let owner = user.full_name.as_str();
+    db::table("ems_sales")
+        .filter(col("id").is_in(ids) & col("medic_name").eq(owner))
+        .delete()
+        .await
 }
 
 struct ServiceDateRange {

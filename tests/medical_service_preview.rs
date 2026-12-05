@@ -42,6 +42,7 @@ fn user() -> User {
 
 async fn create_fixture() -> laravel::Result<()> {
     laravel::db::query!("DROP TABLE IF EXISTS ems_sales").update().await?;
+    laravel::db::query!("DROP TABLE IF EXISTS user_rh").update().await?;
     laravel::db::query!("DROP TABLE IF EXISTS medical_regulations")
         .update()
         .await?;
@@ -63,7 +64,14 @@ async fn preview_matches_legacy_price_rules_and_protects_the_post_route(app: App
     let actor = user();
 
     app.get("/medical-services/preview").acting_as(&actor).await.assert_ok();
+    app.get("/dashboard/ems_services.php")
+        .acting_as(&actor)
+        .await
+        .assert_ok();
     app.get("/medical-services/preview")
+        .await
+        .assert_redirect_contains("/login");
+    app.get("/dashboard/ems_services.php")
         .await
         .assert_redirect_contains("/login");
 
@@ -267,6 +275,117 @@ async fn preview_matches_legacy_price_rules_and_protects_the_post_route(app: App
         .form([("service_type", "Surat"), ("service_detail", "Kesehatan")])
         .await
         .assert_redirect_contains("/login");
+
+    app.post("/api/medical-services/delete")
+        .acting_as(&actor)
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"ids": []}))
+        .await
+        .assert_status(422);
+    app.post("/api/medical-services/delete")
+        .json(serde_json::json!({"ids": [1]}))
+        .await
+        .assert_status(401);
+    app.post("/dashboard/rekap_delete_bulk.php")
+        .form([("ids[]", "1")])
+        .await
+        .assert_redirect_contains("/login");
+    let excessive_ids = (1..=101).collect::<Vec<i64>>();
+    app.post("/api/medical-services/delete")
+        .acting_as(&actor)
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"ids": excessive_ids}))
+        .await
+        .assert_status(422);
+
+    laravel::db::query!("INSERT INTO ems_sales (service_type, service_detail, patient_name, medic_name, medic_jabatan, unit_code) VALUES ('Treatment', 'RS', 'Synthetic delete owner', 'Synthetic Medical Service User', 'Medic', 'roxwood'), ('Treatment', 'RS', 'Synthetic delete other owner', 'Another Synthetic Medic', 'Medic', 'roxwood')")
+        .insert()
+        .await?;
+    let owner_id: i64 = laravel::db::query!("SELECT id FROM ems_sales WHERE patient_name = 'Synthetic delete owner'")
+        .scalar()
+        .await?
+        .expect("synthetic owner service row must exist");
+    let other_id: i64 =
+        laravel::db::query!("SELECT id FROM ems_sales WHERE patient_name = 'Synthetic delete other owner'")
+            .scalar()
+            .await?
+            .expect("synthetic other-owner service row must exist");
+
+    app.post("/api/medical-services/delete")
+        .acting_as(&actor)
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .header("sec-fetch-site", "cross-site")
+        .json(serde_json::json!({"ids": [owner_id]}))
+        .await
+        .assert_status(419);
+    app.post("/api/medical-services/delete")
+        .acting_as(&actor)
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"ids": [owner_id, owner_id]}))
+        .await
+        .assert_status(422);
+
+    let deleted = app
+        .post("/api/medical-services/delete")
+        .acting_as(&actor)
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"ids": [owner_id, other_id]}))
+        .await;
+    deleted.assert_ok();
+    assert_eq!(deleted.json()["deleted"], 1);
+    app.assert_database_missing("ems_sales", json!({"id": owner_id})).await;
+    app.assert_database_has("ems_sales", json!({"id": other_id})).await;
+    app.post("/api/medical-services/delete")
+        .acting_as(&actor)
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"ids": [other_id]}))
+        .await
+        .assert_status(404);
+
+    laravel::db::query!("INSERT INTO ems_sales (service_type, service_detail, patient_name, medic_name, medic_jabatan, unit_code) VALUES ('Treatment', 'RS', 'Synthetic legacy delete', 'Synthetic Medical Service User', 'Medic', 'roxwood')")
+        .insert()
+        .await?;
+    let legacy_id_value: i64 =
+        laravel::db::query!("SELECT id FROM ems_sales WHERE patient_name = 'Synthetic legacy delete'")
+            .scalar()
+            .await?
+            .expect("synthetic legacy service row must exist");
+    let legacy_id = legacy_id_value.to_string();
+    app.post("/dashboard/rekap_delete_bulk.php")
+        .acting_as(&actor)
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("ids[]", legacy_id.as_str())])
+        .await
+        .assert_redirect_contains("/dashboard/ems_services.php");
+    app.assert_database_missing("ems_sales", json!({"id": legacy_id_value}))
+        .await;
+    app.post("/dashboard/rekap_delete_bulk.php")
+        .acting_as(&actor)
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("_token", "synthetic-csrf-token")])
+        .await
+        .assert_redirect_contains("/dashboard/ems_services.php");
+
+    laravel::db::query!("CREATE TABLE user_rh (id INT NOT NULL PRIMARY KEY, cuti_status VARCHAR(20) NULL, cuti_start_date DATE NULL, cuti_end_date DATE NULL)")
+        .update()
+        .await?;
+    laravel::db::query!("INSERT INTO user_rh (id, cuti_status, cuti_start_date, cuti_end_date) VALUES (9301, 'active', CURRENT_DATE(), CURRENT_DATE())")
+        .insert()
+        .await?;
+    laravel::db::query!("INSERT INTO ems_sales (service_type, service_detail, patient_name, medic_name, medic_jabatan, unit_code) VALUES ('Treatment', 'RS', 'Synthetic cuti guard', 'Synthetic Medical Service User', 'Medic', 'roxwood')")
+        .insert()
+        .await?;
+    let cuti_row_id: i64 = laravel::db::query!("SELECT id FROM ems_sales WHERE patient_name = 'Synthetic cuti guard'")
+        .scalar()
+        .await?
+        .expect("synthetic leave-guard service row must exist");
+    app.post("/api/medical-services/delete")
+        .acting_as(&actor)
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"ids": [cuti_row_id]}))
+        .await
+        .assert_status(403);
+    app.assert_database_has("ems_sales", json!({"id": cuti_row_id})).await;
     Ok(())
 }
 
