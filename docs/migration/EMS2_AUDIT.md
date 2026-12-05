@@ -5,7 +5,7 @@
 Source: `/mnt/data/projects/workspace/ems2`
 
 Target: this repository, Laravel for Rust `0.2.0` (Cargo.lock pins resolved dependencies).
-Source entrypoint inventory: 356 PHP files in the application tree, excluding vendor, node_modules, storage, logs, and upload data. The source uses PHP file-based entrypoints rather than a Laravel `routes/` and `app/` tree. Target has partial implementations for authentication/session basics, the Programmer Roxwood invariant, the Medical Center monitor and pull flow, and selected framework support. A current classification of the 356 feature-matrix rows has 286 pending, 37 partial, 29 implemented, 2 synthetic behavior verified, and 2 partial audit; the target is not feature-complete or production-ready.
+Source entrypoint inventory: 356 PHP files in the application tree, excluding vendor, node_modules, storage, logs, and upload data. The source uses PHP file-based entrypoints rather than a Laravel `routes/` and `app/` tree. Target has partial implementations for authentication/session basics, the Programmer Roxwood invariant, the Medical Center monitor and pull flow, and selected framework support. Recounting the 356 feature-matrix status cells on 2026-12-05 yields 284 pending, 39 partial, 29 implemented, 2 synthetic behavior verified, and 2 partial audit; the target is not feature-complete or production-ready.
 
 ## Feature inventory and parity status
 
