@@ -76,6 +76,9 @@ fn App() -> Element {
         "/pindah.php" | "/public/pindah.php" => rsx! { MigrationNoticePage {} },
         "/dashboard" | "/dashboard/index.php" => rsx! { DashboardPage {} },
         "/forensic/access" | "/dashboard/forensic_private_access_manage.php" => rsx! { ForensicAccessPage {} },
+        "/forensic/private-patients" | "/dashboard/forensic_private_patients.php" => {
+            rsx! { ForensicPrivatePatientsPage {} }
+        }
         "/inbox" => rsx! { InboxPage {} },
         "/hr/user-availability" | "/dashboard/user_availability.php" => rsx! { UserAvailabilityPage {} },
         "/dashboard/ai_queue_wait.php" => rsx! { AiQueueWaitPage {} },
@@ -1246,6 +1249,7 @@ struct DashboardData {
     can_view_attendance_report: bool,
     can_view_ai_queue_monitor: bool,
     can_manage_forensic_access: bool,
+    can_view_private_patients: bool,
     cuti_info: Option<CutiInfo>,
 }
 
@@ -2259,6 +2263,12 @@ fn DashboardPage() -> Element {
                             a { class: "nav-link", href: "/forensic/access", "Kelola Akses Grup Forensic" }
                         }
                     }
+                    if data.can_view_private_patients {
+                        nav { class: "dashboard-nav", "aria-label": "Data Forensic",
+                            h2 { "Forensic" }
+                            a { class: "nav-link", href: "/forensic/private-patients", "Data Pasien Private" }
+                        }
+                    }
                     if data.can_view_pharmacy_recap {
                         nav { class: "dashboard-nav", "aria-label": "Farmasi",
                             h2 { "Farmasi" }
@@ -2806,6 +2816,410 @@ fn forensic_grant_summary(grant: &ForensicGrant) -> String {
         pages.push("Arsip Forensic");
     }
     pages.join(", ")
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct PrivatePatientResponse {
+    summary: PrivatePatientSummary,
+    cases: Vec<PrivatePatientEntry>,
+    page: i64,
+    per_page: i64,
+    can_view_all: bool,
+    can_create: bool,
+    can_edit: bool,
+    can_delete: bool,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct PrivatePatientSummary {
+    total: i64,
+    active: i64,
+    sealed: i64,
+    archived: i64,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct PrivatePatientEntry {
+    id: i64,
+    case_code: String,
+    patient_name: String,
+    medical_record_no: Option<String>,
+    case_type: String,
+    incident_date: String,
+    incident_location: String,
+    confidentiality_level: String,
+    status: String,
+    notes: Option<String>,
+    created_by: i64,
+    created_by_name: String,
+    created_at: String,
+    linked_record_code: Option<String>,
+    linked_record_name: Option<String>,
+    linked_record_citizen_id: Option<String>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct PrivatePatientHistoryEntry {
+    action: String,
+    actor_name_snapshot: Option<String>,
+    notes: Option<String>,
+    created_at: String,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct PrivatePatientDetailResponse {
+    case: PrivatePatientEntry,
+    history: Vec<PrivatePatientHistoryEntry>,
+    can_view_history: bool,
+    can_edit: bool,
+    can_delete: bool,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct PrivateMedicalRecordCandidate {
+    id: i64,
+    record_code: Option<String>,
+    patient_name: Option<String>,
+    patient_citizen_id: Option<String>,
+}
+
+#[derive(Clone, Deserialize)]
+struct PrivatePatientActionResponse {
+    success: bool,
+    message: String,
+}
+
+async fn load_private_patients(page: i64) -> Result<PrivatePatientResponse, String> {
+    let path = format!("/api/ui/forensic-private-patients?page={page}");
+    let response = Request::get(&path)
+        .send()
+        .await
+        .map_err(|_| "Daftar Data Pasien Private gagal dimuat.".to_owned())?;
+    if !response.ok() {
+        return Err("Akses Data Pasien Private ditolak atau data belum tersedia.".to_owned());
+    }
+    response
+        .json::<PrivatePatientResponse>()
+        .await
+        .map_err(|_| "Respons Data Pasien Private tidak valid.".to_owned())
+}
+
+async fn search_private_records(query: String) -> Result<Vec<PrivateMedicalRecordCandidate>, String> {
+    let path = format!(
+        "/ajax/search_private_medical_records.php?q={}",
+        encode_query_component(&query)
+    );
+    let response = Request::get(&path)
+        .send()
+        .await
+        .map_err(|_| "Pencarian rekam medis private gagal.".to_owned())?;
+    if !response.ok() {
+        return Err("Akses pencarian rekam medis private ditolak.".to_owned());
+    }
+    response
+        .json::<Vec<PrivateMedicalRecordCandidate>>()
+        .await
+        .map_err(|_| "Respons pencarian rekam medis private tidak valid.".to_owned())
+}
+
+async fn load_private_patient_detail(case_id: i64) -> Result<PrivatePatientDetailResponse, String> {
+    let path = format!("/api/ui/forensic-private-patients/{case_id}");
+    let response = Request::get(&path)
+        .send()
+        .await
+        .map_err(|_| "Detail kasus forensic gagal dimuat.".to_owned())?;
+    if !response.ok() {
+        return Err("Detail kasus forensic tidak dapat dibuka.".to_owned());
+    }
+    response
+        .json::<PrivatePatientDetailResponse>()
+        .await
+        .map_err(|_| "Respons detail kasus forensic tidak valid.".to_owned())
+}
+
+async fn submit_private_patient(csrf: &str, body: serde_json::Value) -> Result<PrivatePatientActionResponse, String> {
+    let request = Request::post("/api/ui/forensic-private-patients")
+        .header("X-CSRF-TOKEN", csrf)
+        .json(&body)
+        .map_err(|_| "Permintaan perubahan kasus tidak valid.".to_owned())?;
+    let response = request
+        .send()
+        .await
+        .map_err(|_| "Koneksi perubahan kasus gagal.".to_owned())?;
+    let result = response
+        .json::<PrivatePatientActionResponse>()
+        .await
+        .map_err(|_| "Respons perubahan kasus tidak valid.".to_owned())?;
+    if !response.ok() || !result.success {
+        return Err(result.message);
+    }
+    Ok(result)
+}
+
+#[component]
+fn ForensicPrivatePatientsPage() -> Element {
+    let mut reload = use_signal(|| 0_u64);
+    let mut page = use_signal(|| 1_i64);
+    let data = use_resource(move || {
+        let _generation = reload();
+        load_private_patients(page())
+    });
+    let csrf = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
+    let csrf = csrf
+        .read()
+        .as_ref()
+        .and_then(|value| value.as_ref().ok())
+        .cloned()
+        .unwrap_or_default();
+    let mut record_query = use_signal(String::new);
+    let record_results = use_resource(move || {
+        let query = record_query.read().trim().to_owned();
+        async move {
+            if query.chars().count() < 2 {
+                Ok(Vec::new())
+            } else {
+                TimeoutFuture::new(250).await;
+                search_private_records(query).await
+            }
+        }
+    });
+    let mut selected_record = use_signal(|| None::<PrivateMedicalRecordCandidate>);
+    let mut case_type = use_signal(String::new);
+    let mut incident_date = use_signal(String::new);
+    let mut incident_location = use_signal(String::new);
+    let mut confidentiality = use_signal(|| "confidential".to_owned());
+    let mut new_status = use_signal(|| "draft".to_owned());
+    let mut notes = use_signal(String::new);
+    let mut selected_case_id = use_signal(|| None::<i64>);
+    let detail = use_resource(move || {
+        let case_id = selected_case_id();
+        async move {
+            match case_id {
+                Some(case_id) => Some(load_private_patient_detail(case_id).await),
+                None => None,
+            }
+        }
+    });
+    let mut busy = use_signal(|| false);
+    let mut notice = use_signal(|| None::<(bool, String)>);
+    let mut revoke_target = use_signal(|| None::<PrivatePatientEntry>);
+    let create_csrf = csrf.clone();
+    let status_csrf = csrf.clone();
+    let delete_csrf = csrf.clone();
+
+    rsx! {
+        document::Title { "Data Pasien Private" }
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page",
+            section { class: "content-card inbox-page",
+                header { class: "content-header",
+                    div {
+                        p { class: "login-eyebrow", "EMS2 • FORENSIC" }
+                        h1 { "Data Pasien Private" }
+                        p { class: "content-copy", "Pencatatan dan monitoring kasus forensic dengan scope akses per medis." }
+                    }
+                    nav { class: "inbox-page-actions",
+                        a { class: "nav-link", href: "/dashboard", "Dashboard" }
+                        Button { button_type: "button", variant: ButtonVariant::Outline, disabled: busy(), onclick: move |_| reload.set(reload() + 1), "Muat ulang" }
+                    }
+                }
+                if let Some((success, message)) = notice.read().as_ref() {
+                    p { class: if *success { "notice notice--success" } else { "notice notice--error" }, role: "status", "{message}" }
+                }
+                if data.read().is_none() { p { "Memuat data kasus…" } }
+                if let Some(Err(message)) = data.read().as_ref() {
+                    p { class: "notice notice--error", role: "alert", "{message}" }
+                }
+                if let Some(Ok(value)) = data.read().as_ref() {
+                    div { class: "private-patient-summary",
+                        article { class: "private-patient-stat", span { "Total Kasus" } strong { "{value.summary.total}" } }
+                        article { class: "private-patient-stat", span { "Kasus Aktif" } strong { "{value.summary.active}" } }
+                        article { class: "private-patient-stat", span { "Level Sealed" } strong { "{value.summary.sealed}" } }
+                        article { class: "private-patient-stat", span { "Arsip Kasus" } strong { "{value.summary.archived}" } }
+                    }
+                    if value.can_create {
+                        section { class: "pharmacy-sales-entry private-patient-create",
+                            h2 { "Input Kasus Private" }
+                            p { class: "content-copy", "Data identitas pasien akan disalin dari rekam medis private yang dipilih." }
+                            label { class: "field",
+                                span { "No. Rekam Medis" }
+                                input { r#type: "search", autocomplete: "off", placeholder: "Ketik nama, citizen ID, atau nomor rekam medis", value: "{record_query}", disabled: busy(), oninput: move |event| { record_query.set(event.value()); selected_record.set(None); } }
+                            }
+                            if let Some(record) = selected_record.read().as_ref() {
+                                p { class: "notice notice--success", role: "status", "Dipilih: {record.record_code.as_deref().unwrap_or_default()} • {record.patient_name.as_deref().unwrap_or_default()}" }
+                            }
+                            if let Some(Ok(candidates)) = record_results.read().as_ref() {
+                                if selected_record().is_none() && !candidates.is_empty() {
+                                    div { class: "private-patient-search-results",
+                                        for candidate in candidates.iter() {
+                                            Button { key: "{candidate.id}", button_type: "button", variant: ButtonVariant::Outline,
+                                                onclick: { let candidate = candidate.clone(); move |_| { record_query.set(candidate.record_code.clone().unwrap_or_default()); selected_record.set(Some(candidate.clone())); } },
+                                                "{candidate.record_code.as_deref().unwrap_or_default()} • {candidate.patient_name.as_deref().unwrap_or_default()} • {candidate.patient_citizen_id.as_deref().unwrap_or_default()}"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            div { class: "forensic-patient-form-grid",
+                                label { class: "field", span { "Jenis Kasus" }, input { maxlength: "120", required: true, value: "{case_type}", oninput: move |event| case_type.set(event.value()) } }
+                                label { class: "field", span { "Tanggal Kejadian" }, input { r#type: "date", required: true, value: "{incident_date}", oninput: move |event| incident_date.set(event.value()) } }
+                                label { class: "field", span { "Lokasi Kejadian" }, input { maxlength: "180", required: true, value: "{incident_location}", oninput: move |event| incident_location.set(event.value()) } }
+                                label { class: "field", span { "Level Kerahasiaan" }, select { value: "{confidentiality}", onchange: move |event| confidentiality.set(event.value()), option { value: "confidential", "Confidential" } option { value: "restricted", "Restricted" } option { value: "sealed", "Sealed" } } }
+                                label { class: "field", span { "Status Kasus" }, select { value: "{new_status}", onchange: move |event| new_status.set(event.value()), option { value: "draft", "Draft" } option { value: "active", "Active" } option { value: "closed", "Closed" } option { value: "archived", "Archived" } } }
+                            }
+                            label { class: "field", span { "Catatan" }, textarea { rows: "3", maxlength: "10000", value: "{notes}", oninput: move |event| notes.set(event.value()) } }
+                            Button { button_type: "button", disabled: busy() || csrf.is_empty() || selected_record().is_none(), onclick: move |_| {
+                                let Some(record) = selected_record() else { return; };
+                                let csrf = create_csrf.clone();
+                                let body = serde_json::json!({"action":"save_private_patient", "medical_record_id":record.id, "case_type":case_type(), "incident_date":incident_date(), "incident_location":incident_location(), "confidentiality_level":confidentiality(), "status":new_status(), "notes":notes()});
+                                busy.set(true);
+                                notice.set(None);
+                                spawn(async move {
+                                    match submit_private_patient(&csrf, body).await {
+                                        Ok(result) => { notice.set(Some((true, result.message))); record_query.set(String::new()); selected_record.set(None); case_type.set(String::new()); incident_date.set(String::new()); incident_location.set(String::new()); notes.set(String::new()); page.set(1); reload.set(reload() + 1); }
+                                        Err(message) => notice.set(Some((false, message))),
+                                    }
+                                    busy.set(false);
+                                });
+                            }, "Simpan Kasus" }
+                        }
+                    }
+                    section { class: "pharmacy-sales-entry",
+                        h2 { "Daftar Kasus Forensic" }
+                        p { class: "content-copy", if value.can_view_all { "Menampilkan kasus sesuai izin lihat semua." } else { "Menampilkan kasus yang Anda input sendiri." } }
+                        if value.cases.is_empty() { p { class: "content-copy", "Tidak ada kasus dalam cakupan akses Anda." } }
+                        else {
+                            div { class: "private-patient-table-wrap",
+                                table { class: "private-patient-table",
+                                    thead { tr { th { "Kode" } th { "Pasien" } th { "Kasus" } th { "Kerahasiaan" } th { "Status" } th { "Aksi" } } }
+                                    tbody {
+                                        for case in value.cases.iter() {
+                                            tr { key: "{case.id}",
+                                                td { strong { "{case.case_code}" } small { "{case.incident_date}" } }
+                                                td { strong { "{case.patient_name}" } small { "{case.linked_record_code.as_deref().or(case.medical_record_no.as_deref()).unwrap_or_default()}" } }
+                                                td { strong { "{case.case_type}" } small { "{case.incident_location}" } }
+                                                td { "{case.confidentiality_level}" }
+                                                td { "{case.status}" }
+                                                td { class: "private-patient-actions",
+                                                    Button { button_type: "button", variant: ButtonVariant::Outline, onclick: { let case_id = case.id; move |_| selected_case_id.set(Some(case_id)) }, "Detail" }
+                                                    if value.can_edit {
+                                                        select { aria_label: "Perbarui status kasus {case.case_code}", value: "{case.status}", disabled: busy(), onchange: {
+                                                            let case_id = case.id;
+                                                            let csrf = status_csrf.clone();
+                                                            move |event| {
+                                                                let status = event.value();
+                                                                let body = serde_json::json!({"action":"update_case_status", "case_id":case_id, "status":status});
+                                                                let csrf = csrf.clone();
+                                                                busy.set(true);
+                                                                spawn(async move {
+                                                                    match submit_private_patient(&csrf, body).await {
+                                                                        Ok(result) => { notice.set(Some((true, result.message))); reload.set(reload() + 1); }
+                                                                        Err(message) => notice.set(Some((false, message))),
+                                                                    }
+                                                                    busy.set(false);
+                                                                });
+                                                            }
+                                                        },
+                                                            option { value: "draft", "Draft" } option { value: "active", "Active" } option { value: "closed", "Closed" } option { value: "archived", "Archived" }
+                                                        }
+                                                    }
+                                                    if value.can_delete {
+                                                        Button { button_type: "button", variant: ButtonVariant::Destructive, disabled: busy(), onclick: { let case = case.clone(); move |_| revoke_target.set(Some(case.clone())) }, "Hapus" }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        div { class: "private-patient-pagination",
+                            Button { button_type: "button", variant: ButtonVariant::Outline, disabled: busy() || page() <= 1, onclick: move |_| page.set((page() - 1).max(1)), "Sebelumnya" }
+                            span { "Halaman {value.page}" }
+                            Button { button_type: "button", variant: ButtonVariant::Outline, disabled: busy() || value.summary.total <= page() * value.per_page, onclick: move |_| page.set(page() + 1), "Berikutnya" }
+                        }
+                    }
+                    if let Some(Some(Ok(detail))) = detail.read().as_ref() {
+                        div { class: "consumer-identity-overlay", role: "dialog", "aria-modal": "true",
+                            section { class: "consumer-identity-modal inbox-modal",
+                                header { class: "content-header",
+                                    div { p { class: "login-eyebrow", "FORENSIC • DETAIL" } h2 { "{detail.case.case_code}" } p { class: "content-copy", "Detail kasus hanya tersedia sesuai cakupan akses." } }
+                                    Button { button_type: "button", variant: ButtonVariant::Outline, onclick: move |_| selected_case_id.set(None), "Tutup" }
+                                }
+                                div { class: "private-patient-detail-grid",
+                                    DashboardValue { label: "Nama Pasien", value: detail.case.patient_name.clone() }
+                                    DashboardValue { label: "Rekam Medis", value: detail.case.linked_record_code.clone().or(detail.case.medical_record_no.clone()).unwrap_or_else(|| "-".to_owned()) }
+                                    DashboardValue { label: "Citizen ID", value: detail.case.linked_record_citizen_id.clone().unwrap_or_else(|| "-".to_owned()) }
+                                    DashboardValue { label: "Jenis Kasus", value: detail.case.case_type.clone() }
+                                    DashboardValue { label: "Tanggal Kejadian", value: detail.case.incident_date.clone() }
+                                    DashboardValue { label: "Lokasi", value: detail.case.incident_location.clone() }
+                                    DashboardValue { label: "Kerahasiaan", value: detail.case.confidentiality_level.clone() }
+                                    DashboardValue { label: "Status", value: detail.case.status.clone() }
+                                    DashboardValue { label: "Nama Rekam Medis", value: detail.case.linked_record_name.clone().unwrap_or_else(|| "-".to_owned()) }
+                                    DashboardValue { label: "Dibuat oleh", value: detail.case.created_by_name.clone() }
+                                    DashboardValue { label: "Waktu input", value: detail.case.created_at.clone() }
+                                }
+                                section { class: "pharmacy-sales-entry",
+                                    h3 { "Catatan" }
+                                    p { class: "private-patient-notes", "{detail.case.notes.as_deref().filter(|text| !text.trim().is_empty()).unwrap_or_default()}" }
+                                }
+                                if detail.can_view_history {
+                                    section { class: "pharmacy-sales-entry",
+                                        h3 { "History / Log Aktivitas" }
+                                        if detail.history.is_empty() { p { class: "content-copy", "Belum ada aktivitas tercatat." } }
+                                        else { ul { class: "private-patient-history", for log in detail.history.iter() { li { strong { "{log.action}" } " oleh {log.actor_name_snapshot.as_deref().unwrap_or_default()} • {log.created_at}" if let Some(text) = log.notes.as_deref() { p { "{text}" } } } } } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if let Some(Some(Err(message))) = detail.read().as_ref() {
+                    div { class: "consumer-identity-overlay", role: "dialog", "aria-modal": "true",
+                        section { class: "consumer-identity-modal",
+                            p { class: "notice notice--error", role: "alert", "{message}" }
+                            Button { button_type: "button", variant: ButtonVariant::Outline, onclick: move |_| selected_case_id.set(None), "Tutup" }
+                        }
+                    }
+                }
+                if let Some(target) = revoke_target.read().as_ref() {
+                    div { class: "consumer-identity-overlay", role: "alertdialog", "aria-modal": "true",
+                        section { class: "consumer-identity-modal",
+                            h2 { "Hapus kasus {target.case_code}?" }
+                            p { class: "content-copy", "Kasus beserta tautan visum terkait akan dihapus permanen." }
+                            div { class: "inbox-page-actions",
+                                Button { button_type: "button", variant: ButtonVariant::Destructive, disabled: busy() || csrf.is_empty(), onclick: {
+                                    let case_id = target.id;
+                                    let csrf = delete_csrf.clone();
+                                    move |_| {
+                                        let csrf = csrf.clone();
+                                        let body = serde_json::json!({"action":"delete_private_patient", "case_id":case_id});
+                                        busy.set(true);
+                                        spawn(async move {
+                                            match submit_private_patient(&csrf, body).await {
+                                                Ok(result) => { notice.set(Some((true, result.message))); revoke_target.set(None); page.set(1); reload.set(reload() + 1); }
+                                                Err(message) => notice.set(Some((false, message))),
+                                            }
+                                            busy.set(false);
+                                        });
+                                    }
+                                }, "Konfirmasi hapus" }
+                                Button { button_type: "button", variant: ButtonVariant::Outline, disabled: busy(), onclick: move |_| revoke_target.set(None), "Batal" }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 #[derive(Clone, Deserialize, PartialEq)]

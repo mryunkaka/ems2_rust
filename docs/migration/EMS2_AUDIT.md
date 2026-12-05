@@ -5,7 +5,7 @@
 Source: `/mnt/data/projects/workspace/ems2`
 
 Target: this repository, Laravel for Rust `0.2.0` (Cargo.lock pins resolved dependencies).
-Source entrypoint inventory: 356 PHP files in the application tree, excluding vendor, node_modules, storage, logs, and upload data. The source uses PHP file-based entrypoints rather than a Laravel `routes/` and `app/` tree. Target has partial implementations for authentication/session basics, the Programmer Roxwood invariant, the Medical Center monitor and pull flow, and selected framework support. Recounting the 356 feature-matrix status cells by their final status field on 2026-12-05 yields 261 pending, 60 partial, 33 implemented, and 2 synthetic behavior verified; the target is not feature-complete or production-ready.
+Source entrypoint inventory: 356 PHP files in the application tree, excluding vendor, node_modules, storage, logs, and upload data. The source uses PHP file-based entrypoints rather than a Laravel `routes/` and `app/` tree. Target has partial implementations for authentication/session basics, the Programmer Roxwood invariant, the Medical Center monitor and pull flow, and selected framework support. Recounting the 356 feature-matrix status cells by their final status field on 2026-12-05 yields 259 pending, 62 partial, 33 implemented, and 2 synthetic behavior verified; the target is not feature-complete or production-ready.
 
 ## Feature inventory and parity status
 
@@ -46,6 +46,14 @@ The legacy grant-management flow now has authenticated Rust endpoints for listin
 A Dioxus page is available at `/forensic/access` and the legacy management URL. It provides active-user autocomplete, all 21 grant toggles, editing, explicit revoke confirmation, refresh, and manager-only dashboard navigation. It uses the project's Rust `Button` component and Rust UI assets. The API and UI use the existing grant migration from the prior slice.
 
 The synthetic MySQL HTTP test passed for Executive, Forensic Head Manager, Vice Director, and Programmer authorization plus denied Staff, cross-site CSRF rejection, legacy form POST, JSON save/update/revoke, empty-permission rejection, persisted grantor snapshot, and replacement clearing old flags. Rust backend checks and Dioxus wasm checks/tests passed. A graphical browser session was unavailable in this environment, so visual interaction QA remains pending. Other forensic record CRUD, patient/visum/archive-specific effective permission enforcement, and forensic audit-log writes are still pending. No production database or DNS was accessed.
+
+## Data Pasien Private slice (2026-12-05)
+
+The Rust/Dioxus page now supports scoped case totals and pagination, private-medical-record autocomplete, case creation, detail, status updates, and confirmed deletion. Create snapshots patient fields only from a `forensic_private` medical record. Every list, detail, update, and delete query enforces `patients_view_all` or the caller's `created_by` ownership; create/edit/delete permissions imply own-row visibility. Activity history is returned only to native Forensic access. This also closes a source-page issue where own-only grants could see every patient's case list. Responses are private no-store, and mutation plus corresponding activity log write share a database transaction.
+
+Forward-only migration `2026_12_05_000004_create_forensic_case_tables` creates the private-patient, visum, and archive tables with legacy columns, indexes, and relationship delete rules. It adds user foreign keys when the legacy `user_rh` table is present, and remains applicable to blank application schemas where that legacy table has not yet been installed. The migration ran on isolated empty and legacy-shaped MySQL 8.0.46 databases; the legacy-shaped fixture produced all 10 expected forensic foreign keys.
+
+Synthetic MySQL HTTP tests passed for native and own-only scope, detail/history visibility, unauthenticated and unauthorized requests, rejecting standard records and invalid dates, create snapshots, status/audit writes, and delete/audit behavior. Rust and Dioxus checks are continuing. Remaining forensic work includes editing non-status case fields, visum and archive workflows, broader browser QA, and full staging data compatibility. No production database or DNS was accessed.
 
 ## Rust-only target source scan
 

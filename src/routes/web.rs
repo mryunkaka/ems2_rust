@@ -5,10 +5,10 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     account_pin, account_profile, activity_feed, ai_queue_status, ai_queue_submit, ai_queue_work, ai_usage_monitoring,
     attendance_report, auth, birthday_notices, consumer_import, consumer_name_corrections, consumer_sales,
-    cooperation_member_status, deployment_status, document_search, forensic_access, frontend, heartbeat, inbox,
-    leave_requests, medical_center_pulls, medical_service_preview, pharmacy_manual_sales, pharmacy_quiz,
-    pharmacy_sales, private_medical_search, profile_documents, push_subscriptions, registration, search_dpjp,
-    search_medic, search_user_rh, secure_files, surat_code, training_availability,
+    cooperation_member_status, deployment_status, document_search, forensic_access, forensic_private_patients,
+    frontend, heartbeat, inbox, leave_requests, medical_center_pulls, medical_service_preview, pharmacy_manual_sales,
+    pharmacy_quiz, pharmacy_sales, private_medical_search, profile_documents, push_subscriptions, registration,
+    search_dpjp, search_medic, search_user_rh, secure_files, surat_code, training_availability,
 };
 
 pub fn routes(route: &mut Router) {
@@ -44,6 +44,15 @@ pub fn routes(route: &mut Router) {
         .get(
             "/dashboard/forensic_private_access_manage.php",
             frontend::forensic_access_page,
+        )
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/forensic/private-patients", frontend::forensic_private_patients_page)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get(
+            "/dashboard/forensic_private_patients.php",
+            frontend::forensic_private_patients_page,
         )
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
@@ -252,6 +261,19 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .post("/dashboard/forensic_private_access_action.php", forensic_access::store)
+        .middleware(PreventRequestForgery::new())
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/api/ui/forensic-private-patients", forensic_private_patients::index)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get(
+            "/api/ui/forensic-private-patients/{case_id}",
+            forensic_private_patients::show,
+        )
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post("/api/ui/forensic-private-patients", forensic_private_patients::store)
         .middleware(PreventRequestForgery::new())
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route.get("/ajax/document_search.php", document_search::search);
