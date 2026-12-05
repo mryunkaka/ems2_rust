@@ -89,6 +89,27 @@ pub fn can_access_pharmacy_recap(position: Option<&str>) -> bool {
     !normalized.is_empty() && !matches!(normalized.as_str(), "trainee" | "training")
 }
 
+/// Mirrors the manual transaction entry grant on `dashboard/konsumen.php`.
+pub fn can_enter_manual_pharmacy(division: Option<&str>) -> bool {
+    let division = division
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
+    matches!(
+        division.as_str(),
+        "executive"
+            | "devisi executive"
+            | "divisi executive"
+            | "division executive"
+            | "general affair"
+            | "devisi general affair"
+            | "divisi general affair"
+            | "division general affair"
+    )
+}
+
 /// Mirrors ems_require_division_access(['Human Resource']) including the
 /// cross-division grants and Programmer Roxwood bypass in the legacy helper.
 pub fn can_view_hr_history(full_name: Option<&str>, division: Option<&str>) -> bool {
@@ -150,8 +171,9 @@ pub fn can_approve_cuti_resign(role: Option<&str>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        can_access_medical_affair, can_access_pharmacy_recap, can_approve_cuti_resign, can_view_hr_history,
-        can_view_medical_center_monitor, is_programmer_roxwood, programmer_has_full_dashboard_access,
+        can_access_medical_affair, can_access_pharmacy_recap, can_approve_cuti_resign, can_enter_manual_pharmacy,
+        can_view_hr_history, can_view_medical_center_monitor, is_programmer_roxwood,
+        programmer_has_full_dashboard_access,
     };
 
     #[test]
@@ -160,6 +182,21 @@ mod tests {
         assert!(!can_access_pharmacy_recap(Some(" training ")));
         assert!(can_access_pharmacy_recap(Some("Medic")));
         assert!(!can_access_pharmacy_recap(None));
+    }
+
+    #[test]
+    fn manual_pharmacy_entry_is_limited_to_legacy_divisions() {
+        for division in [
+            "Executive",
+            "Divisi Executive",
+            "General Affair",
+            "Devisi General Affair",
+        ] {
+            assert!(can_enter_manual_pharmacy(Some(division)), "{division}");
+        }
+        assert!(!can_enter_manual_pharmacy(Some("Medical Affair")));
+        assert!(!can_enter_manual_pharmacy(Some("Medis")));
+        assert!(!can_enter_manual_pharmacy(None));
     }
 
     #[test]
