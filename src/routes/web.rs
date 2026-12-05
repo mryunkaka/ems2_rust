@@ -7,9 +7,9 @@ use crate::http::handlers::{
     attendance_report, auth, birthday_notices, consumer_import, consumer_name_corrections, consumer_sales,
     cooperation_member_status, deployment_status, document_search, forensic_access, forensic_archive,
     forensic_private_patients, forensic_visum, frontend, heartbeat, inbox, leave_requests, medical_center_pulls,
-    medical_service_preview, pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales, private_medical_search,
-    profile_documents, push_subscriptions, registration, salary, search_dpjp, search_medic, search_user_rh,
-    secure_files, surat_code, training_availability,
+    medical_records, medical_service_preview, pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales,
+    private_medical_search, profile_documents, push_subscriptions, registration, salary, search_dpjp, search_medic,
+    search_user_rh, secure_files, surat_code, training_availability,
 };
 
 pub fn routes(route: &mut Router) {
@@ -138,10 +138,22 @@ pub fn routes(route: &mut Router) {
         .get("/medical-services/preview", frontend::medical_service_preview_page)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
+        .get("/medical-records", frontend::medical_service_preview_page)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get(
+            "/dashboard/rekam_medis_list.php",
+            frontend::medical_service_preview_page,
+        )
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
         .get("/dashboard/ems_services.php", frontend::medical_service_preview_page)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/api/ui/medical-services", medical_service_preview::summary)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/api/ui/medical-records", medical_records::index)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/hr/leave-requests", leave_requests::page)

@@ -1350,3 +1350,96 @@ body {
     .salary-payment-dialog { padding: 16px; }
     .salary-payment-actions { flex-direction: column-reverse; }
 }
+
+.medical-records-page .content-card {
+    width: min(100%, 1120px);
+}
+
+.medical-records-filters {
+    display: grid;
+    grid-template-columns: minmax(180px, 0.8fr) minmax(240px, 1.5fr) repeat(2, minmax(150px, 0.7fr)) auto;
+    align-items: end;
+    gap: 12px;
+    margin: 24px 0 18px;
+}
+
+.medical-records-filters select,
+.medical-records-filters input {
+    width: 100%;
+    min-height: 42px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 9px 11px;
+    color: #0f172a;
+    background: white;
+}
+
+.medical-records-list {
+    display: grid;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.medical-record-card {
+    min-width: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 16px;
+    background: #fff;
+}
+
+.medical-record-card__heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.medical-record-card__heading h2 {
+    overflow-wrap: anywhere;
+}
+
+.medical-record-card__meta,
+.medical-record-date,
+.medical-record-card__permission {
+    margin: 8px 0 0;
+    color: #475569;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.medical-record-card__permission {
+    color: #9a3412;
+    font-weight: 600;
+}
+
+.medical-records-empty {
+    padding: 28px 12px;
+    color: #64748b;
+    text-align: center;
+}
+
+.medical-records-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 20px;
+}
+
+@media (max-width: 820px) {
+    .medical-records-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 520px) {
+    .medical-records-filters {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .medical-record-card__heading {
+        flex-direction: column;
+    }
+}

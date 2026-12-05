@@ -1,18 +1,12 @@
 use laravel::prelude::*;
 use serde::Serialize;
 
-use crate::http::handlers::secure_files::{native_forensic_access, normalize_division};
+use crate::http::handlers::medical_records;
 use crate::models::User;
 
 #[laravel::query]
 pub struct PrivateMedicalSearchQuery {
     q: Option<String>,
-}
-
-#[derive(laravel::db::FromRow)]
-struct PrivateSearchGrant {
-    can_view_all: i64,
-    can_create: i64,
 }
 
 #[derive(laravel::db::FromRow, Serialize)]
@@ -28,28 +22,17 @@ pub async fn search(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<PrivateMedicalSearchQuery>,
 ) -> Response {
-    let division = normalize_division(user.division.as_deref().unwrap_or_default());
-    let can_view_all = if native_forensic_access(&user, &division) {
-        true
-    } else {
-        let grant: Option<PrivateSearchGrant> = match laravel::db::query!("SELECT can_view_all, can_create FROM forensic_private_access_grants WHERE medic_user_id = {user.id} LIMIT 1")
-            .select_one_as()
-            .await
-        {
-            Ok(grant) => grant,
-            Err(_) => {
-                tracing::error!("forensic private search permission query failed");
-                return search_failed();
-            }
-        };
-        let Some(grant) = grant else {
-            return permission_denied();
-        };
-        if grant.can_create == 0 {
-            return permission_denied();
+    let (can_view_all, can_view_own, _, _) = match medical_records::private_permissions(&user).await {
+        Ok(Some(permissions)) => permissions,
+        Ok(None) => return permission_denied(),
+        Err(_) => {
+            tracing::error!("forensic private search permission query failed");
+            return search_failed();
         }
-        grant.can_view_all != 0
     };
+    if !can_view_all && !can_view_own {
+        return permission_denied();
+    }
 
     let search = query.q.unwrap_or_default().trim().to_owned();
     if search.len() < 2 {

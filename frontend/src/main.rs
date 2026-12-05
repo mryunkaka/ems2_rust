@@ -97,6 +97,7 @@ fn App() -> Element {
             rsx! { MedicalCenterMonitorPage {} }
         }
         "/medical-services/preview" => rsx! { MedicalServicePreviewPage {} },
+        "/medical-records" | "/dashboard/rekam_medis_list.php" => rsx! { MedicalRecordsPage {} },
         "/dashboard/gaji.php" | "/salary/recap" => rsx! { SalaryRecapPage {} },
         "/hr/leave-requests" | "/dashboard/pengajuan_cuti_resign.php" => rsx! { LeaveRequestsPage {} },
         "/hr/leave-tracking" | "/dashboard/tracking_cuti_resign.php" => rsx! { LeaveTrackingPage {} },
@@ -418,7 +419,13 @@ struct SalaryGenerationResult {
     salary_rows_created: u64,
 }
 
-async fn pay_salary(csrf: &str, salary_id: i64, method: &str, payee_id: Option<i64>, unit: &str) -> Result<String, String> {
+async fn pay_salary(
+    csrf: &str,
+    salary_id: i64,
+    method: &str,
+    payee_id: Option<i64>,
+    unit: &str,
+) -> Result<String, String> {
     let payload = serde_json::json!({
         "salary_id": salary_id,
         "pay_method": method,
@@ -534,6 +541,36 @@ struct MedicalServiceCreateInput {
 
 #[derive(Clone, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+struct MedicalRecordListResponse {
+    success: bool,
+    items: Vec<MedicalRecordListItem>,
+    total: i64,
+    page: i64,
+    per_page: i64,
+    migration_missing: bool,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct MedicalRecordListItem {
+    id: i64,
+    record_code: Option<String>,
+    patient_name: String,
+    patient_occupation: Option<String>,
+    patient_dob: Option<String>,
+    patient_gender: Option<String>,
+    jenis_operasi: Option<String>,
+    operasi_type: Option<String>,
+    doctor_name: Option<String>,
+    assistant_name: Option<String>,
+    created_at: String,
+    source_provider: Option<String>,
+    can_edit: bool,
+    can_delete: bool,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 struct MedicalServiceSummaryResponse {
     range: String,
     from: String,
@@ -641,10 +678,7 @@ async fn store_medical_service(
     Ok(result)
 }
 
-async fn delete_medical_services(
-    csrf_token: &str,
-    ids: &[i64],
-) -> Result<MedicalServiceDeleteResponse, String> {
+async fn delete_medical_services(csrf_token: &str, ids: &[i64]) -> Result<MedicalServiceDeleteResponse, String> {
     let request = Request::post("/api/medical-services/delete")
         .header("X-CSRF-TOKEN", csrf_token)
         .json(&serde_json::json!({"ids": ids}))
@@ -2776,7 +2810,7 @@ fn SalaryRecapPage() -> Element {
                 }
             }
             }
-        },
+        }
     }
 }
 
@@ -5768,6 +5802,171 @@ struct MonitorRun {
     records_skipped: u32,
     started_at: Option<String>,
     finished_at: Option<String>,
+}
+
+async fn load_medical_record_list(path: &str) -> Result<MedicalRecordListResponse, String> {
+    let response = Request::get(path)
+        .send()
+        .await
+        .map_err(|_| "Daftar rekam medis belum dapat dimuat.".to_owned())?;
+    let status = response.status();
+    let data = response
+        .json::<MedicalRecordListResponse>()
+        .await
+        .map_err(|_| "Daftar rekam medis belum dapat dimuat.".to_owned())?;
+    if status >= 400 || !data.success {
+        return Err("Daftar rekam medis tidak dapat diakses.".to_owned());
+    }
+    Ok(data)
+}
+
+#[component]
+fn MedicalRecordsPage() -> Element {
+    let mut mode = use_signal(|| "standard".to_owned());
+    let mut search = use_signal(String::new);
+    let mut date_from = use_signal(String::new);
+    let mut date_to = use_signal(String::new);
+    let mut page = use_signal(|| 1_i64);
+    let mut revision = use_signal(|| 0_u64);
+    let data = use_resource(move || {
+        let mode = mode.read().clone();
+        let search = search.read().trim().to_owned();
+        let date_from = date_from.read().clone();
+        let date_to = date_to.read().clone();
+        let page = page();
+        revision();
+        let path = format!(
+            "/api/ui/medical-records?mode={mode}&search={}&date_from={date_from}&date_to={date_to}&page={page}",
+            encode_query_component(&search)
+        );
+        async move { load_medical_record_list(&path).await }
+    });
+    let result = data.read().as_ref().cloned();
+    let items = result.as_ref().and_then(|value| value.as_ref().ok());
+    let error = result.as_ref().and_then(|value| value.as_ref().err());
+    let page_count = items
+        .map(|value| {
+            let per_page = value.per_page.max(1);
+            (value.total.max(0) + per_page - 1) / per_page
+        })
+        .unwrap_or(0);
+
+    rsx! {
+        document::Title { "Rekam medis | EMS2" }
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page medical-records-page",
+            section { class: "content-card",
+                header { class: "content-header",
+                    div {
+                        h1 { "Rekam medis" }
+                        p { class: "content-copy", "Data pasien hanya ditampilkan setelah server memeriksa sesi, mode rekam medis, dan izin baris." }
+                    }
+                }
+                div { class: "medical-records-filters",
+                    label { class: "field", "Ruang data"
+                        select {
+                            value: "{mode}",
+                            onchange: move |event| { mode.set(event.value()); page.set(1); },
+                            option { value: "standard", "Rekam medis standar" }
+                            option { value: "forensic_private", "Rekam medis private" }
+                        }
+                    }
+                    label { class: "field", "Cari pasien, nomor rekam medis, tindakan, dokter atau asisten"
+                        input {
+                            value: "{search}",
+                            placeholder: "Masukkan kata kunci",
+                            oninput: move |event| search.set(event.value()),
+                            onkeydown: move |event| if event.key() == Key::Enter { page.set(1); revision += 1; },
+                        }
+                    }
+                    label { class: "field", "Dari tanggal"
+                        input { r#type: "date", value: "{date_from}", onchange: move |event| date_from.set(event.value()), }
+                    }
+                    label { class: "field", "Sampai tanggal"
+                        input { r#type: "date", value: "{date_to}", onchange: move |event| date_to.set(event.value()), }
+                    }
+                    Button {
+                        variant: ButtonVariant::Default,
+                        onclick: move |_| { page.set(1); revision += 1; },
+                        "Terapkan filter"
+                    }
+                }
+                if let Some(message) = error {
+                    p { class: "notice notice--error", role: "alert", "{message}" }
+                } else if let Some(data) = items {
+                    if data.migration_missing {
+                        p { class: "notice notice--warning", role: "status", "Kolom scope private belum tersedia pada database ini. Data private disembunyikan." }
+                    }
+                    p { class: "content-copy", "{data.total} rekam medis · Halaman {data.page} dari {page_count.max(1)}" }
+                    if data.items.is_empty() {
+                        p { class: "medical-records-empty", "Tidak ada rekam medis pada filter ini." }
+                    } else {
+                        div { class: "medical-records-list",
+                            for record in &data.items {
+                                MedicalRecordCard { key: "{record.id}", record: record.clone(), private_mode: mode() == "forensic_private" }
+                            }
+                        }
+                        nav { class: "medical-records-pagination", "aria-label": "Halaman daftar rekam medis",
+                            Button {
+                                variant: ButtonVariant::Outline,
+                                disabled: page() <= 1,
+                                onclick: move |_| { page -= 1; revision += 1; },
+                                "Sebelumnya"
+                            }
+                            span { "Halaman {page}" }
+                            Button {
+                                variant: ButtonVariant::Outline,
+                                disabled: page() >= page_count,
+                                onclick: move |_| { page += 1; revision += 1; },
+                                "Berikutnya"
+                            }
+                        }
+                    }
+                } else {
+                    p { class: "content-copy", role: "status", "Memuat rekam medis…" }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn MedicalRecordCard(record: MedicalRecordListItem, private_mode: bool) -> Element {
+    let record_code = record.record_code.as_deref().unwrap_or("Nomor belum tersedia");
+    let occupation = record
+        .patient_occupation
+        .as_deref()
+        .unwrap_or("Pekerjaan belum dicatat");
+    let doctor = record.doctor_name.as_deref().unwrap_or("Belum dicatat");
+    let operation = record.jenis_operasi.as_deref().unwrap_or("-");
+    rsx! {
+        article { class: "medical-record-card",
+            div { class: "medical-record-card__heading",
+                div {
+                    h2 { "{record.patient_name}" }
+                    p { class: "content-copy", "{record_code}" }
+                }
+                span { class: "medical-record-date", "{record.created_at}" }
+            }
+            p { class: "medical-record-card__meta",
+                "{occupation}"
+                if let Some(dob) = &record.patient_dob { " · Lahir {dob}" }
+                if let Some(gender) = &record.patient_gender { " · {gender}" }
+            }
+            p { class: "medical-record-card__meta",
+                "Dokter: {doctor}"
+                if let Some(assistant) = &record.assistant_name { " · Asisten: {assistant}" }
+            }
+            p { class: "medical-record-card__meta",
+                "Operasi: {operation}"
+                if let Some(level) = &record.operasi_type { " · {level}" }
+                if let Some(provider) = &record.source_provider { " · Sumber: {provider}" }
+            }
+            if !record.can_edit && !record.can_delete && private_mode {
+                p { class: "medical-record-card__permission", "Akses baca saja" }
+            }
+        }
+    }
 }
 
 #[component]
