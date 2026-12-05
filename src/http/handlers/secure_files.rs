@@ -44,11 +44,34 @@ pub async fn show(
         return Ok(laravel::abort(400).into_response());
     };
     let relative = path.trim_start_matches('/');
-    if !relative.starts_with("storage/")
-        || Path::new(relative)
-            .components()
-            .any(|component| !matches!(component, Component::Normal(_)))
+    if relative.is_empty() || !relative.starts_with("storage/") {
+        return Ok(laravel::abort(400).into_response());
+    }
+    if Path::new(relative)
+        .components()
+        .any(|component| !matches!(component, Component::Normal(_)))
     {
+        return Ok(laravel::abort(403).into_response());
+    }
+
+    // Match the legacy endpoint's path-resolution order: missing files return 404,
+    // while existing files outside storage (including symlink escapes) return 403.
+    let base_path = std::env::var_os("APP_BASE_PATH")
+        .map(PathBuf::from)
+        .or_else(|| std::env::current_dir().ok());
+    let Some(base_path) = base_path else {
+        return Ok(laravel::abort(404).into_response());
+    };
+    let Ok(storage_root) = base_path.join("storage").canonicalize() else {
+        return Ok(laravel::abort(404).into_response());
+    };
+    let Ok(file_path) = base_path.join(relative).canonicalize() else {
+        return Ok(laravel::abort(404).into_response());
+    };
+    if !file_path.is_file() {
+        return Ok(laravel::abort(404).into_response());
+    }
+    if !file_path.starts_with(&storage_root) {
         return Ok(laravel::abort(403).into_response());
     }
 
@@ -137,23 +160,12 @@ pub async fn show(
         return Ok(laravel::abort(403).into_response());
     }
 
-    let base_path = std::env::var_os("APP_BASE_PATH")
-        .map(PathBuf::from)
-        .or_else(|| std::env::current_dir().ok());
-    let Some(base_path) = base_path else {
-        return Ok(laravel::abort(404).into_response());
-    };
-    let Ok(storage_root) = base_path.join("storage").canonicalize() else {
-        return Ok(laravel::abort(404).into_response());
-    };
-    let Ok(file_path) = base_path.join(relative).canonicalize() else {
-        return Ok(laravel::abort(404).into_response());
-    };
-    if !file_path.starts_with(&storage_root) || !file_path.is_file() {
-        return Ok(laravel::abort(403).into_response());
-    }
-
+    let file_name = file_path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
     Ok(File::new(file_path.to_string_lossy().into_owned())
+        .name(file_name)
         .into_response()
         .with_header("cache-control", "private, no-store, max-age=0, must-revalidate")
         .with_header("pragma", "no-cache")

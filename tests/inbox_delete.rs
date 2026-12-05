@@ -123,6 +123,7 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     let outside_file_path = format!("/tmp/ems2-secure-file-outside-{}.txt", std::process::id());
     let symlink_relative_path = format!("storage/letters/synthetic-escape-{}.txt", std::process::id());
     let reimbursement_path = format!("storage/reimbursements/synthetic-{}.txt", std::process::id());
+    let unlinked_reimbursement_path = format!("storage/reimbursements/unlinked-{}.txt", std::process::id());
     let applicant_path = format!("storage/applicants/synthetic-{}.txt", std::process::id());
     let document_path = format!("storage/documents/synthetic-{}.txt", std::process::id());
     let anniversary_path = format!(
@@ -181,10 +182,15 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     fs::write(&outside_file_path, "synthetic outside storage")?;
     symlink(&outside_file_path, &symlink_relative_path)?;
     fs::write(&reimbursement_path, "synthetic reimbursement")?;
+    fs::write(&unlinked_reimbursement_path, "synthetic unlinked reimbursement")?;
     fs::write(&applicant_path, "synthetic application")?;
     fs::write(&document_path, "synthetic library document")?;
     fs::write(&anniversary_path, "synthetic anniversary")?;
     fs::write(&file_record_path, "synthetic secretary file")?;
+    fs::write(
+        "storage/secretary/file_records/other-division.txt",
+        "synthetic restricted secretary file",
+    )?;
     fs::write(&visit_agenda_path, "synthetic visit agenda")?;
     fs::write(&coordination_path, "synthetic internal coordination")?;
     fs::write(&confidential_letter_path, "synthetic confidential letter")?;
@@ -346,6 +352,16 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         Some("private, no-store, max-age=0, must-revalidate")
     );
     assert_eq!(secure_file.header("x-content-type-options"), Some("nosniff"));
+    assert!(
+        secure_file
+            .header("content-disposition")
+            .is_some_and(|value| value.starts_with("inline; filename=\"synthetic-inbox-"))
+    );
+    assert!(
+        secure_file
+            .header("content-type")
+            .is_some_and(|value| value.starts_with("text/plain"))
+    );
     app.get(format!("/ajax/secure_file.php?path={encoded_path}"))
         .acting_as(&user(43, "Executive"))
         .await
@@ -356,6 +372,26 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         .assert_status(403);
     let encoded_symlink = url::form_urlencoded::byte_serialize(symlink_relative_path.as_bytes()).collect::<String>();
     app.get(format!("/ajax/secure_file.php?path={encoded_symlink}"))
+        .acting_as(&user(42, "Medical"))
+        .await
+        .assert_status(403);
+    app.get("/ajax/secure_file.php?path=")
+        .acting_as(&user(42, "Medical"))
+        .await
+        .assert_status(400);
+    app.get("/ajax/secure_file.php?path=not-storage%2Ffile.txt")
+        .acting_as(&user(42, "Medical"))
+        .await
+        .assert_status(400);
+    let missing_path = format!("storage/letters/missing-{}.txt", std::process::id());
+    let encoded_missing = url::form_urlencoded::byte_serialize(missing_path.as_bytes()).collect::<String>();
+    app.get(format!("/ajax/secure_file.php?path={encoded_missing}"))
+        .acting_as(&user(42, "Medical"))
+        .await
+        .assert_status(404);
+    let encoded_unlinked =
+        url::form_urlencoded::byte_serialize(unlinked_reimbursement_path.as_bytes()).collect::<String>();
+    app.get(format!("/ajax/secure_file.php?path={encoded_unlinked}"))
         .acting_as(&user(42, "Medical"))
         .await
         .assert_status(403);
@@ -405,7 +441,7 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     app.get("/ajax/secure_file.php?path=storage%2Fwork_anniversary%2F42_26.png")
         .acting_as(&user(42, "Medical"))
         .await
-        .assert_status(403);
+        .assert_status(404);
 
     for (path, expected) in [
         (&file_record_path, "synthetic secretary file"),
