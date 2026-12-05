@@ -57,6 +57,9 @@ pub fn routes(route: &mut Router) {
         .post("/account/profile", account_profile::update)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
+        .get("/actions/get_inbox.php", inbox::index)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
         .post("/actions/delete_inbox.php", inbox::delete)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route

@@ -66,6 +66,43 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     app: Application,
 ) -> laravel::Result<()> {
     create_tables().await?;
+    laravel::db::query!("INSERT INTO user_inbox (id, user_id, title, message, type, is_read, created_at) VALUES (102, 42, 'Synthetic old system', 'Fixture', 'system', 0, DATE_SUB(NOW(), INTERVAL 29 DAY)), (103, 42, 'Synthetic protected notice', 'Fixture', 'disciplinary_case', 0, DATE_SUB(NOW(), INTERVAL 29 DAY))")
+        .insert().await?;
+
+    let listing = app
+        .get("/actions/get_inbox.php")
+        .acting_as(&user(42, "Medical"))
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(listing["unread"], 1);
+    assert_eq!(listing["items"].as_array().unwrap().len(), 2);
+    let listed_ids: Vec<i64> = listing["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["item_id"].as_i64().unwrap())
+        .collect();
+    assert!(listed_ids.contains(&100));
+    assert!(listed_ids.contains(&103), "protected disciplinary notice is retained");
+    let personal_item = listing["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["item_id"] == 100)
+        .unwrap();
+    assert_eq!(personal_item["source_type"], "user_inbox");
+    assert_eq!(personal_item["badge"], "SYSTEM");
+    let expired_count: i64 = laravel::db::query!("SELECT COUNT(*) AS total FROM user_inbox WHERE id = 102")
+        .scalar()
+        .await?
+        .unwrap_or_default();
+    let protected_read: i64 = laravel::db::query!("SELECT is_read FROM user_inbox WHERE id = 103")
+        .scalar()
+        .await?
+        .unwrap_or_default();
+    assert_eq!(expired_count, 0, "ordinary notifications older than 28 days are purged");
+    assert_eq!(protected_read, 1, "notifications older than 14 days become read");
 
     let read_personal = app
         .post("/actions/read_inbox.php")

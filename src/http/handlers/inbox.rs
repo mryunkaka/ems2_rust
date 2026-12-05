@@ -5,6 +5,46 @@ use serde::Serialize;
 
 use crate::models::User;
 
+#[derive(Serialize)]
+pub struct InboxListResponse {
+    unread: i64,
+    items: Vec<InboxListItem>,
+}
+
+#[derive(Serialize, laravel::db::FromRow)]
+pub struct InboxListItem {
+    id: i64,
+    item_id: i64,
+    source_type: String,
+    title: String,
+    message: String,
+    is_read: i64,
+    created_at: String,
+    created_at_label: String,
+    delete_label: String,
+    badge: String,
+}
+
+pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<InboxListResponse>> {
+    if user.id <= 0 || !table_exists("user_inbox").await? {
+        return Ok(Json(InboxListResponse {
+            unread: 0,
+            items: Vec::new(),
+        }));
+    }
+
+    let user_id = user.id;
+    db::query!("UPDATE user_inbox SET is_read = 1 WHERE user_id = {user_id} AND is_read = 0 AND created_at <= (NOW() - INTERVAL 14 DAY)")
+        .update().await?;
+    db::query!("DELETE FROM user_inbox WHERE user_id = {user_id} AND created_at <= (NOW() - INTERVAL 28 DAY) AND type IS NOT NULL AND type NOT IN ('disciplinary_case', 'disciplinary_reduction', 'disciplinary_warning_letter')")
+        .delete().await?;
+
+    let items: Vec<InboxListItem> = db::query!("SELECT id, id AS item_id, 'user_inbox' AS source_type, title, message, COALESCE(is_read, 0) AS is_read, COALESCE(CAST(created_at AS CHAR), '') AS created_at, COALESCE(DATE_FORMAT(created_at, '%d %b %Y %H:%i WIB'), '') AS created_at_label, 'Hapus' AS delete_label, CASE WHEN LOWER(TRIM(COALESCE(type, 'system'))) = 'birthday_evening' THEN 'ULANG TAHUN' ELSE 'SYSTEM' END AS badge FROM user_inbox WHERE user_id = {user_id} ORDER BY created_at DESC LIMIT 30")
+        .select_as().await?;
+    let unread = items.iter().filter(|item| item.is_read == 0).count() as i64;
+    Ok(Json(InboxListResponse { unread, items }))
+}
+
 #[laravel::input]
 #[validate(authenticated)]
 pub struct DeleteInboxRequest {
