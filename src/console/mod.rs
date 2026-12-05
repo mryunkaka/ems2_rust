@@ -2,6 +2,7 @@ mod ai_queue_birthdays;
 mod ai_queue_medical_audits;
 mod ai_queue_worker;
 mod check_farmasi_online;
+mod cleanup_applicant_files;
 mod cleanup_farmasi;
 mod cleanup_identity_temp;
 mod expire_leave;

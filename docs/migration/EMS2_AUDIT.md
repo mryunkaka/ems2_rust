@@ -5,7 +5,7 @@
 Source: `/mnt/data/projects/workspace/ems2`
 
 Target: this repository, Laravel for Rust `0.2.0` (Cargo.lock pins resolved dependencies).
-Source entrypoint inventory: 356 PHP files in the application tree, excluding vendor, node_modules, storage, logs, and upload data. The source uses PHP file-based entrypoints rather than a Laravel `routes/` and `app/` tree. Target has partial implementations for authentication/session basics, the Programmer Roxwood invariant, the Medical Center monitor and pull flow, and selected framework support. Recounting the 356 feature-matrix status cells on 2026-12-05 yields 284 pending, 41 partial, 29 implemented, and 2 synthetic behavior verified; the target is not feature-complete or production-ready.
+Source entrypoint inventory: 356 PHP files in the application tree, excluding vendor, node_modules, storage, logs, and upload data. The source uses PHP file-based entrypoints rather than a Laravel `routes/` and `app/` tree. Target has partial implementations for authentication/session basics, the Programmer Roxwood invariant, the Medical Center monitor and pull flow, and selected framework support. Recounting the 356 feature-matrix status cells by their final status field on 2026-12-05 yields 270 pending, 51 partial, 33 implemented, and 2 synthetic behavior verified; the target is not feature-complete or production-ready.
 
 ## Feature inventory and parity status
 
@@ -336,3 +336,7 @@ Ported `GET /actions/birthday_notices.php` with the legacy authenticated respons
 ## Full backend test run on isolated MySQL
 
 On 2026-12-05, `cargo test --all-targets --locked --offline -- --test-threads=1` passed 205 tests across 49 test binaries, including all then-available HTTP/MySQL fixtures, on MySQL 8.0.46. Each fixture used its own local synthetic schema, in an ephemeral container bound only to `127.0.0.1` and backed by temporary storage; no source dump or EMS personal/medical data was loaded. Backend Clippy with warnings denied and the Rust-only source-policy test also passed. This suite validates the existing Rust implementation, not feature completeness; the large pending/partial inventory and browser QA gaps still prevent migration sign-off.
+
+## Applicant orphan-file cleanup helper
+
+The source `actions/cleanup_files.php` defines `cleanupOrphanedFiles(PDO $pdo)`. A tracked PHP source search found no call sites, routes, or scheduler entries, so the Rust port is an explicit maintenance command and is not scheduled. `recruitment:cleanup-orphaned-files` defaults to `storage/applicants`; operators may set `EMS2_APPLICANTS_DIR` for a different private upload root. It uses the final underscore-delimited folder component as `medical_applicants.ic_phone`, keeps folders with a matching applicant, and removes only direct regular files with an extension from orphan folders. It rejects symlinked child directories, does not recurse, preserves extensionless files and nested directories, and redacts all paths and identifiers from command output. Unit filesystem tests and the MySQL 8.0.46 synthetic CLI test passed: matching applicant retained, orphan removed, symlink target left untouched, and output contains counts only. This command is destructive and should only be run against the configured private upload directory after verifying the active database and storage root.
