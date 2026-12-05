@@ -90,7 +90,7 @@ pub async fn import_sales(
         return failure("Ukuran file harus di bawah 8 MB.", 413);
     }
     let extension = file.client_extension().unwrap_or_default().to_ascii_lowercase();
-    if !matches!(extension.as_str(), "xlsx" | "xls") || !matches!(file.extension(), Some("xlsx" | "xls")) {
+    if !matches!(extension.as_str(), "xlsx" | "xls") {
         return failure("File harus berupa Excel XLSX atau XLS yang valid.", 415);
     }
 

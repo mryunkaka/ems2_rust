@@ -86,6 +86,16 @@ fn import_manager() -> User {
 }
 
 fn sample_import_xlsx(package_name: &str) -> Vec<u8> {
+    sample_import_xlsx_rows(
+        package_name,
+        &[
+            ("RH-IMPORT-001", "RH-IMPORT-001", "04/12/2026"),
+            ("RH-IMPORT-001", "RH-IMPORT-001", "04/12/2026"),
+        ],
+    )
+}
+
+fn sample_import_xlsx_rows(package_name: &str, rows: &[(&str, &str, &str)]) -> Vec<u8> {
     let mut workbook = rust_xlsxwriter::Workbook::new();
     let sheet = workbook.add_worksheet();
     sheet
@@ -94,14 +104,13 @@ fn sample_import_xlsx(package_name: &str) -> Vec<u8> {
     sheet.write_string(0, 1, "Package Name").unwrap();
     sheet.write_string(0, 2, "Citizen ID (Optional)").unwrap();
     sheet.write_string(0, 3, "Tanggal Transaksi").unwrap();
-    sheet.write_string(1, 0, "RH-IMPORT-001").unwrap();
-    sheet.write_string(1, 1, package_name).unwrap();
-    sheet.write_string(1, 2, "RH-IMPORT-001").unwrap();
-    sheet.write_string(1, 3, "04/12/2026").unwrap();
-    sheet.write_string(2, 0, "RH-IMPORT-001").unwrap();
-    sheet.write_string(2, 1, package_name).unwrap();
-    sheet.write_string(2, 2, "RH-IMPORT-001").unwrap();
-    sheet.write_string(2, 3, "04/12/2026").unwrap();
+    for (index, (consumer, citizen_id, date)) in rows.iter().enumerate() {
+        let row = (index + 1) as u32;
+        sheet.write_string(row, 0, *consumer).unwrap();
+        sheet.write_string(row, 1, package_name).unwrap();
+        sheet.write_string(row, 2, *citizen_id).unwrap();
+        sheet.write_string(row, 3, *date).unwrap();
+    }
     workbook.save_to_buffer().unwrap()
 }
 
@@ -252,6 +261,120 @@ async fn excel_import_is_csrf_protected_unit_scoped_and_skips_duplicate_rows(app
         )
         .await
         .assert_status(419);
+    Ok(())
+}
+
+#[laravel::test(app = consumer_sales_app)]
+async fn legacy_xls_import_accepts_excel_serial_dates(app: Application) -> laravel::Result<()> {
+    let _guard = CONSUMER_SALES_FIXTURE_LOCK.lock().await;
+    create_fixture().await?;
+    let response = app
+        .post("/actions/import_sales_excel.php")
+        .acting_as(&import_manager())
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("medic_name", "Synthetic Medic"), ("medic_position", "Medic")])
+        .attach(
+            "excel_file",
+            laravel::http::client::Attachment::from_data(
+                include_bytes!("fixtures/consumer_sales_legacy.xls").to_vec(),
+                "sales.xls",
+            ),
+        )
+        .await;
+    response.assert_ok();
+    let result = response.json();
+    assert_eq!(result["imported"], 1);
+    assert_eq!(result["skipped"], 0);
+
+    let date: String =
+        laravel::db::query!("SELECT DATE_FORMAT(created_at, '%Y-%m-%d') FROM sales WHERE consumer_name = 'RHXLS001'")
+            .scalar()
+            .await?
+            .unwrap();
+    assert_eq!(date, "2026-12-04");
+    Ok(())
+}
+
+#[laravel::test(app = consumer_sales_app)]
+async fn excel_import_rolls_back_prior_rows_when_database_insert_fails(app: Application) -> laravel::Result<()> {
+    let _guard = CONSUMER_SALES_FIXTURE_LOCK.lock().await;
+    create_fixture().await?;
+    laravel::db::query!(
+        "ALTER TABLE sales ADD CONSTRAINT reject_synthetic_failure CHECK (consumer_name <> 'RHFAIL001')"
+    )
+    .update()
+    .await?;
+
+    app.post("/actions/import_sales_excel.php")
+        .acting_as(&import_manager())
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("medic_name", "Synthetic Medic"), ("medic_position", "Medic")])
+        .attach(
+            "excel_file",
+            laravel::http::client::Attachment::from_data(
+                sample_import_xlsx_rows(
+                    "Synthetic Import Pack",
+                    &[
+                        ("RH-GOOD-001", "RH-GOOD-001", "04/12/2026"),
+                        ("RH-FAIL-001", "RH-FAIL-001", "04/12/2026"),
+                    ],
+                ),
+                "sales.xlsx",
+            ),
+        )
+        .await
+        .assert_status(503);
+
+    let inserted: i64 =
+        laravel::db::query!("SELECT COUNT(*) FROM sales WHERE consumer_name IN ('RHGOOD001', 'RHFAIL001')")
+            .scalar()
+            .await?
+            .unwrap_or_default();
+    assert_eq!(inserted, 0);
+    Ok(())
+}
+
+#[laravel::test(app = consumer_sales_app)]
+async fn excel_import_rejects_oversized_and_malformed_workbooks(app: Application) -> laravel::Result<()> {
+    let _guard = CONSUMER_SALES_FIXTURE_LOCK.lock().await;
+    create_fixture().await?;
+
+    app.post("/actions/import_sales_excel.php")
+        .acting_as(&import_manager())
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("medic_name", "Synthetic Medic"), ("medic_position", "Medic")])
+        .attach(
+            "excel_file",
+            laravel::http::client::Attachment::from_data(vec![b'x'; 8 * 1024 * 1024 + 1], "large.xlsx"),
+        )
+        .await
+        .assert_status(413);
+
+    let too_many_rows = vec![("RH-LIMIT-001", "RH-LIMIT-001", "04/12/2026"); 5_001];
+    app.post("/actions/import_sales_excel.php")
+        .acting_as(&import_manager())
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("medic_name", "Synthetic Medic"), ("medic_position", "Medic")])
+        .attach(
+            "excel_file",
+            laravel::http::client::Attachment::from_data(
+                sample_import_xlsx_rows("Synthetic Import Pack", &too_many_rows),
+                "too-many-rows.xlsx",
+            ),
+        )
+        .await
+        .assert_status(413);
+
+    app.post("/actions/import_sales_excel.php")
+        .acting_as(&import_manager())
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("medic_name", "Synthetic Medic"), ("medic_position", "Medic")])
+        .attach(
+            "excel_file",
+            laravel::http::client::Attachment::from_data(b"not an excel workbook".to_vec(), "broken.xls"),
+        )
+        .await
+        .assert_status(422);
     Ok(())
 }
 
