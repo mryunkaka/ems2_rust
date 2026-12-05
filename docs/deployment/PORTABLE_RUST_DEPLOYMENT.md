@@ -46,7 +46,7 @@ Laravel for Rust migrations are forward-only. Before deployment, create a fresh 
 
 Before applying any additive migration, record its exact DDL, lock/downtime implications, expected duration, compatibility window, and verification query. Snapshot the pre-migration baseline. Do not assume a database rollback command exists. The rollback plan is to stop traffic, restore the verified pre-cutover backup into a clean replacement database, point the prior application at that restored database, verify health and checksums, and resume traffic. Practice this on staging first.
 
-The staging restore performed for this audit verifies that the supplied dump can be read in an isolated MySQL 8.0.46 instance. It is not a production backup and does not satisfy the production backup/restore gate.
+The staging restore performed for this audit verifies that the supplied dump can be read in an isolated MySQL 8.0.46 instance. A separate clone was upgraded with all 7 target migrations; exact row counts and SHA-256 checksums over all original columns matched across all 131 baseline tables. The migrations add framework and feature tables but do not recreate the EMS2 legacy schema on a bare database: restore the current EMS2 backup before starting the full application. See [`EMS2_BASELINE_UPGRADE_AUDIT.md`](../migration/EMS2_BASELINE_UPGRADE_AUDIT.md). The supplied dump and test clone are not production backups and do not satisfy the production backup/restore gate.
 
 ## Cutover checklist (not yet approved)
 
