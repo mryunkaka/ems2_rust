@@ -34,27 +34,46 @@ pub(super) async fn process(job: &QueueJob) -> Result<Value, WorkerError> {
         return Err(WorkerError::InvalidJob);
     }
 
+    process_local(references.user_id, &references.date_key)
+        .await
+        .map_err(WorkerError::from)
+}
+
+pub(crate) async fn process_local(user_id: i64, date_key: &str) -> laravel::Result<Value> {
+    if user_id <= 0 {
+        return Err(laravel::Error::new(
+            400,
+            std::io::Error::other("invalid birthday recipient"),
+        ));
+    }
+
     let today: String = db::query!("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d')")
         .scalar()
         .await?
-        .ok_or(WorkerError::InvalidJob)?;
-    if references.date_key != today {
-        return Err(WorkerError::InvalidJob);
+        .ok_or_else(|| laravel::Error::new(500, std::io::Error::other("database date unavailable")))?;
+    if date_key != today {
+        return Err(laravel::Error::new(
+            400,
+            std::io::Error::other("birthday date is not current"),
+        ));
     }
     if !table_exists("user_inbox").await? {
-        return Err(WorkerError::InvalidJob);
+        return Err(laravel::Error::new(
+            500,
+            std::io::Error::other("inbox table unavailable"),
+        ));
     }
 
-    if birthday_inbox_exists(references.user_id).await? {
+    if birthday_inbox_exists(user_id).await? {
         return Ok(json!({"sent": false, "already_exists": true}));
     }
 
     let person = db::query!(
-        "SELECT id, full_name, DATE_FORMAT(tanggal_lahir_ic, '%Y-%m-%d') AS birth_date, DATE_FORMAT(tanggal_lahir_ic, '%W') AS weekday, TIMESTAMPDIFF(YEAR, tanggal_lahir_ic, CURDATE()) AS turning_age FROM user_rh WHERE id = {references.user_id} AND is_active = 1 AND tanggal_lahir_ic IS NOT NULL AND DATE_FORMAT(tanggal_lahir_ic, '%m-%d') = DATE_FORMAT(CURDATE(), '%m-%d') LIMIT 1"
+        "SELECT id, full_name, DATE_FORMAT(tanggal_lahir_ic, '%Y-%m-%d') AS birth_date, DATE_FORMAT(tanggal_lahir_ic, '%W') AS weekday, TIMESTAMPDIFF(YEAR, tanggal_lahir_ic, CURDATE()) AS turning_age FROM user_rh WHERE id = {user_id} AND is_active = 1 AND tanggal_lahir_ic IS NOT NULL AND DATE_FORMAT(tanggal_lahir_ic, '%m-%d') = DATE_FORMAT(CURDATE(), '%m-%d') LIMIT 1"
     )
     .select_one_as::<BirthdayPerson>()
     .await?
-    .ok_or(WorkerError::InvalidJob)?;
+    .ok_or_else(|| laravel::Error::new(404, std::io::Error::other("birthday recipient is not eligible")))?;
 
     let profile = activity_profile(person.id).await?;
     let message = fallback_message(&person, &profile);
