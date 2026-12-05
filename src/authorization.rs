@@ -42,6 +42,42 @@ pub fn can_view_medical_center_monitor(full_name: Option<&str>, division: Option
     )
 }
 
+/// Mirrors the Medical Affair menu grants used by AI medical-record validation.
+/// Executive and Secretary can enter every division; Forensic may review Medical Affair records.
+pub fn can_access_medical_affair(full_name: Option<&str>, division: Option<&str>) -> bool {
+    if is_programmer_roxwood(full_name) {
+        return division.is_some_and(|value| !value.trim().is_empty());
+    }
+    let division = division
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
+    matches!(
+        division.as_str(),
+        "executive"
+            | "devisi executive"
+            | "divisi executive"
+            | "division executive"
+            | "secretary"
+            | "sekertaris"
+            | "sekretaris"
+            | "devisi secretary"
+            | "divisi secretary"
+            | "division secretary"
+            | "forensic"
+            | "forensik"
+            | "devisi forensic"
+            | "divisi forensic"
+            | "division forensic"
+            | "medical affair"
+            | "devisi medical affair"
+            | "divisi medical affair"
+            | "division medical affair"
+    )
+}
+
 /// EMS2's pharmacy recap is available to every authenticated position except trainees.
 pub fn can_access_pharmacy_recap(position: Option<&str>) -> bool {
     let normalized = position
@@ -114,8 +150,8 @@ pub fn can_approve_cuti_resign(role: Option<&str>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        can_access_pharmacy_recap, can_approve_cuti_resign, can_view_hr_history, can_view_medical_center_monitor,
-        is_programmer_roxwood, programmer_has_full_dashboard_access,
+        can_access_medical_affair, can_access_pharmacy_recap, can_approve_cuti_resign, can_view_hr_history,
+        can_view_medical_center_monitor, is_programmer_roxwood, programmer_has_full_dashboard_access,
     };
 
     #[test]
@@ -211,5 +247,16 @@ mod tests {
             Some("Programmer Alta"),
             Some("General Affair")
         ));
+    }
+
+    #[test]
+    fn medical_affair_grant_matches_legacy_division_menu() {
+        assert!(can_access_medical_affair(Some("Programmer Roxwood"), Some("Medis")));
+        assert!(can_access_medical_affair(Some("Staff"), Some("Forensic")));
+        assert!(can_access_medical_affair(Some("Staff"), Some("Medical Affair")));
+        assert!(can_access_medical_affair(Some("Staff"), Some("Secretary")));
+        assert!(!can_access_medical_affair(Some("Staff"), Some("Medis")));
+        assert!(!can_access_medical_affair(Some("Staff"), Some("Human Capital")));
+        assert!(!can_access_medical_affair(Some("Programmer Roxwood"), None));
     }
 }

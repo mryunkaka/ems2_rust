@@ -1,6 +1,7 @@
 pub mod account_pin;
 pub mod account_profile;
 pub mod ai_queue_status;
+pub mod ai_queue_submit;
 pub mod auth;
 pub mod deployment_status;
 pub mod frontend;
