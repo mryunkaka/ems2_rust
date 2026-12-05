@@ -1,3 +1,4 @@
+mod ai_queue_birthdays;
 mod ai_queue_medical_audits;
 mod ai_queue_worker;
 mod check_farmasi_online;
@@ -42,4 +43,8 @@ fn schedule(schedule: &mut Schedule) {
         .command("ai-queue:work")
         .every_minute()
         .without_overlapping_for(3.minutes());
+    schedule
+        .command("ai-queue:enqueue-birthday-notices")
+        .daily_at("12:00")
+        .without_overlapping_for(10.minutes());
 }

@@ -43,8 +43,21 @@ async fn provider_worker_processes_only_its_type_and_audits_unsafe_endpoint_fail
     laravel::db::query!("CREATE TABLE system_ai_request_queue (id BIGINT PRIMARY KEY, job_type VARCHAR(80) NOT NULL, requester_id INT NOT NULL, feature_label VARCHAR(150) NOT NULL, references_json MEDIUMTEXT NOT NULL, result_json LONGTEXT NULL, status ENUM('queued','running','completed','failed') NOT NULL, dedupe_key CHAR(64) NOT NULL, active_dedupe_key CHAR(64) NULL, error_message TEXT NULL, worker_slot TINYINT UNSIGNED NULL, queued_at DATETIME NOT NULL, started_at DATETIME NULL, completed_at DATETIME NULL, lease_expires_at DATETIME NULL, UNIQUE KEY active_dedupe_unique (active_dedupe_key))")
         .update()
         .await?;
+    laravel::db::query!("CREATE TABLE user_rh (id INT PRIMARY KEY, full_name VARCHAR(190) NOT NULL, tanggal_lahir_ic DATE NULL, is_active TINYINT(1) NOT NULL)")
+        .update()
+        .await?;
+    laravel::db::query!("INSERT INTO user_rh (id, full_name, tanggal_lahir_ic, is_active) VALUES (42, 'Synthetic Birthday Staff', CONCAT(YEAR(CURDATE()) - 30, DATE_FORMAT(CURDATE(), '-%m-%d')), 1)")
+        .insert()
+        .await?;
+    laravel::db::query!("CREATE TABLE user_inbox (id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, title VARCHAR(190) NOT NULL, message TEXT NOT NULL, type VARCHAR(80) NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        .update()
+        .await?;
     let unsupported_references = "{}";
     let provider_references = r#"{"scope":"global","provider":"gemini"}"#;
+    let date_key: String = laravel::db::query!("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d')")
+        .scalar()
+        .await?
+        .expect("synthetic date key exists");
     laravel::db::query!("INSERT INTO system_ai_request_queue (id, job_type, requester_id, feature_label, references_json, status, dedupe_key, active_dedupe_key, queued_at) VALUES (1, 'medical_record_validation', 42, 'Unsupported synthetic job', {unsupported_references}, 'queued', REPEAT('a', 64), REPEAT('a', 64), DATE_SUB(NOW(), INTERVAL 300 SECOND)), (2, 'provider_connection_test', 42, 'Synthetic provider test', {provider_references}, 'queued', REPEAT('b', 64), REPEAT('b', 64), DATE_SUB(NOW(), INTERVAL 200 SECOND))")
         .insert()
         .await?;
@@ -85,6 +98,41 @@ async fn provider_worker_processes_only_its_type_and_audits_unsafe_endpoint_fail
     );
     assert!(!provider_audit.request_payload.unwrap().contains("synthetic-secret"));
     assert_eq!(provider_audit.response_payload.as_deref(), Some("{}"));
+    laravel::db::query!("UPDATE system_ai_settings SET is_enabled = 0 WHERE id = 1")
+        .update()
+        .await?;
+    let birthday_references = serde_json::json!({"user_id": 42, "date_key": date_key}).to_string();
+    laravel::db::query!("INSERT INTO system_ai_request_queue (id, job_type, requester_id, feature_label, references_json, status, dedupe_key, active_dedupe_key, queued_at) VALUES (3, 'birthday_message', 42, 'Synthetic birthday message', {birthday_references}, 'queued', REPEAT('c', 64), REPEAT('c', 64), DATE_SUB(NOW(), INTERVAL 100 SECOND))")
+        .insert()
+        .await?;
+    let birthday_response = app
+        .post("/ajax/ai_queue_work.php")
+        .acting_as(&synthetic_user())
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(json!({}))
+        .await;
+    birthday_response.assert_ok();
+    assert_eq!(birthday_response.json(), json!({"ok": true, "status": "processed"}));
+    let birthday_status: String = laravel::db::query!("SELECT status FROM system_ai_request_queue WHERE id = 3")
+        .scalar()
+        .await?
+        .expect("birthday job status exists");
+    assert_eq!(birthday_status, "completed");
+    let audit_count: i64 = laravel::db::query!("SELECT COUNT(*) FROM system_ai_request_logs WHERE created_by = 42")
+        .scalar()
+        .await?
+        .unwrap_or_default();
+    assert_eq!(
+        audit_count, 1,
+        "birthday text is generated locally without a provider call"
+    );
+    let inbox_count: i64 = laravel::db::query!(
+        "SELECT COUNT(*) FROM user_inbox WHERE user_id = 42 AND type = 'birthday_evening' AND DATE(created_at) = CURDATE()"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(inbox_count, 1);
     Ok(())
 }
 

@@ -8,8 +8,6 @@ use sha2::{Digest, Sha256};
 use crate::actions::ai_queue::{self, QueueJob};
 use crate::integrations::ai_provider::{self, Completion, PromptMessage, ProviderConfig, ProviderKind};
 
-const PROVIDER_TEST_JOB: &str = "provider_connection_test";
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WorkerStatus {
     Idle,
@@ -65,7 +63,7 @@ struct SelectedProvider {
 }
 
 #[derive(Debug, thiserror::Error)]
-enum WorkerError {
+pub(super) enum WorkerError {
     #[error("database operation failed")]
     Database,
     #[error("provider request failed")]
@@ -96,10 +94,15 @@ pub async fn run_batch(max_duration: Duration) -> laravel::Result<u64> {
     let max_duration = max_duration.clamp(Duration::from_secs(1), Duration::from_secs(50));
     let mut processed = 0_u64;
     while started.elapsed() < max_duration {
-        let Some(job) = ai_queue::claim_next_matching(PROVIDER_TEST_JOB).await? else {
+        let Some(job) = ai_queue::claim_next_supported().await? else {
             break;
         };
-        match process_provider_test(&job).await {
+        let result = match job.job_type.as_str() {
+            "provider_connection_test" => process_provider_test(&job).await,
+            "birthday_message" => crate::actions::birthday_notice::process(&job).await,
+            _ => Err(WorkerError::InvalidJob),
+        };
+        match result {
             Ok(result) => {
                 if ai_queue::finish(job.id, &result).await? != 1 {
                     tracing::error!(
@@ -109,7 +112,7 @@ pub async fn run_batch(max_duration: Duration) -> laravel::Result<u64> {
                 }
             }
             Err(_) => {
-                tracing::warn!(job_id = job.id, "AI provider connection test failed; details redacted.");
+                tracing::warn!(job_id = job.id, "AI queue job failed; details redacted.");
                 if ai_queue::fail(job.id).await? != 1 {
                     tracing::error!(job_id = job.id, "AI queue failure update did not match a running job.");
                 }
@@ -184,6 +187,15 @@ async fn process_provider_test(job: &QueueJob) -> Result<Value, WorkerError> {
 }
 
 async fn global_provider(provider: &str) -> Result<SelectedProvider, WorkerError> {
+    let feature_key = match provider {
+        "gemini" => "ai_settings_test_connection",
+        "openai_compatible" => "ai_settings_custom_test_connection",
+        _ => return Err(WorkerError::InvalidJob),
+    };
+    global_provider_for(provider, feature_key).await
+}
+
+async fn global_provider_for(provider: &str, feature_key: &'static str) -> Result<SelectedProvider, WorkerError> {
     let settings = db::query!(
         "SELECT is_enabled, provider, gemini_api_key, gemini_base_url, default_model, custom_provider, custom_api_key, custom_base_url, custom_default_model, CAST(temperature AS DOUBLE) AS temperature, CAST(top_p AS DOUBLE) AS top_p, max_output_tokens, timeout_seconds, daily_request_limit FROM system_ai_settings ORDER BY id LIMIT 1"
     )
@@ -200,7 +212,7 @@ async fn global_provider(provider: &str) -> Result<SelectedProvider, WorkerError
             settings.gemini_api_key.unwrap_or_default(),
             settings.default_model,
             "Gemini".to_owned(),
-            "ai_settings_test_connection",
+            feature_key,
         ),
         "openai_compatible" => (
             ProviderKind::OpenAiCompatible,
@@ -208,7 +220,7 @@ async fn global_provider(provider: &str) -> Result<SelectedProvider, WorkerError
             settings.custom_api_key.unwrap_or_default(),
             settings.custom_default_model.unwrap_or_default(),
             settings.custom_provider,
-            "ai_settings_custom_test_connection",
+            feature_key,
         ),
         _ => return Err(WorkerError::InvalidJob),
     };

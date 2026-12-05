@@ -142,6 +142,30 @@ async fn run_queue_lifecycle_test() -> laravel::Result<()> {
     assert_eq!(state(9).await?.status, "queued");
     assert_eq!(ai_queue::finish(supported.id, &json!({"ok": true})).await?, 1);
 
+    insert_job_type(11, "birthday_message", "l", 100).await?;
+    insert_job_type(12, "provider_connection_test", "m", 50).await?;
+    let supported = ai_queue::claim_next_supported()
+        .await?
+        .expect("worker claims its oldest supported domain job");
+    assert_eq!(supported.id, 11);
+    assert_eq!(state(12).await?.status, "queued");
+    assert_eq!(ai_queue::finish(supported.id, &json!({"sent": true})).await?, 1);
+
+    insert_job_type(13, "birthday_message", "n", 40).await?;
+    insert_job_type(14, "provider_connection_test", "o", 30).await?;
+    laravel::db::query!("UPDATE system_ai_settings SET is_enabled = 0 WHERE id = 1")
+        .update()
+        .await?;
+    let supported = ai_queue::claim_next_supported()
+        .await?
+        .expect("local birthday fallback remains runnable with global AI disabled");
+    assert_eq!(supported.id, 13);
+    assert_eq!(state(14).await?.status, "failed");
+    assert_eq!(ai_queue::finish(supported.id, &json!({"sent": true})).await?, 1);
+    laravel::db::query!("UPDATE system_ai_settings SET is_enabled = 1 WHERE id = 1")
+        .update()
+        .await?;
+
     insert_job(7, "failed", "h", 0).await?;
     laravel::db::query!(
         "UPDATE system_ai_request_queue SET completed_at = DATE_SUB(NOW(), INTERVAL 1 DAY) WHERE id = 7"

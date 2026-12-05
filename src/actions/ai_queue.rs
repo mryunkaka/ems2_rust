@@ -32,16 +32,27 @@ struct ClaimedJob {
 
 /// Claim the oldest queued job while serializing capacity checks on the settings row.
 pub async fn claim_next() -> laravel::Result<Option<QueueJob>> {
-    claim_next_inner(None).await
+    claim_next_inner(QueueFilter::Any).await
 }
 
 /// Claim the oldest queued job for a handler that the current Rust worker supports.
 /// Other job types stay queued until their Rust handlers are migrated.
 pub async fn claim_next_matching(job_type: &str) -> laravel::Result<Option<QueueJob>> {
-    claim_next_inner(Some(job_type.to_owned())).await
+    claim_next_inner(QueueFilter::Matching(job_type.to_owned())).await
 }
 
-async fn claim_next_inner(job_type: Option<String>) -> laravel::Result<Option<QueueJob>> {
+/// Claim the oldest job among the types dispatched by the Rust worker.
+pub async fn claim_next_supported() -> laravel::Result<Option<QueueJob>> {
+    claim_next_inner(QueueFilter::Supported).await
+}
+
+enum QueueFilter {
+    Any,
+    Matching(String),
+    Supported,
+}
+
+async fn claim_next_inner(filter: QueueFilter) -> laravel::Result<Option<QueueJob>> {
     let connection = db::default_connection()?;
     connection
         .transaction(async |tx| {
@@ -51,10 +62,18 @@ async fn claim_next_inner(job_type: Option<String>) -> laravel::Result<Option<Qu
             )
             .select_one_as::<QueueSettings>()
             .await?;
-            let Some(settings) = settings.filter(|settings| settings.is_enabled) else {
+            let Some(settings) = settings else {
                 fail_queued_jobs(tx).await?;
                 return Ok(None);
             };
+            if !settings.is_enabled {
+                if matches!(&filter, QueueFilter::Supported) {
+                    fail_queued_except_birthday_jobs(tx).await?;
+                } else {
+                    fail_queued_jobs(tx).await?;
+                    return Ok(None);
+                }
+            }
 
             let running = db::query!(
                 tx,
@@ -68,20 +87,31 @@ async fn claim_next_inner(job_type: Option<String>) -> laravel::Result<Option<Qu
                 return Ok(None);
             }
 
-            let candidate = if let Some(job_type) = job_type.as_deref() {
-                db::query!(
-                    tx,
-                    "SELECT id FROM system_ai_request_queue WHERE status = 'queued' AND job_type = {job_type} ORDER BY queued_at, id LIMIT 1 FOR UPDATE"
-                )
-                .select_one_as::<QueueId>()
-                .await?
-            } else {
-                db::query!(
-                    tx,
-                    "SELECT id FROM system_ai_request_queue WHERE status = 'queued' ORDER BY queued_at, id LIMIT 1 FOR UPDATE"
-                )
-                .select_one_as::<QueueId>()
-                .await?
+            let candidate = match filter {
+                QueueFilter::Any => {
+                    db::query!(
+                        tx,
+                        "SELECT id FROM system_ai_request_queue WHERE status = 'queued' ORDER BY queued_at, id LIMIT 1 FOR UPDATE"
+                    )
+                    .select_one_as::<QueueId>()
+                    .await?
+                }
+                QueueFilter::Matching(job_type) => {
+                    db::query!(
+                        tx,
+                        "SELECT id FROM system_ai_request_queue WHERE status = 'queued' AND job_type = {job_type} ORDER BY queued_at, id LIMIT 1 FOR UPDATE"
+                    )
+                    .select_one_as::<QueueId>()
+                    .await?
+                }
+                QueueFilter::Supported => {
+                    db::query!(
+                        tx,
+                        "SELECT id FROM system_ai_request_queue WHERE status = 'queued' AND job_type IN ('provider_connection_test', 'birthday_message') ORDER BY queued_at, id LIMIT 1 FOR UPDATE"
+                    )
+                    .select_one_as::<QueueId>()
+                    .await?
+                }
             };
             let Some(candidate) = candidate else {
                 return Ok(None);
@@ -159,6 +189,16 @@ async fn fail_queued_jobs(tx: &mut laravel::db::AnyTransaction<'_>) -> laravel::
     db::query!(
         tx,
         "UPDATE system_ai_request_queue SET status = 'failed', active_dedupe_key = NULL, error_message = 'AI dinonaktifkan administrator.', completed_at = CURRENT_TIMESTAMP WHERE status = 'queued'"
+    )
+    .update()
+    .await?;
+    Ok(())
+}
+
+async fn fail_queued_except_birthday_jobs(tx: &mut laravel::db::AnyTransaction<'_>) -> laravel::Result<()> {
+    db::query!(
+        tx,
+        "UPDATE system_ai_request_queue SET status = 'failed', active_dedupe_key = NULL, error_message = 'AI dinonaktifkan administrator.', completed_at = CURRENT_TIMESTAMP WHERE status = 'queued' AND job_type <> 'birthday_message'"
     )
     .update()
     .await?;
