@@ -945,3 +945,44 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     fs::remove_file(private_supporting_path)?;
     Ok(())
 }
+
+#[laravel::test(app = inbox_test_app)]
+async fn inbox_rate_limit_matches_user_and_request_ip_contract(app: Application) -> laravel::Result<()> {
+    create_tables().await?;
+    for _ in 0..30 {
+        app.get("/actions/get_inbox.php")
+            .acting_as(&user(7001, "Medical"))
+            .await
+            .assert_ok();
+    }
+
+    let blocked = app
+        .get("/actions/get_inbox.php")
+        .acting_as(&user(7001, "Medical"))
+        .await;
+    assert_eq!(blocked.status(), 429);
+    assert!(
+        blocked
+            .header("retry-after")
+            .and_then(|value| value.parse::<u64>().ok())
+            .is_some_and(|seconds| seconds > 0)
+    );
+    let payload = blocked.json();
+    assert_eq!(payload["success"], false);
+    assert_eq!(
+        payload["message"],
+        "Inbox dipanggil terlalu sering. Coba lagi sebentar."
+    );
+    assert!(payload["retry_after"].as_u64().is_some_and(|seconds| seconds > 0));
+
+    app.get("/actions/get_inbox.php")
+        .acting_as(&user(7002, "Medical"))
+        .await
+        .assert_ok();
+    app.get("/actions/get_inbox.php")
+        .acting_as(&user(7001, "Medical"))
+        .with_ip([127, 0, 0, 2])
+        .await
+        .assert_ok();
+    Ok(())
+}

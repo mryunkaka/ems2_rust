@@ -80,7 +80,7 @@ struct InboxAttachmentRow {
     file_name: Option<String>,
 }
 
-pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
+pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Response> {
     if user.id <= 0 {
         return Ok(private_inbox_json(InboxListResponse {
             unread: 0,
@@ -89,10 +89,36 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     }
 
     let user_id = user.id;
-    let key = format!("ems2:inbox:list:{user_id}");
+    let key = format!("ems2:request:get_inbox:user:{user_id}:ip:{}", request.ip());
     let limit = Limit::per(30, Duration::from_secs(60));
-    rate_limit::check(&key, limit).await??;
-    rate_limit::hit(&key, limit).await?;
+    match rate_limit::attempt(&key, limit).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(blocked)) => {
+            let retry_after: Duration = blocked.retry_after().into();
+            let retry_after = retry_after.as_secs().max(1);
+            return Ok(Json(serde_json::json!({
+                "success": false,
+                "message": "Inbox dipanggil terlalu sering. Coba lagi sebentar.",
+                "retry_after": retry_after,
+            }))
+            .into_response()
+            .with_status(429)
+            .with_header("retry-after", retry_after.to_string())
+            .with_header("cache-control", "private, no-store, max-age=0, must-revalidate")
+            .with_header("pragma", "no-cache"));
+        }
+        Err(_) => {
+            tracing::error!("Inbox rate-limit check failed; details redacted.");
+            return Ok(Json(serde_json::json!({
+                "success": false,
+                "message": "Inbox sementara tidak tersedia.",
+            }))
+            .into_response()
+            .with_status(503)
+            .with_header("cache-control", "private, no-store, max-age=0, must-revalidate")
+            .with_header("pragma", "no-cache"));
+        }
+    }
     let mut items = Vec::new();
     if table_exists("user_inbox").await? {
         db::query!("UPDATE user_inbox SET is_read = 1 WHERE user_id = {user_id} AND is_read = 0 AND created_at <= (NOW() - INTERVAL 14 DAY)")
