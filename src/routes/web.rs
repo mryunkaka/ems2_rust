@@ -7,9 +7,9 @@ use crate::http::handlers::{
     attendance_report, auth, birthday_notices, consumer_import, consumer_name_corrections, consumer_sales,
     cooperation_member_status, deployment_status, document_search, forensic_access, forensic_archive,
     forensic_private_patients, forensic_visum, frontend, heartbeat, inbox, leave_requests, medical_center_pulls,
-    medical_records, medical_service_preview, pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales,
-    private_medical_search, profile_documents, push_subscriptions, registration, salary, search_dpjp, search_medic,
-    search_user_rh, secure_files, surat_code, training_availability,
+    medical_record_edit, medical_records, medical_service_preview, pharmacy_manual_sales, pharmacy_quiz,
+    pharmacy_sales, private_medical_search, profile_documents, push_subscriptions, registration, salary, search_dpjp,
+    search_medic, search_user_rh, secure_files, surat_code, training_availability,
 };
 
 pub fn routes(route: &mut Router) {
@@ -144,6 +144,9 @@ pub fn routes(route: &mut Router) {
         .get("/medical-records/detail", frontend::medical_service_preview_page)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
+        .get("/medical-records/edit", frontend::medical_service_preview_page)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
         .get(
             "/dashboard/rekam_medis_list.php",
             frontend::medical_service_preview_page,
@@ -152,6 +155,12 @@ pub fn routes(route: &mut Router) {
     route
         .get(
             "/dashboard/rekam_medis_view.php",
+            frontend::medical_service_preview_page,
+        )
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get(
+            "/dashboard/rekam_medis_edit.php",
             frontend::medical_service_preview_page,
         )
         .middleware(crate::http::middleware::redirect_unauthenticated);
@@ -166,6 +175,10 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/api/ui/medical-records/{record_id}", medical_records::show)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post("/api/ui/medical-records/{record_id}/edit", medical_record_edit::update)
+        .middleware(PreventRequestForgery::new())
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/hr/leave-requests", leave_requests::page)

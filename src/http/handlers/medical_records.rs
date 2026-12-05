@@ -49,6 +49,14 @@ struct MedicalRecordSupportingImage {
 
 #[derive(laravel::db::FromRow, Serialize)]
 #[serde(rename_all = "camelCase")]
+struct MedicalRecordTeamMember {
+    id: i64,
+    full_name: Option<String>,
+    position: Option<String>,
+}
+
+#[derive(laravel::db::FromRow, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct MedicalRecordAttachment {
     label: String,
     path: String,
@@ -67,6 +75,9 @@ struct MedicalRecordHistory {
 #[serde(rename_all = "camelCase")]
 struct MedicalRecordDetail {
     id: i64,
+    doctor_id: Option<i64>,
+    assistant_ids: Vec<i64>,
+    assistant_members: Vec<MedicalRecordTeamMember>,
     record_code: String,
     patient_name: String,
     patient_citizen_id: Option<String>,
@@ -96,6 +107,8 @@ struct MedicalRecordDetail {
 #[derive(laravel::db::FromRow)]
 struct MedicalRecordDetailRow {
     id: i64,
+    doctor_id: Option<i64>,
+    assistant_id: Option<i64>,
     record_code: Option<String>,
     patient_name: String,
     patient_citizen_id: Option<String>,
@@ -325,7 +338,7 @@ async fn detail(user: User, record_id: i64, requested_mode: Option<&str>) -> Res
     let standard_admin = crate::authorization::is_programmer_roxwood(Some(&user.full_name))
         || secure_files::normalize_division(user.division.as_deref().unwrap_or_default()) == "Executive";
     let row: Option<MedicalRecordDetailRow> = match laravel::db::query!(
-        "SELECT r.id, COALESCE(r.record_code, CONCAT('MR-', LPAD(r.id, 6, '0'))) AS record_code, r.patient_name, r.patient_citizen_id, r.patient_occupation, DATE_FORMAT(r.patient_dob, '%Y-%m-%d') AS patient_dob, r.patient_phone, r.patient_gender, r.patient_blood_type, r.patient_address, r.patient_status, REGEXP_REPLACE(COALESCE(r.medical_result_html, ''), '<[^>]*>', ' ') AS medical_result_text, r.jenis_operasi, r.operasi_type, d.full_name AS doctor_name, COALESCE(assistants.assistant_names, a.full_name) AS assistant_names, creator.full_name AS created_by_name, DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i:%s') AS created_at, r.source_provider, COALESCE(r.visibility_scope, 'standard') AS visibility_scope, r.created_by, r.ktp_file_path, r.mri_file_path, r.visum_letter_file_path FROM medical_records r LEFT JOIN user_rh d ON d.id = r.doctor_id LEFT JOIN user_rh a ON a.id = r.assistant_id LEFT JOIN user_rh creator ON creator.id = r.created_by LEFT JOIN (SELECT mra.medical_record_id, GROUP_CONCAT(u.full_name ORDER BY mra.sort_order ASC, u.full_name ASC SEPARATOR ', ') AS assistant_names FROM medical_record_assistants mra INNER JOIN user_rh u ON u.id = mra.assistant_user_id GROUP BY mra.medical_record_id) assistants ON assistants.medical_record_id = r.id WHERE r.id = {record_id} AND (({private_mode} = 1 AND COALESCE(r.visibility_scope, 'standard') = 'forensic_private') OR ({private_mode} = 0 AND COALESCE(r.visibility_scope, 'standard') = 'standard')) AND ({private_mode} = 0 OR {can_view_all} = 1 OR ({can_view_own} = 1 AND r.created_by = {user_id})) LIMIT 1"
+        "SELECT r.id, r.doctor_id, r.assistant_id, COALESCE(r.record_code, CONCAT('MR-', LPAD(r.id, 6, '0'))) AS record_code, r.patient_name, r.patient_citizen_id, r.patient_occupation, DATE_FORMAT(r.patient_dob, '%Y-%m-%d') AS patient_dob, r.patient_phone, r.patient_gender, r.patient_blood_type, r.patient_address, r.patient_status, REGEXP_REPLACE(COALESCE(r.medical_result_html, ''), '<[^>]*>', ' ') AS medical_result_text, r.jenis_operasi, r.operasi_type, d.full_name AS doctor_name, COALESCE(assistants.assistant_names, a.full_name) AS assistant_names, creator.full_name AS created_by_name, DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i:%s') AS created_at, r.source_provider, COALESCE(r.visibility_scope, 'standard') AS visibility_scope, r.created_by, r.ktp_file_path, r.mri_file_path, r.visum_letter_file_path FROM medical_records r LEFT JOIN user_rh d ON d.id = r.doctor_id LEFT JOIN user_rh a ON a.id = r.assistant_id LEFT JOIN user_rh creator ON creator.id = r.created_by LEFT JOIN (SELECT mra.medical_record_id, GROUP_CONCAT(u.full_name ORDER BY mra.sort_order ASC, u.full_name ASC SEPARATOR ', ') AS assistant_names FROM medical_record_assistants mra INNER JOIN user_rh u ON u.id = mra.assistant_user_id GROUP BY mra.medical_record_id) assistants ON assistants.medical_record_id = r.id WHERE r.id = {record_id} AND (({private_mode} = 1 AND COALESCE(r.visibility_scope, 'standard') = 'forensic_private') OR ({private_mode} = 0 AND COALESCE(r.visibility_scope, 'standard') = 'standard')) AND ({private_mode} = 0 OR {can_view_all} = 1 OR ({can_view_own} = 1 AND r.created_by = {user_id})) LIMIT 1"
     )
     .select_one_as()
     .await
@@ -469,8 +482,39 @@ async fn detail(user: User, record_id: i64, requested_mode: Option<&str>) -> Res
     } else {
         standard_owner_or_admin
     } && !imported_standard;
+    let mut assistant_members = Vec::new();
+    if match table_exists("medical_record_assistants").await {
+        Ok(value) => value,
+        Err(_) => return unavailable(),
+    } {
+        let rows: Vec<MedicalRecordTeamMember> = match laravel::db::query!("SELECT u.id, u.full_name, u.position FROM medical_record_assistants mra INNER JOIN user_rh u ON u.id = mra.assistant_user_id WHERE mra.medical_record_id = {record_id} ORDER BY mra.sort_order ASC, mra.id ASC")
+            .select_as().await
+        {
+            Ok(rows) => rows,
+            Err(_) => return unavailable(),
+        };
+        if !rows.is_empty() {
+            assistant_members = rows;
+        }
+    }
+    if assistant_members.is_empty()
+        && let Some(assistant_id) = row.assistant_id.filter(|id| *id > 0)
+    {
+        assistant_members =
+            match laravel::db::query!("SELECT id, full_name, position FROM user_rh WHERE id = {assistant_id} LIMIT 1")
+                .select_as::<MedicalRecordTeamMember>()
+                .await
+            {
+                Ok(rows) => rows,
+                Err(_) => return unavailable(),
+            };
+    }
+    let assistant_ids = assistant_members.iter().map(|member| member.id).collect();
     let detail = MedicalRecordDetail {
         id: row.id,
+        doctor_id: row.doctor_id,
+        assistant_ids,
+        assistant_members,
         record_code: row.record_code.unwrap_or_else(|| format!("MR-{:06}", row.id)),
         patient_name: row.patient_name,
         patient_citizen_id: row.patient_citizen_id,

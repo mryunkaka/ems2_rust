@@ -23,6 +23,7 @@ pub mod heartbeat;
 pub mod inbox;
 pub mod leave_requests;
 pub mod medical_center_pulls;
+pub mod medical_record_edit;
 pub mod medical_records;
 pub mod medical_service_preview;
 pub mod pharmacy_manual_sales;

@@ -99,6 +99,7 @@ fn App() -> Element {
         "/medical-services/preview" => rsx! { MedicalServicePreviewPage {} },
         "/medical-records" | "/dashboard/rekam_medis_list.php" => rsx! { MedicalRecordsPage {} },
         "/medical-records/detail" | "/dashboard/rekam_medis_view.php" => rsx! { MedicalRecordDetailPage {} },
+        "/medical-records/edit" | "/dashboard/rekam_medis_edit.php" => rsx! { MedicalRecordEditPage {} },
         "/dashboard/gaji.php" | "/salary/recap" => rsx! { SalaryRecapPage {} },
         "/hr/leave-requests" | "/dashboard/pengajuan_cuti_resign.php" => rsx! { LeaveRequestsPage {} },
         "/hr/leave-tracking" | "/dashboard/tracking_cuti_resign.php" => rsx! { LeaveTrackingPage {} },
@@ -562,6 +563,9 @@ struct MedicalRecordDetailResponse {
 #[serde(rename_all = "camelCase")]
 struct MedicalRecordDetailData {
     id: i64,
+    doctor_id: Option<i64>,
+    assistant_ids: Vec<i64>,
+    assistant_members: Vec<SearchableMedic>,
     record_code: String,
     patient_name: String,
     patient_citizen_id: Option<String>,
@@ -581,6 +585,7 @@ struct MedicalRecordDetailData {
     created_at: String,
     source_provider: Option<String>,
     visibility_scope: String,
+    can_edit: bool,
     attachments: Vec<MedicalRecordAttachmentData>,
     history: Vec<MedicalRecordHistoryData>,
     remote: Option<RemoteMedicalRecordDetailData>,
@@ -6121,7 +6126,7 @@ fn MedicalRecordDetailPage() -> Element {
                 if let Some(message) = error {
                     p { class: "notice notice--error", role: "alert", "{message}" }
                 } else if let Some(response) = data {
-                    MedicalRecordDetailContent { record: response.record.clone() }
+                    MedicalRecordDetailContent { record: response.record.clone(), mode: mode.clone() }
                 } else {
                     p { class: "content-copy", role: "status", "Memuat detail rekam medis…" }
                 }
@@ -6131,7 +6136,7 @@ fn MedicalRecordDetailPage() -> Element {
 }
 
 #[component]
-fn MedicalRecordDetailContent(record: MedicalRecordDetailData) -> Element {
+fn MedicalRecordDetailContent(record: MedicalRecordDetailData, mode: String) -> Element {
     let citizen_id = record.patient_citizen_id.as_deref().unwrap_or("-");
     let dob = record.patient_dob.as_deref().unwrap_or("-");
     let occupation = record.patient_occupation.as_deref().unwrap_or("-");
@@ -6184,6 +6189,9 @@ fn MedicalRecordDetailContent(record: MedicalRecordDetailData) -> Element {
             p { class: "content-copy", "{gender} · {occupation} · Scope {record.visibility_scope}" }
             if record.remote.is_some() {
                 p { class: "content-copy", "Medical Center · {remote_record_number} · {remote_location}" }
+            }
+            if record.can_edit {
+                a { class: "ru-button ru-button--default", href: "/medical-records/edit?id={record.id}&mode={mode}", "Edit rekam medis" }
             }
         }
         section { class: "medical-record-detail__section",
@@ -6268,6 +6276,281 @@ fn MedicalRecordDetailContent(record: MedicalRecordDetailData) -> Element {
                         MedicalRecordHistoryRow { key: "{record.id}-history-{index}", item: item.clone() }
                     }
                 }
+            }
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MedicalRecordUpdatePayload {
+    patient_name: String,
+    patient_citizen_id: String,
+    patient_occupation: String,
+    patient_dob: String,
+    patient_phone: String,
+    patient_gender: String,
+    patient_address: String,
+    patient_status: String,
+    medical_result: String,
+    doctor_id: i64,
+    assistant_ids: Vec<i64>,
+    operation_type: String,
+    jenis_operasi: String,
+    mode: String,
+}
+
+async fn update_medical_record(
+    csrf: &str,
+    record_id: i64,
+    payload: MedicalRecordUpdatePayload,
+) -> Result<String, String> {
+    let request = Request::post(&format!("/api/ui/medical-records/{record_id}/edit"))
+        .header("X-CSRF-TOKEN", csrf)
+        .json(&payload)
+        .map_err(|_| "Form edit rekam medis tidak valid.".to_owned())?;
+    let response = request
+        .send()
+        .await
+        .map_err(|_| "Pembaruan rekam medis gagal dikirim.".to_owned())?;
+    let status = response.status();
+    let body = response
+        .json::<serde_json::Value>()
+        .await
+        .map_err(|_| "Respons pembaruan tidak valid.".to_owned())?;
+    if status >= 400 || body["success"] != true {
+        return Err(body["message"]
+            .as_str()
+            .unwrap_or("Rekam medis tidak dapat diperbarui.")
+            .to_owned());
+    }
+    Ok(body["message"]
+        .as_str()
+        .unwrap_or("Rekam medis berhasil diperbarui.")
+        .to_owned())
+}
+
+#[component]
+fn MedicalRecordEditPage() -> Element {
+    let record_id = current_query_value("id").unwrap_or_default();
+    let mode = current_query_value("mode").unwrap_or_else(|| "standard".to_owned());
+    let valid_id = record_id.parse::<i64>().is_ok_and(|id| id > 0);
+    let request_path = format!(
+        "/api/ui/medical-records/{record_id}?mode={}",
+        encode_query_component(&mode)
+    );
+    let detail = use_resource(move || {
+        let request_path = request_path.clone();
+        async move {
+            if !valid_id {
+                return Err("ID rekam medis tidak valid.".to_owned());
+            }
+            load_medical_record_detail(&request_path).await
+        }
+    });
+    let result = detail.read().as_ref().cloned();
+    rsx! {
+        document::Title { "Edit rekam medis | EMS2" }
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page medical-records-page",
+            section { class: "content-card medical-record-detail",
+                header { class: "content-header",
+                    div { h1 { "Edit rekam medis" } p { class: "content-copy", "Simpan perubahan klinis dengan hati-hati. Lampiran yang sudah ada tetap dipertahankan." } }
+                    a { class: "medical-record-back-link", href: "/medical-records/detail?id={record_id}&mode={mode}", "Kembali ke detail" }
+                }
+                match result {
+                    Some(Ok(response)) if response.record.can_edit => rsx! { MedicalRecordEditForm { record: response.record.clone(), mode: mode.clone() } },
+                    Some(Ok(_)) => rsx! { p { class: "notice notice--error", role: "alert", "Anda tidak memiliki izin untuk mengedit rekam medis ini." } },
+                    Some(Err(message)) => rsx! { p { class: "notice notice--error", role: "alert", "{message}" } },
+                    None => rsx! { p { class: "content-copy", role: "status", "Memuat data rekam medis…" } },
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn MedicalRecordEditForm(record: MedicalRecordDetailData, mode: String) -> Element {
+    let mut patient_name = use_signal(|| record.patient_name.clone());
+    let mut citizen_id = use_signal(|| record.patient_citizen_id.clone().unwrap_or_default());
+    let mut occupation = use_signal(|| record.patient_occupation.clone().unwrap_or_default());
+    let mut dob = use_signal(|| record.patient_dob.clone().unwrap_or_default());
+    let mut phone = use_signal(|| record.patient_phone.clone().unwrap_or_default());
+    let mut gender = use_signal(|| record.patient_gender.clone().unwrap_or_default());
+    let mut address = use_signal(|| record.patient_address.clone().unwrap_or_default());
+    let mut patient_status = use_signal(|| record.patient_status.clone().unwrap_or_default());
+    let mut medical_result = use_signal(|| record.medical_result_text.clone());
+    let mut doctor_query = use_signal(|| record.doctor_name.clone().unwrap_or_default());
+    let mut selected_doctor = use_signal(|| {
+        record.doctor_id.map(|id| SearchableMedic {
+            id,
+            full_name: record.doctor_name.clone(),
+            position: None,
+        })
+    });
+    let mut doctor_results = use_signal(|| None::<Result<Vec<SearchableMedic>, String>>);
+    let mut assistant_query = use_signal(String::new);
+    let mut selected_assistants = use_signal(|| record.assistant_members.clone());
+    let mut assistant_results = use_signal(|| None::<Result<Vec<SearchableMedic>, String>>);
+    let mut operation_type = use_signal(|| record.operasi_type.clone());
+    let mut jenis_operasi = use_signal(|| record.jenis_operasi.clone().unwrap_or_default());
+    let mut save_state = use_signal(|| None::<Result<String, String>>);
+    let mut saving = use_signal(|| false);
+    let csrf = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
+    let csrf_value = csrf.read().as_ref().and_then(|value| value.as_ref().ok()).cloned();
+    let status = save_state.read().as_ref().cloned();
+    let mode_for_save = mode.clone();
+    let doctor_search_rows = doctor_results
+        .read()
+        .as_ref()
+        .and_then(|result| result.as_ref().ok())
+        .cloned()
+        .unwrap_or_default();
+    let doctor_search_error = doctor_results
+        .read()
+        .as_ref()
+        .and_then(|result| result.as_ref().err())
+        .cloned();
+    let assistant_search_rows = assistant_results
+        .read()
+        .as_ref()
+        .and_then(|result| result.as_ref().ok())
+        .cloned()
+        .unwrap_or_default();
+    let assistant_search_error = assistant_results
+        .read()
+        .as_ref()
+        .and_then(|result| result.as_ref().err())
+        .cloned();
+    let selected_assistant_rows = selected_assistants.read().clone();
+    rsx! {
+        if let Some(Ok(message)) = status.as_ref() { p { class: "notice notice--success", role: "status", "{message}" } }
+        if let Some(Err(message)) = status.as_ref() { p { class: "notice notice--error", role: "alert", "{message}" } }
+        form { class: "medical-record-edit-form",
+            div { class: "medical-record-detail__section",
+                h2 { "Data pasien" }
+                label { class: "form-field", "Nama pasien", input { class: "form-input", value: "{patient_name}", required: true, maxlength: "100", oninput: move |event| patient_name.set(event.value()) } }
+                label { class: "form-field", "Citizen ID", input { class: "form-input", value: "{citizen_id}", required: true, maxlength: "50", oninput: move |event| citizen_id.set(event.value()) } }
+                label { class: "form-field", "Pekerjaan", input { class: "form-input", value: "{occupation}", oninput: move |event| occupation.set(event.value()) } }
+                label { class: "form-field", "Tanggal lahir", input { class: "form-input", r#type: "date", value: "{dob}", required: true, oninput: move |event| dob.set(event.value()) } }
+                label { class: "form-field", "Telepon", input { class: "form-input", value: "{phone}", oninput: move |event| phone.set(event.value()) } }
+                label { class: "form-field", "Jenis kelamin", select { class: "form-input", value: "{gender}", oninput: move |event| gender.set(event.value()), option { value: "", "Pilih" }, option { value: "Laki-laki", "Laki-laki" }, option { value: "Perempuan", "Perempuan" } } }
+                label { class: "form-field", "Alamat", input { class: "form-input", value: "{address}", oninput: move |event| address.set(event.value()) } }
+                label { class: "form-field", "Status pasien", input { class: "form-input", value: "{patient_status}", oninput: move |event| patient_status.set(event.value()) } }
+            }
+            div { class: "medical-record-detail__section",
+                h2 { "Tim dan tindakan" }
+                div { class: "medical-record-edit-team-search",
+                    label { class: "form-field", "Cari dokter DPJP", input { class: "form-input", r#type: "search", autocomplete: "off", value: "{doctor_query}", oninput: move |event| { doctor_query.set(event.value()); doctor_results.set(None); } } }
+                    button { class: "ru-button ru-button--outline", r#type: "button", disabled: doctor_query.read().trim().chars().count() < 2, onclick: move |_| {
+                        let query = doctor_query.read().trim().to_owned();
+                        spawn(async move {
+                            let result = async {
+                                let path = format!("/actions/search_medic.php?q={}", encode_query_component(&query));
+                                let response = Request::get(&path).send().await.map_err(|_| "Pencarian dokter tidak tersedia.".to_owned())?;
+                                if !response.ok() { return Err("Pencarian dokter tidak tersedia.".to_owned()); }
+                                let body = response.json::<MedicSearchResponse>().await.map_err(|_| "Respons pencarian dokter tidak valid.".to_owned())?;
+                                if body.success { Ok(body.medics) } else { Ok(Vec::new()) }
+                            }.await;
+                            if doctor_query.read().trim() == query { doctor_results.set(Some(result)); }
+                        });
+                    }, "Cari" }
+                    if let Some(error) = doctor_search_error { p { class: "notice notice--error", role: "alert", "{error}" } }
+                    if !doctor_search_rows.is_empty() {
+                        div { class: "medical-record-edit-team-results", role: "listbox", aria_label: "Hasil pencarian dokter DPJP",
+                            for medic in doctor_search_rows {
+                                button { class: "medical-record-edit-team-option", r#type: "button", role: "option", key: "doctor-{medic.id}", onclick: move |_| { doctor_query.set(medic.full_name.clone().unwrap_or_default()); selected_doctor.set(Some(medic.clone())); doctor_results.set(None); },
+                                    strong { "{medic.full_name.as_deref().unwrap_or_default()}" }
+                                    span { "{medic.position.as_deref().unwrap_or_default()}" }
+                                }
+                            }
+                        }
+                    }
+                    if let Some(medic) = selected_doctor.read().as_ref() { p { class: "content-copy", "DPJP dipilih: {medic.full_name.as_deref().unwrap_or_default()}" } }
+                }
+                div { class: "medical-record-edit-team-search",
+                    label { class: "form-field", "Cari asisten operasi", input { class: "form-input", r#type: "search", autocomplete: "off", value: "{assistant_query}", oninput: move |event| { assistant_query.set(event.value()); assistant_results.set(None); } } }
+                    button { class: "ru-button ru-button--outline", r#type: "button", disabled: assistant_query.read().trim().chars().count() < 2, onclick: move |_| {
+                        let query = assistant_query.read().trim().to_owned();
+                        spawn(async move {
+                            let result = async {
+                                let path = format!("/actions/search_user_rh.php?q={}&scope=assistant", encode_query_component(&query));
+                                let response = Request::get(&path).send().await.map_err(|_| "Pencarian asisten tidak tersedia.".to_owned())?;
+                                if !response.ok() { return Err("Pencarian asisten tidak tersedia.".to_owned()); }
+                                response.json::<Vec<SearchableMedic>>().await.map_err(|_| "Respons pencarian asisten tidak valid.".to_owned())
+                            }.await;
+                            if assistant_query.read().trim() == query { assistant_results.set(Some(result)); }
+                        });
+                    }, "Cari" }
+                    if let Some(error) = assistant_search_error { p { class: "notice notice--error", role: "alert", "{error}" } }
+                    if !assistant_search_rows.is_empty() {
+                        div { class: "medical-record-edit-team-results", role: "listbox", aria_label: "Hasil pencarian asisten operasi",
+                            for medic in assistant_search_rows {
+                                button { class: "medical-record-edit-team-option", r#type: "button", role: "option", key: "assistant-{medic.id}", onclick: move |_| { if !selected_assistants.read().iter().any(|selected| selected.id == medic.id) { selected_assistants.write().push(medic.clone()); } assistant_query.set(String::new()); assistant_results.set(None); },
+                                    strong { "{medic.full_name.as_deref().unwrap_or_default()}" }
+                                    span { "{medic.position.as_deref().unwrap_or_default()}" }
+                                }
+                            }
+                        }
+                    }
+                    if selected_assistant_rows.is_empty() { p { class: "notice notice--warning", role: "status", "Pilih minimal satu asisten operasi." } }
+                    div { class: "medical-record-edit-selected-team",
+                        for medic in selected_assistant_rows {
+                            span { class: "medical-record-edit-selected-person", key: "selected-assistant-{medic.id}",
+                                "{medic.full_name.as_deref().unwrap_or_default()}"
+                                button { class: "ru-button ru-button--ghost", r#type: "button", aria_label: "Hapus asisten {medic.full_name.as_deref().unwrap_or_default()}", onclick: move |_| selected_assistants.write().retain(|selected| selected.id != medic.id), "Hapus" }
+                            }
+                        }
+                    }
+                }
+                label { class: "form-field", "Jenis operasi", select { class: "form-input", value: "{operation_type}", oninput: move |event| operation_type.set(event.value()), option { value: "minor", "Minor" }, option { value: "major", "Major" } } }
+                label { class: "form-field", "Nama tindakan", input { class: "form-input", value: "{jenis_operasi}", oninput: move |event| jenis_operasi.set(event.value()) } }
+            }
+            div { class: "medical-record-detail__section medical-record-edit-form__clinical",
+                h2 { "Hasil rekam medis" }
+                label { class: "form-field", "Catatan klinis", textarea { class: "form-input", rows: "12", required: true, value: "{medical_result}", oninput: move |event| medical_result.set(event.value()) } }
+                p { class: "content-copy", "Catatan disimpan sebagai teks aman. Pemformatan HTML dari editor lama tidak dipertahankan." }
+            }
+            div { class: "medical-record-edit-actions",
+                button { class: "ru-button ru-button--default", r#type: "button", disabled: *saving.read() || csrf_value.is_none(), onclick: move |_| {
+                    if *saving.read() { return; }
+                    let Some(csrf) = csrf_value.clone() else { save_state.set(Some(Err("Token sesi tidak tersedia.".to_owned()))); return; };
+                    let Some(doctor_id) = selected_doctor.read().as_ref().map(|medic| medic.id) else { save_state.set(Some(Err("Pilih dokter DPJP dari hasil pencarian.".to_owned()))); return; };
+                    let assistant_ids = selected_assistants.read().iter().map(|medic| medic.id).collect::<Vec<_>>();
+                    if assistant_ids.is_empty() { save_state.set(Some(Err("Pilih minimal satu asisten operasi.".to_owned()))); return; }
+                    saving.set(true);
+                    let record_id = record.id;
+                    let payload = MedicalRecordUpdatePayload {
+                        patient_name: patient_name.read().clone(),
+                        patient_citizen_id: citizen_id.read().clone(),
+                        patient_occupation: occupation.read().clone(),
+                        patient_dob: dob.read().clone(),
+                        patient_phone: phone.read().clone(),
+                        patient_gender: gender.read().clone(),
+                        patient_address: address.read().clone(),
+                        patient_status: patient_status.read().clone(),
+                        medical_result: medical_result.read().clone(),
+                        doctor_id,
+                        assistant_ids,
+                        operation_type: operation_type.read().clone(),
+                        jenis_operasi: jenis_operasi.read().clone(),
+                        mode: mode_for_save.clone(),
+                    };
+                    spawn(async move {
+                        let result = update_medical_record(&csrf, record_id, payload).await;
+                        saving.set(false);
+                        save_state.set(Some(result));
+                    });
+                }, if *saving.read() { "Menyimpan…" } else { "Simpan perubahan" } }
+                a { class: "ru-button ru-button--outline", href: "/medical-records/detail?id={record.id}&mode={mode}", "Batal" }
             }
         }
     }
