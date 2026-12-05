@@ -16,4 +16,5 @@ pub mod profile_documents;
 pub mod push_subscriptions;
 pub mod registration;
 pub mod search_dpjp;
+pub mod search_medic;
 pub mod secure_files;

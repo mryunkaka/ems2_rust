@@ -236,3 +236,7 @@ Laravel Rust's auth middleware sends guests to the route registered by `#[larave
 ## DPJP autocomplete endpoint
 
 `GET /ajax/search_dpjp.php` is ported to `src/http/handlers/search_dpjp.rs`. It requires an authenticated session, returns an empty array for queries shorter than two characters, searches active users in the six legacy position values by case-insensitive full-name substring, sorts by name, returns at most ten results, and maps the legacy position labels. AJAX guests receive the legacy JSON 401 response. The Rust endpoint applies a 60-request-per-minute throttle. Unit and isolated synthetic MySQL HTTP tests cover label mapping, active/position filters, query matching, ordering, result limits, short queries, and guest rejection. The Dioxus forms that currently consume this autocomplete are still pending migration.
+
+## Pharmacy medic search endpoint
+
+`GET /actions/search_medic.php` is ported to `src/http/handlers/search_medic.rs`. It preserves the `{success, medics}` response, active-user substring lookup, name ordering, ten-row limit, and the legacy two-byte short-query behavior. Guests receive JSON 401; the route is throttled at 20 requests per minute. Database failures return a redacted 503 response. An isolated synthetic MySQL HTTP test covers active-user filtering, null names, result ordering/limit, short-query response, and guest rejection. The two consumers in legacy `dashboard/konsumen.php` remain pending migration to the Dioxus pharmacy form.
