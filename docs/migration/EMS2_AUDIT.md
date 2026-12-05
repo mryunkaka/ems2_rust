@@ -133,7 +133,7 @@ The `src/actions/ai_queue.rs` lifecycle layer now implements locked FIFO claimin
 
 ## Inbox deletion slice
 
-`POST /actions/delete_inbox.php` is now a Rust handler behind session authentication and the web CSRF middleware. It scopes personal row deletion to the caller, preserves optional schema behavior for shared inbox items, applies all-division/management/division visibility for bulk hide, and returns aggregate JSON only. Synthetic MySQL HTTP coverage verifies caller scoping, visible-item bulk hide, unauthenticated access, invalid source types, and cross-site CSRF rejection.
+`POST /actions/delete_inbox.php` is now a Rust handler behind session authentication and the web CSRF middleware. It scopes personal row deletion to the caller, preserves optional schema behavior for shared inbox items, applies all-division/management/division visibility for bulk hide, and returns aggregate JSON only. Synthetic MySQL HTTP coverage verifies caller scoping, visible-item bulk hide, unauthenticated access, invalid source types, and cross-site CSRF rejection. The matching `POST /actions/read_inbox.php` Rust route now marks personal notifications or shared letters/minutes as read and supports `bulk_action=mark_all` for the caller’s visible division scope. Its synthetic MySQL test verifies own-row scoping, visible shared records, other-division exclusion, invalid source types, guests, and CSRF; duplicate shared-state updates preserve existing deleted state. Inbox listing/rendering (`get_inbox.php`) and attachment behavior remain pending.
 
 ## Pharmacy auto-offline countdown slice
 

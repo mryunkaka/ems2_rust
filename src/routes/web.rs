@@ -60,6 +60,9 @@ pub fn routes(route: &mut Router) {
         .post("/actions/delete_inbox.php", inbox::delete)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
+        .post("/actions/read_inbox.php", inbox::mark_read)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
         .post("/actions/save_push_subscription.php", push_subscriptions::store)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route

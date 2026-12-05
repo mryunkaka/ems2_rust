@@ -66,6 +66,100 @@ pub async fn delete(
     Ok(response(true, None))
 }
 
+#[laravel::input]
+#[validate(authenticated)]
+pub struct ReadInboxRequest {
+    item_id: Option<i64>,
+    id: Option<i64>,
+    source_type: Option<String>,
+    bulk_action: Option<String>,
+}
+
+pub async fn mark_read(
+    Authenticated(user): Authenticated<User>,
+    input: ValidRequest<ReadInboxRequest>,
+) -> laravel::Result<Json<DeleteInboxResponse>> {
+    let (form, _) = input.into_parts();
+    let response = |success, message| Json(DeleteInboxResponse { success, message });
+    if user.id <= 0 {
+        return Ok(response(false, None));
+    }
+
+    let source_type = form.source_type.as_deref().unwrap_or("user_inbox").trim();
+    if form.bulk_action.as_deref() == Some("mark_all") {
+        mark_all_read(user.id, user.division.as_deref().unwrap_or_default()).await?;
+        return Ok(response(true, None));
+    }
+
+    let item_id = form.item_id.or(form.id).unwrap_or_default();
+    if item_id <= 0 {
+        return Ok(response(false, None));
+    }
+    if source_type == "user_inbox" {
+        db::query!("UPDATE user_inbox SET is_read = 1 WHERE id = {item_id} AND user_id = {user.id}")
+            .update()
+            .await?;
+        return Ok(response(true, None));
+    }
+    if !table_exists("user_inbox_state").await? {
+        return Ok(response(false, Some("Tabel user_inbox_state belum tersedia.")));
+    }
+    if !matches!(source_type, "incoming_letter" | "meeting_minutes") {
+        return Ok(response(false, None));
+    }
+
+    db::query!(
+        "INSERT INTO user_inbox_state (user_id, item_type, item_id, is_read, is_deleted, read_at, deleted_at) VALUES ({user.id}, {source_type}, {item_id}, 1, 0, NOW(), NULL) ON DUPLICATE KEY UPDATE is_read = 1, read_at = NOW()"
+    )
+    .insert()
+    .await?;
+    Ok(response(true, None))
+}
+
+async fn mark_all_read(user_id: i64, division: &str) -> laravel::Result<()> {
+    let connection = db::default_connection()?;
+    connection
+        .transaction(async |tx| {
+            if table_exists_in(tx, "user_inbox_state").await? {
+                let normalized_division = normalize_division(division);
+                let management = !normalized_division.is_empty() && normalized_division != "Medis";
+
+                if table_exists_in(tx, "incoming_letters").await? {
+                    if column_exists_in(tx, "incoming_letters", "division_scope").await? {
+                        if management {
+                            db::query!(tx, "INSERT INTO user_inbox_state (user_id, item_type, item_id, is_read, is_deleted, read_at, deleted_at) SELECT {user_id}, 'incoming_letter', l.id, 1, 0, NOW(), NULL FROM incoming_letters l WHERE l.division_scope IN ('All Divisi', 'All Divisi Manajemen', {normalized_division}) ON DUPLICATE KEY UPDATE is_read = 1, read_at = NOW()")
+                                .insert().await?;
+                        } else {
+                            db::query!(tx, "INSERT INTO user_inbox_state (user_id, item_type, item_id, is_read, is_deleted, read_at, deleted_at) SELECT {user_id}, 'incoming_letter', l.id, 1, 0, NOW(), NULL FROM incoming_letters l WHERE l.division_scope IN ('All Divisi', {normalized_division}) ON DUPLICATE KEY UPDATE is_read = 1, read_at = NOW()")
+                                .insert().await?;
+                        }
+                    } else if column_exists_in(tx, "incoming_letters", "target_user_id").await? {
+                        db::query!(tx, "INSERT INTO user_inbox_state (user_id, item_type, item_id, is_read, is_deleted, read_at, deleted_at) SELECT {user_id}, 'incoming_letter', l.id, 1, 0, NOW(), NULL FROM incoming_letters l WHERE l.target_user_id = {user_id} ON DUPLICATE KEY UPDATE is_read = 1, read_at = NOW()")
+                            .insert().await?;
+                    }
+                }
+
+                if table_exists_in(tx, "meeting_minutes").await?
+                    && column_exists_in(tx, "meeting_minutes", "division_scope").await?
+                {
+                    if management {
+                        db::query!(tx, "INSERT INTO user_inbox_state (user_id, item_type, item_id, is_read, is_deleted, read_at, deleted_at) SELECT {user_id}, 'meeting_minutes', m.id, 1, 0, NOW(), NULL FROM meeting_minutes m WHERE m.division_scope IN ('All Divisi', 'All Divisi Manajemen', {normalized_division}) ON DUPLICATE KEY UPDATE is_read = 1, read_at = NOW()")
+                            .insert().await?;
+                    } else {
+                        db::query!(tx, "INSERT INTO user_inbox_state (user_id, item_type, item_id, is_read, is_deleted, read_at, deleted_at) SELECT {user_id}, 'meeting_minutes', m.id, 1, 0, NOW(), NULL FROM meeting_minutes m WHERE m.division_scope IN ('All Divisi', {normalized_division}) ON DUPLICATE KEY UPDATE is_read = 1, read_at = NOW()")
+                            .insert().await?;
+                    }
+                }
+            }
+
+            db::query!(tx, "UPDATE user_inbox SET is_read = 1 WHERE user_id = {user_id}")
+                .update()
+                .await?;
+            Ok(())
+        })
+        .await
+}
+
 async fn delete_all(user_id: i64, division: &str) -> laravel::Result<()> {
     let connection = db::default_connection()?;
     connection

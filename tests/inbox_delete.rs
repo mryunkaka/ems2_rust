@@ -67,6 +67,65 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
 ) -> laravel::Result<()> {
     create_tables().await?;
 
+    let read_personal = app
+        .post("/actions/read_inbox.php")
+        .acting_as(&user(42, "Medical"))
+        .form([("_token", "synthetic-csrf-token"), ("item_id", "100")])
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(read_personal["success"], true);
+    let personal_read: i64 = laravel::db::query!("SELECT is_read FROM user_inbox WHERE id = 100 AND user_id = 42")
+        .scalar()
+        .await?
+        .unwrap_or_default();
+    let other_personal_read: i64 =
+        laravel::db::query!("SELECT is_read FROM user_inbox WHERE id = 101 AND user_id = 43")
+            .scalar()
+            .await?
+            .unwrap_or_default();
+    assert_eq!(personal_read, 1);
+    assert_eq!(other_personal_read, 0);
+
+    let read_letter = app
+        .post("/actions/read_inbox.php")
+        .acting_as(&user(42, "Medical"))
+        .form([
+            ("_token", "synthetic-csrf-token"),
+            ("item_id", "201"),
+            ("source_type", "incoming_letter"),
+        ])
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(read_letter["success"], true);
+    laravel::db::query!("INSERT INTO incoming_letters (id, target_user_id, division_scope) VALUES (204, 43, 'Medis'), (205, 43, 'Executive')")
+        .insert()
+        .await?;
+    laravel::db::query!("INSERT INTO meeting_minutes (id, division_scope) VALUES (304, 'Medis'), (305, 'Executive')")
+        .insert()
+        .await?;
+    let read_all = app
+        .post("/actions/read_inbox.php")
+        .acting_as(&user(42, "Medical"))
+        .form([("_token", "synthetic-csrf-token"), ("bulk_action", "mark_all")])
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(read_all["success"], true);
+    let visible_read: i64 = laravel::db::query!("SELECT COUNT(*) AS total FROM user_inbox_state WHERE user_id = 42 AND is_read = 1 AND ((item_type = 'incoming_letter' AND item_id IN (201, 202, 204)) OR (item_type = 'meeting_minutes' AND item_id IN (301, 302, 304)))")
+        .scalar()
+        .await?
+        .unwrap_or_default();
+    let hidden_state: i64 = laravel::db::query!(
+        "SELECT COUNT(*) AS total FROM user_inbox_state WHERE user_id = 42 AND item_id IN (203, 205, 303, 305)"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(visible_read, 6);
+    assert_eq!(hidden_state, 0);
+
     let bulk = app
         .post("/actions/delete_inbox.php")
         .acting_as(&user(42, "Medical"))
@@ -97,7 +156,7 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     .unwrap_or_default();
     assert_eq!(remaining_inbox, 0);
     assert_eq!(other_user_inbox, 1);
-    assert_eq!(visible_state, 4);
+    assert_eq!(visible_state, 6);
     assert_eq!(out_of_division_state, 0);
 
     let deleted = app
@@ -133,6 +192,28 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         .await
         .assert_redirect_contains("/login");
     app.post("/actions/delete_inbox.php")
+        .acting_as(&user(42, "Medical"))
+        .header("sec-fetch-site", "cross-site")
+        .form([("_token", "invalid-csrf-token"), ("item_id", "100")])
+        .await
+        .assert_status(419);
+    let invalid_read = app
+        .post("/actions/read_inbox.php")
+        .acting_as(&user(42, "Medical"))
+        .form([
+            ("_token", "synthetic-csrf-token"),
+            ("item_id", "201"),
+            ("source_type", "unknown"),
+        ])
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(invalid_read["success"], false);
+    app.post("/actions/read_inbox.php")
+        .form([("_token", "synthetic-csrf-token"), ("item_id", "100")])
+        .await
+        .assert_redirect_contains("/login");
+    app.post("/actions/read_inbox.php")
         .acting_as(&user(42, "Medical"))
         .header("sec-fetch-site", "cross-site")
         .form([("_token", "invalid-csrf-token"), ("item_id", "100")])
