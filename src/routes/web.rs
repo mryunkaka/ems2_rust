@@ -8,7 +8,7 @@ use crate::http::handlers::{
     cooperation_member_status, deployment_status, document_search, frontend, heartbeat, inbox, leave_requests,
     medical_center_pulls, medical_service_preview, pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales,
     profile_documents, push_subscriptions, registration, search_dpjp, search_medic, search_user_rh, secure_files,
-    training_availability,
+    surat_code, training_availability,
 };
 
 pub fn routes(route: &mut Router) {
@@ -201,6 +201,10 @@ pub fn routes(route: &mut Router) {
     route.get("/ajax/ai_queue_status.php", ai_queue_status::show);
     route.get("/ajax/ai_usage_queue_status.php", ai_queue_status::monitor);
     route.get("/ajax/ai_usage_monitoring.php", ai_usage_monitoring::index);
+    route
+        .get("/ajax/generate_surat_code.php", surat_code::generate)
+        .middleware(Throttle::per_minute(10).bucket("surat-code"))
+        .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/ajax/search_dpjp.php", search_dpjp::search)
         .middleware(Throttle::per_minute(60).bucket("dpjp-search"));

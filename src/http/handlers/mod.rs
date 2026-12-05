@@ -30,4 +30,5 @@ pub mod search_dpjp;
 pub mod search_medic;
 pub mod search_user_rh;
 pub mod secure_files;
+pub mod surat_code;
 pub mod training_availability;
