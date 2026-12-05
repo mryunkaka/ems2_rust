@@ -73,6 +73,14 @@ pub async fn show(
                 > 0
     } else if relative.starts_with("storage/general_affair/cooperation_inputs/") {
         matches!(division.as_str(), "General Affair" | "Executive" | "Secretary")
+    } else if relative.starts_with("storage/secretary/file_records/") {
+        secretary_attachment_allowed(relative, &division, SecretaryAttachment::FileRecord).await?
+    } else if relative.starts_with("storage/secretary/visit_agendas/") {
+        secretary_attachment_allowed(relative, &division, SecretaryAttachment::VisitAgenda).await?
+    } else if relative.starts_with("storage/secretary/internal_coordinations/") {
+        secretary_attachment_allowed(relative, &division, SecretaryAttachment::InternalCoordination).await?
+    } else if relative.starts_with("storage/secretary/confidential_letters/") {
+        secretary_attachment_allowed(relative, &division, SecretaryAttachment::ConfidentialLetter).await?
     } else if relative.starts_with("storage/letters/") {
         if !valid_division(&division) {
             false
@@ -147,6 +155,64 @@ async fn table_exists(table: &str) -> laravel::Result<bool> {
     let count: i64 = db::query!("SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = {table}")
         .scalar().await?.unwrap_or_default();
     Ok(count > 0)
+}
+
+#[derive(Clone, Copy)]
+enum SecretaryAttachment {
+    FileRecord,
+    VisitAgenda,
+    InternalCoordination,
+    ConfidentialLetter,
+}
+
+async fn secretary_attachment_allowed(
+    relative_path: &str,
+    division: &str,
+    attachment: SecretaryAttachment,
+) -> laravel::Result<bool> {
+    if !valid_division(division) {
+        return Ok(false);
+    }
+
+    let scope: Option<FileScope> = match attachment {
+        SecretaryAttachment::FileRecord => {
+            if !table_exists("secretary_file_record_attachments").await?
+                || !table_exists("secretary_file_records").await?
+            {
+                return Ok(false);
+            }
+            db::query!("SELECT r.owner_division AS division_scope FROM secretary_file_record_attachments a INNER JOIN secretary_file_records r ON r.id = a.record_id WHERE a.file_path = {relative_path} LIMIT 1")
+                .select_one_as().await?
+        }
+        SecretaryAttachment::VisitAgenda => {
+            if !table_exists("secretary_visit_agenda_attachments").await?
+                || !table_exists("secretary_visit_agendas").await?
+            {
+                return Ok(false);
+            }
+            db::query!("SELECT r.owner_division AS division_scope FROM secretary_visit_agenda_attachments a INNER JOIN secretary_visit_agendas r ON r.id = a.agenda_id WHERE a.file_path = {relative_path} LIMIT 1")
+                .select_one_as().await?
+        }
+        SecretaryAttachment::InternalCoordination => {
+            if !table_exists("secretary_internal_coordination_attachments").await?
+                || !table_exists("secretary_internal_coordinations").await?
+            {
+                return Ok(false);
+            }
+            db::query!("SELECT r.owner_division AS division_scope FROM secretary_internal_coordination_attachments a INNER JOIN secretary_internal_coordinations r ON r.id = a.coordination_id WHERE a.file_path = {relative_path} LIMIT 1")
+                .select_one_as().await?
+        }
+        SecretaryAttachment::ConfidentialLetter => {
+            if !table_exists("secretary_confidential_letter_attachments").await?
+                || !table_exists("secretary_confidential_letters").await?
+            {
+                return Ok(false);
+            }
+            db::query!("SELECT r.owner_division AS division_scope FROM secretary_confidential_letter_attachments a INNER JOIN secretary_confidential_letters r ON r.id = a.letter_id WHERE a.file_path = {relative_path} LIMIT 1")
+                .select_one_as().await?
+        }
+    };
+    Ok(scope.is_some_and(|scope| normalize_division(scope.division_scope.as_deref().unwrap_or_default()) == division))
 }
 
 fn normalize_division(value: &str) -> String {
