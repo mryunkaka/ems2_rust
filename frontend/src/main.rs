@@ -83,6 +83,7 @@ fn App() -> Element {
         "/medical-center/monitor" | "/dashboard/medical_center_records_monitor.php" => {
             rsx! { MedicalCenterMonitorPage {} }
         }
+        "/medical-services/preview" => rsx! { MedicalServicePreviewPage {} },
         "/hr/leave-requests" | "/dashboard/pengajuan_cuti_resign.php" => rsx! { LeaveRequestsPage {} },
         "/hr/leave-tracking" | "/dashboard/tracking_cuti_resign.php" => rsx! { LeaveTrackingPage {} },
         "/hr/leave-history" | "/dashboard/history_cuti_resign.php" => rsx! { LeaveHistoryPage {} },
@@ -333,6 +334,62 @@ async fn post_json_dynamic<T: DeserializeOwned>(
         .json::<T>()
         .await
         .map_err(|_| "Status kerja sama tidak dapat dimuat.".to_owned())
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct MedicalServicePricePreview {
+    success: bool,
+    total: i64,
+    breakdown: MedicalServicePriceBreakdown,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct MedicalServicePriceBreakdown {
+    base_price: i64,
+    medicine: MedicalServiceMedicineBreakdown,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct MedicalServiceMedicineBreakdown {
+    count: usize,
+    per_item: i64,
+    #[serde(rename = "type")]
+    medicine_type: String,
+    subtotal: i64,
+}
+
+async fn calculate_medical_service_price(
+    csrf_token: &str,
+    service_type: &str,
+    service_detail: &str,
+    operation_level: &str,
+    quantity: i64,
+    gunshot: bool,
+    medicine_count: usize,
+) -> Result<MedicalServicePricePreview, String> {
+    let body = serde_json::json!({
+        "service_type": service_type,
+        "service_detail": service_detail,
+        "operasi_tingkat": operation_level,
+        "qty": quantity,
+        "is_gunshot": if gunshot { "1" } else { "0" },
+        "meds": (0..medicine_count).map(|index| format!("wound-{index}")).collect::<Vec<_>>(),
+    });
+    let request = Request::post("/api/medical-services/price-preview")
+        .header("X-CSRF-TOKEN", csrf_token)
+        .json(&body)
+        .map_err(|_| "Permintaan kalkulasi harga tidak valid.".to_owned())?;
+    let response = request
+        .send()
+        .await
+        .map_err(|_| "Koneksi kalkulasi harga gagal.".to_owned())?;
+    if !response.ok() {
+        return Err("Harga layanan belum dapat dihitung. Periksa pilihan lalu coba lagi.".to_owned());
+    }
+    response
+        .json::<MedicalServicePricePreview>()
+        .await
+        .map_err(|_| "Respons harga layanan tidak valid.".to_owned())
 }
 
 async fn load_pharmacy_sales() -> Result<PharmacySalesData, String> {
@@ -2005,6 +2062,12 @@ fn DashboardPage() -> Element {
                         nav { class: "dashboard-nav", "aria-label": "Dashboard",
                             h2 { "Medis" }
                             a { class: "nav-link", href: "/medical-center/monitor", "Monitoring Rekam Medis GET" }
+                        }
+                    }
+                    if data.cuti_info.is_none() {
+                        nav { class: "dashboard-nav", "aria-label": "Layanan medis",
+                            h2 { "Layanan medis" }
+                            a { class: "nav-link", href: "/medical-services/preview", "Kalkulator harga layanan" }
                         }
                     }
                     if data.can_view_attendance_report {
@@ -4290,6 +4353,173 @@ struct MonitorRun {
     records_skipped: u32,
     started_at: Option<String>,
     finished_at: Option<String>,
+}
+
+#[component]
+fn MedicalServicePreviewPage() -> Element {
+    let mut service_type = use_signal(|| "Pingsan".to_owned());
+    let mut service_detail = use_signal(|| "RS".to_owned());
+    let mut operation_level = use_signal(|| "Ringan".to_owned());
+    let mut quantity = use_signal(|| 1_i64);
+    let mut medicine_count = use_signal(|| 0_usize);
+    let mut gunshot = use_signal(|| false);
+    let mut busy = use_signal(|| false);
+    let mut preview = use_signal(|| None::<Result<MedicalServicePricePreview, String>>);
+    let csrf_token = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
+    let csrf = csrf_token
+        .read()
+        .as_ref()
+        .and_then(|token| token.as_ref().ok())
+        .cloned()
+        .unwrap_or_default();
+
+    rsx! {
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page",
+            section { class: "content-card",
+                header { class: "content-header",
+                    div {
+                        h1 { "Kalkulator harga layanan" }
+                        p { class: "content-copy", "Pratinjau harga memakai regulasi EMS yang aktif. Kalkulasi ini belum menyimpan transaksi." }
+                    }
+                }
+                div { class: "medical-preview-form",
+                    label { class: "field", "Jenis layanan"
+                        select { value: "{service_type}", onchange: move |event| {
+                            let next = event.value();
+                            service_detail.set(match next.as_str() {
+                                "Pingsan" => "RS",
+                                "Treatment" => "RS",
+                                "Surat" => "Kesehatan",
+                                "Operasi" => "Kecil",
+                                "Rawat Inap" => "Reguler",
+                                "Kematian" => "Pemakaman",
+                                _ => "",
+                            }.to_owned());
+                            service_type.set(next);
+                            preview.set(None);
+                        },
+                            option { value: "Pingsan", "Pingsan" }
+                            option { value: "Treatment", "Treatment" }
+                            option { value: "Surat", "Surat" }
+                            option { value: "Operasi", "Operasi" }
+                            option { value: "Rawat Inap", "Rawat Inap" }
+                            option { value: "Kematian", "Kematian" }
+                        }
+                    }
+                    label { class: "field", "Detail layanan"
+                        select { value: "{service_detail}", onchange: move |event| {
+                            service_detail.set(event.value());
+                            preview.set(None);
+                        },
+                            if service_type() == "Pingsan" {
+                                option { value: "RS", "RS" }
+                                option { value: "Paleto", "Paleto" }
+                                option { value: "Gunung/Laut", "Gunung/Laut" }
+                                option { value: "Zona Perang", "Zona Perang" }
+                                option { value: "UFC", "UFC" }
+                            } else if service_type() == "Treatment" {
+                                option { value: "RS", "RS" }
+                                option { value: "Luar", "Luar RS" }
+                            } else if service_type() == "Surat" {
+                                option { value: "Kesehatan", "Kesehatan" }
+                                option { value: "Psikologi", "Psikologi" }
+                            } else if service_type() == "Operasi" {
+                                option { value: "Kecil", "Kecil" }
+                                option { value: "Besar", "Besar" }
+                            } else if service_type() == "Rawat Inap" {
+                                option { value: "Reguler", "Reguler" }
+                                option { value: "VIP", "VIP" }
+                            } else {
+                                option { value: "Pemakaman", "Pemakaman" }
+                                option { value: "Kremasi", "Kremasi" }
+                            }
+                        }
+                    }
+                    if service_type() == "Operasi" {
+                        label { class: "field", "Tingkat operasi"
+                            select { value: "{operation_level}", onchange: move |event| {
+                                operation_level.set(event.value());
+                                preview.set(None);
+                            },
+                                option { value: "Ringan", "Ringan" }
+                                option { value: "Sedang", "Sedang" }
+                                option { value: "Berat", "Berat" }
+                            }
+                        }
+                    }
+                    if service_type() == "Rawat Inap" {
+                        label { class: "field", "Jumlah hari"
+                            input { r#type: "number", min: "1", max: "365", value: "{quantity}", oninput: move |event| {
+                                quantity.set(event.value().parse::<i64>().unwrap_or(1).clamp(1, 365));
+                                preview.set(None);
+                            } }
+                        }
+                    }
+                    if service_type() == "Pingsan" || service_type() == "Treatment" {
+                        label { class: "field", "Jumlah area obat"
+                            input { r#type: "number", min: "0", max: "8", value: "{medicine_count}", oninput: move |event| {
+                                medicine_count.set(event.value().parse::<usize>().unwrap_or_default().min(8));
+                                preview.set(None);
+                            } }
+                        }
+                        label { class: "field field-checkbox",
+                            input { r#type: "checkbox", checked: "{gunshot}", onchange: move |event| {
+                                gunshot.set(event.checked());
+                                preview.set(None);
+                            } }
+                            "Luka tembak"
+                        }
+                    }
+                }
+                div { class: "medical-preview-actions",
+                    Button {
+                        button_type: "button",
+                        variant: ButtonVariant::Default,
+                        disabled: busy() || csrf.is_empty(),
+                        onclick: move |_| {
+                            let csrf = csrf.clone();
+                            let service = service_type.read().clone();
+                            let detail = service_detail.read().clone();
+                            let level = operation_level.read().clone();
+                            let qty = quantity();
+                            let meds = medicine_count();
+                            let gunshot_value = gunshot();
+                            busy.set(true);
+                            preview.set(None);
+                            spawn(async move {
+                                let result = calculate_medical_service_price(&csrf, &service, &detail, &level, qty, gunshot_value, meds).await;
+                                preview.set(Some(result));
+                                busy.set(false);
+                            });
+                        },
+                        if busy() { "Menghitung…" } else { "Hitung harga" }
+                    }
+                }
+                match preview.read().as_ref() {
+                    Some(Ok(result)) if result.success => rsx! {
+                        section { class: "notice notice--success", role: "status",
+                            h2 { "Total: ${result.total}" }
+                            p { "Harga dasar: ${result.breakdown.base_price}" }
+                            if result.breakdown.medicine.count > 0 {
+                                p { "Obat: {result.breakdown.medicine.count} × ${result.breakdown.medicine.per_item} = ${result.breakdown.medicine.subtotal} ({result.breakdown.medicine.medicine_type})" }
+                            }
+                        }
+                    },
+                    Some(Err(message)) => rsx! { p { class: "notice notice--error", role: "alert", "{message}" } },
+                    _ => rsx! {},
+                }
+            }
+        }
+    }
 }
 
 #[component]

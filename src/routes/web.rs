@@ -6,8 +6,9 @@ use crate::http::handlers::{
     account_pin, account_profile, activity_feed, ai_queue_status, ai_queue_submit, ai_queue_work, ai_usage_monitoring,
     attendance_report, auth, birthday_notices, consumer_import, consumer_name_corrections, consumer_sales,
     cooperation_member_status, deployment_status, document_search, frontend, heartbeat, inbox, leave_requests,
-    medical_center_pulls, pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales, profile_documents, push_subscriptions,
-    registration, search_dpjp, search_medic, search_user_rh, secure_files, training_availability,
+    medical_center_pulls, medical_service_preview, pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales,
+    profile_documents, push_subscriptions, registration, search_dpjp, search_medic, search_user_rh, secure_files,
+    training_availability,
 };
 
 pub fn routes(route: &mut Router) {
@@ -99,6 +100,9 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/medical-center/monitor", frontend::medical_center_monitor)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/medical-services/preview", frontend::medical_service_preview_page)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/hr/leave-requests", leave_requests::page)
@@ -195,6 +199,14 @@ pub fn routes(route: &mut Router) {
     route
         .get("/ajax/search_dpjp.php", search_dpjp::search)
         .middleware(Throttle::per_minute(60).bucket("dpjp-search"));
+    route
+        .post("/ajax/ems_preview_price.php", medical_service_preview::preview)
+        .middleware(PreventRequestForgery::new())
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post("/api/medical-services/price-preview", medical_service_preview::preview)
+        .middleware(PreventRequestForgery::new())
+        .middleware(crate::http::middleware::redirect_unauthenticated);
     route.get("/actions/search_medic.php", search_medic::search);
     route.get("/ajax/search_user_rh.php", search_user_rh::search);
     route.get("/ajax/document_search.php", document_search::search);

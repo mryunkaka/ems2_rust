@@ -341,6 +341,16 @@ pub async fn medical_center_monitor(auth: Auth<User>, session: Session) -> larav
     Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
 }
 
+pub async fn medical_service_preview_page(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
+    let Some(user) = auth.user().await? else {
+        return Ok(Redirect::to("/login").into_response());
+    };
+    if crate::http::handlers::auth::user_is_on_cuti(user.id).await? {
+        return Ok(Redirect::to("/dashboard/pengajuan_cuti_resign.php").into_response());
+    }
+    Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
+}
+
 pub async fn pharmacy_recap(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
     let Some(user) = auth.user().await? else {
         return Ok(Redirect::to("/login").into_response());
