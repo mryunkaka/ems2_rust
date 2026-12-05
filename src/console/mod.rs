@@ -1,3 +1,4 @@
+mod ai_queue_medical_audits;
 mod check_farmasi_online;
 mod cleanup_farmasi;
 mod cleanup_identity_temp;
