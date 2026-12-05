@@ -1332,9 +1332,21 @@ body {
 .forensic-record details summary { cursor: pointer; font-weight: 650; }
 .forensic-record label { font-size: .85rem; font-weight: 650; }
 
+.salary-payment-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgb(15 23 42 / 58%); }
+.salary-payment-dialog { display: grid; gap: 14px; width: min(100%, 540px); max-height: min(90vh, 760px); overflow: auto; padding: 22px; border: 1px solid #dbe4ed; border-radius: 18px; background: #fff; box-shadow: 0 24px 70px rgb(15 23 42 / 24%); }
+.salary-payment-dialog .content-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.salary-payment-dialog .content-header h2 { margin: 0; }
+.salary-recipient-list { display: grid; gap: 6px; max-height: 220px; overflow: auto; padding: 8px; border: 1px solid #dbe4ed; border-radius: 12px; }
+.salary-recipient-list button { justify-content: flex-start; text-align: left; }
+.salary-payment-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }
+.salary-payment-dialog .field--inline { display: flex; align-items: center; gap: 9px; }
+.salary-payment-dialog input[type="radio"] { width: auto; }
+
 @media (max-width: 600px) {
     .inbox-summary { align-items: stretch; }
     .inbox-summary > .inbox-page-actions { display: grid; grid-template-columns: 1fr 1fr; }
     .inbox-page-actions { gap: 6px; }
     .inbox-item { padding: 13px; }
+    .salary-payment-dialog { padding: 16px; }
+    .salary-payment-actions { flex-direction: column-reverse; }
 }

@@ -39,7 +39,13 @@ fn user(id: i64, role: &str, unit: &str, all_units: bool, division: &str, positi
 }
 
 async fn fixtures() -> laravel::Result<()> {
-    laravel::db::query!("DROP TABLE IF EXISTS salary").update().await?;
+    laravel::db::query!("DROP TABLE IF EXISTS salary, user_rh")
+        .update()
+        .await?;
+    laravel::db::query!("CREATE TABLE user_rh (id BIGINT PRIMARY KEY, full_name VARCHAR(150) NOT NULL, is_active TINYINT(1) NOT NULL DEFAULT 1) ENGINE=InnoDB")
+        .update().await?;
+    laravel::db::query!("INSERT INTO user_rh (id, full_name, is_active) VALUES (91, 'Synthetic Payment Recipient', 1), (92, 'Synthetic Inactive Recipient', 0)")
+        .insert().await?;
     laravel::db::query!(
         "CREATE TABLE salary (\
         id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,\
@@ -55,7 +61,8 @@ async fn fixtures() -> laravel::Result<()> {
     laravel::db::query!("INSERT INTO salary (medic_name, medic_user_id, medic_jabatan, unit_code, period_start, period_end, total_transaksi, total_item, total_rupiah, bonus_40, status, paid_by, paid_at) VALUES \
         ('Synthetic Rox Medic', 11, 'Paramedic', 'roxwood', '2026-11-30', '2026-12-06', 2, 3, 5000, 2000, 'paid', 'Synthetic Manager', '2026-12-06 12:00:00'), \
         ('Synthetic Alta Medic', 12, 'Paramedic', 'alta', '2026-11-30', '2026-12-06', 1, 4, 3000, 1200, 'pending', NULL, NULL), \
-        ('Synthetic Rox Medic', 11, 'Paramedic', 'roxwood', '2026-10-26', '2026-11-01', 1, 2, 1000, 400, 'pending', NULL, NULL)")
+        ('Synthetic Rox Medic', 11, 'Paramedic', 'roxwood', '2026-10-26', '2026-11-01', 1, 2, 1000, 400, 'pending', NULL, NULL), \
+        ('Synthetic Other Medic', 33, 'Paramedic', 'roxwood', '2026-10-26', '2026-11-01', 1, 2, 1000, 400, 'pending', NULL, NULL)")
     .insert()
     .await?;
     Ok(())
@@ -130,6 +137,82 @@ async fn salary_recap_enforces_unit_role_period_and_cache_scope(app: Application
         .acting_as(&user(17, "Manager", "roxwood", false, "Management", "Manager"))
         .await
         .assert_ok();
+
+    app.post("/dashboard/gaji_pay_process.php")
+        .acting_as(&user(20, "Manager", "roxwood", false, "Management", "Manager"))
+        .header("sec-fetch-site", "cross-site")
+        .json(serde_json::json!({"salary_id": 1, "pay_method": "direct"}))
+        .await
+        .assert_status(419);
+
+    app.post("/dashboard/gaji_pay_process.php")
+        .acting_as(&user(21, "Staff", "roxwood", false, "Medis", "Paramedic"))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"salary_id": 1, "pay_method": "direct"}))
+        .await
+        .assert_status(403);
+
+    app.post("/api/ui/salary/payment")
+        .acting_as(&user(24, "Manager", "roxwood", false, "Management", "Manager"))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"salary_id": 3, "pay_method": "titip", "titip_to": 92}))
+        .await
+        .assert_status(422);
+
+    let paid = app
+        .post("/api/ui/salary/payment")
+        .acting_as(&user(22, "Manager", "roxwood", false, "Management", "Manager"))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"salary_id": 3, "pay_method": "direct"}))
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(paid["success"], true);
+    let direct_status: (String, String) = laravel::db::query!("SELECT status, paid_by FROM salary WHERE id = 3")
+        .select_one_as()
+        .await?
+        .expect("direct payment row is present");
+    assert_eq!(
+        direct_status,
+        ("paid".to_owned(), "Synthetic Salary User 22".to_owned())
+    );
+
+    let alta_paid = app
+        .post("/dashboard/gaji_pay_process.php")
+        .acting_as(&user(26, "Director", "roxwood", true, "Management", "Director"))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"salary_id": 2, "pay_method": "direct", "unit": "alta"}))
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(alta_paid["success"], true);
+    let alta_paid_by: String = laravel::db::query!("SELECT paid_by FROM salary WHERE id = 2")
+        .scalar()
+        .await?
+        .expect("Alta payment row is present");
+    assert_eq!(alta_paid_by, "Synthetic Salary User 26");
+
+    app.post("/dashboard/gaji_action.php")
+        .acting_as(&user(23, "Director", "roxwood", false, "Management", "Director"))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("id", "4"), ("pay_method", "titip"), ("titip_to", "91")])
+        .await
+        .assert_redirect_contains("/dashboard/gaji.php");
+    let entrust_text: String = laravel::db::query!("SELECT paid_by FROM salary WHERE id = 4")
+        .scalar()
+        .await?
+        .expect("entrusted payment row is present");
+    assert_eq!(
+        entrust_text,
+        "Titip ke: Synthetic Payment Recipient (oleh Synthetic Salary User 23)"
+    );
+
+    app.post("/api/ui/salary/payment")
+        .acting_as(&user(25, "Manager", "roxwood", false, "Management", "Manager"))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"salary_id": 3, "pay_method": "direct"}))
+        .await
+        .assert_status(422);
     Ok(())
 }
 

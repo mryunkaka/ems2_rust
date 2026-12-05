@@ -401,6 +401,37 @@ async fn load_salary() -> Result<SalaryData, String> {
         .map_err(|_| "Data rekap gaji tidak valid.".to_owned())
 }
 
+#[derive(Clone, Deserialize)]
+struct SalaryPaymentResult {
+    success: bool,
+    message: String,
+}
+
+async fn pay_salary(csrf: &str, salary_id: i64, method: &str, payee_id: Option<i64>, unit: &str) -> Result<String, String> {
+    let payload = serde_json::json!({
+        "salary_id": salary_id,
+        "pay_method": method,
+        "titip_to": payee_id,
+        "unit": unit,
+    });
+    let request = Request::post("/api/ui/salary/payment")
+        .header("X-CSRF-TOKEN", csrf)
+        .json(&payload)
+        .map_err(|_| "Permintaan pembayaran tidak valid.".to_owned())?;
+    let response = request
+        .send()
+        .await
+        .map_err(|_| "Koneksi pembayaran gaji gagal.".to_owned())?;
+    let result = response
+        .json::<SalaryPaymentResult>()
+        .await
+        .map_err(|_| "Respons pembayaran tidak valid.".to_owned())?;
+    if !response.ok() || !result.success {
+        return Err(result.message);
+    }
+    Ok(result.message)
+}
+
 async fn post_json_dynamic<T: DeserializeOwned>(
     path: &str,
     csrf_token: &str,
@@ -2429,7 +2460,37 @@ struct SalaryRow {
 
 #[component]
 fn SalaryRecapPage() -> Element {
-    let data = use_resource(load_salary);
+    let mut reload = use_signal(|| 0_u64);
+    let data = use_resource(move || {
+        let _generation = reload();
+        load_salary()
+    });
+    let csrf_token = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
+    let mut active_payment = use_signal(|| None::<SalaryRow>);
+    let mut payment_method = use_signal(|| "direct".to_owned());
+    let mut recipient_query = use_signal(String::new);
+    let mut selected_recipient = use_signal(|| None::<ForensicMedicCandidate>);
+    let mut payment_busy = use_signal(|| false);
+    let mut payment_notice = use_signal(|| None::<(bool, String)>);
+    let search = use_resource(move || {
+        let query = recipient_query.read().trim().to_owned();
+        async move {
+            if query.chars().count() < 2 {
+                Ok(Vec::new())
+            } else {
+                TimeoutFuture::new(250).await;
+                search_forensic_medics(query).await
+            }
+        }
+    });
     let selected_range = search_value("range").unwrap_or_else(|| "week3".to_owned());
     let from = search_value("from").unwrap_or_default();
     let to = search_value("to").unwrap_or_default();
@@ -2445,7 +2506,9 @@ fn SalaryRecapPage() -> Element {
                 a { class: "nav-link", href: "/dashboard", "Kembali ke dashboard" }
             } }
         },
-        Some(Ok(data)) => rsx! {
+        Some(Ok(data)) => {
+            let payment_unit = data.unit.clone();
+            rsx! {
             document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
             main { class: "content-page",
                 section { class: "content-card salary-recap-page",
@@ -2497,10 +2560,14 @@ fn SalaryRecapPage() -> Element {
                     } else {
                         p { class: "content-copy", "Menampilkan riwayat gaji Anda untuk seluruh periode." }
                     }
+                    if let Some((success, message)) = payment_notice.read().as_ref() {
+                        p { class: if *success { "notice notice--success" } else { "notice notice--error" }, role: "status", "{message}" }
+                    }
                     div { class: "table-wrapper",
                         table { class: "table-custom salary-table",
                             thead { tr {
                                 th { "Nama" } th { "Jabatan" } th { "Periode" } th { "Bonus" } th { "Status" } th { "Dibayar oleh" } th { "Waktu pembayaran" }
+                                if !data.is_staff { th { "Aksi" } }
                             } }
                             tbody {
                                 for row in &data.rows {
@@ -2512,14 +2579,102 @@ fn SalaryRecapPage() -> Element {
                                         td { if row.status == "paid" { "Dibayar" } else { "Pending" } }
                                         td { "{row.paid_by.as_deref().unwrap_or(\"-\")}" }
                                         td { "{row.paid_at.as_deref().unwrap_or(\"-\")}" }
+                                        if !data.is_staff {
+                                            td {
+                                                if row.status != "paid" {
+                                                    Button { button_type: "button", variant: ButtonVariant::Success, disabled: payment_busy(), onclick: { let row = row.clone(); move |_| {
+                                                        active_payment.set(Some(row.clone()));
+                                                        payment_method.set("direct".to_owned());
+                                                        recipient_query.set(String::new());
+                                                        selected_recipient.set(None);
+                                                        payment_notice.set(None);
+                                                    } }, "Bayar" }
+                                                } else { "—" }
+                                            }
+                                        }
                                     }
                                 }
-                                if data.rows.is_empty() { tr { td { colspan: "7", "Belum ada data gaji untuk periode ini." } } }
+                                if data.rows.is_empty() { tr { td { colspan: if data.is_staff { "7" } else { "8" }, "Belum ada data gaji untuk periode ini." } } }
                             }
                         }
                     }
                     p { class: "content-copy", "Total {data.rows.len()} data gaji. Jam duty tidak tersedia di tampilan Rust ini." }
+                    if let Some(row) = active_payment.read().as_ref() {
+                        div { class: "salary-payment-overlay", role: "presentation",
+                            section { class: "salary-payment-dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": "salary-payment-title",
+                                header { class: "content-header",
+                                    h2 { id: "salary-payment-title", "Konfirmasi Pembayaran Gaji" }
+                                    Button { button_type: "button", variant: ButtonVariant::Outline, disabled: payment_busy(), onclick: move |_| active_payment.set(None), "Tutup" }
+                                }
+                                p { class: "content-copy", "Target: {row.medic_name} • $ {row.bonus}" }
+                                label { class: "field field--inline",
+                                    input { r#type: "radio", name: "salary-pay-method", checked: payment_method() == "direct", onchange: move |_| { payment_method.set("direct".to_owned()); selected_recipient.set(None); } }
+                                    span { "Langsung dibayar" }
+                                }
+                                label { class: "field field--inline",
+                                    input { r#type: "radio", name: "salary-pay-method", checked: payment_method() == "titip", onchange: move |_| payment_method.set("titip".to_owned()) }
+                                    span { "Titip ke akun lain" }
+                                }
+                                if payment_method() == "titip" {
+                                    label { class: "field",
+                                        span { "Cari akun penerima" }
+                                        input { r#type: "search", autocomplete: "off", placeholder: "Ketik minimal dua karakter", value: "{recipient_query}", disabled: payment_busy(), oninput: move |event| { recipient_query.set(event.value()); selected_recipient.set(None); } }
+                                    }
+                                    if let Some(Ok(candidates)) = search.read().as_ref() {
+                                        if !candidates.is_empty() {
+                                            div { class: "salary-recipient-list",
+                                                for candidate in candidates.iter() {
+                                                    Button { key: "{candidate.id}", button_type: "button", variant: ButtonVariant::Outline,
+                                                        onclick: { let candidate = candidate.clone(); move |_| { recipient_query.set(candidate.full_name.clone().unwrap_or_default()); selected_recipient.set(Some(candidate.clone())); } },
+                                                        "{candidate.full_name.as_deref().unwrap_or_default()} • {candidate.position.as_deref().unwrap_or_default()}"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if let Some(candidate) = selected_recipient.read().as_ref() {
+                                        p { class: "content-copy", "Penerima dipilih: {candidate.full_name.as_deref().unwrap_or_default()}" }
+                                    }
+                                    if let Some(Err(_)) = search.read().as_ref() {
+                                        p { class: "notice notice--error", role: "alert", "Pencarian akun penerima gagal." }
+                                    }
+                                }
+                                if let Some((false, message)) = payment_notice.read().as_ref() {
+                                    p { class: "notice notice--error", role: "alert", "{message}" }
+                                }
+                                footer { class: "salary-payment-actions",
+                                    Button { button_type: "button", variant: ButtonVariant::Outline, disabled: payment_busy(), onclick: move |_| active_payment.set(None), "Batal" }
+                                    Button { button_type: "button", variant: ButtonVariant::Success, disabled: payment_busy() || csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).is_none(), onclick: move |_| {
+                                        let Some(target) = active_payment.read().clone() else { return; };
+                                        let csrf = csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default();
+                                        let method = payment_method();
+                                        let unit = payment_unit.clone();
+                                        let recipient = selected_recipient.read().as_ref().map(|user| user.id);
+                                        if method == "titip" && recipient.is_none() {
+                                            payment_notice.set(Some((false, "Pilih penerima dari hasil pencarian.".to_owned())));
+                                            return;
+                                        }
+                                        payment_busy.set(true);
+                                        payment_notice.set(None);
+                                        spawn(async move {
+                                            let result = pay_salary(&csrf, target.id, &method, recipient, &unit).await;
+                                            match result {
+                                                Ok(message) => {
+                                                    payment_notice.set(Some((true, message)));
+                                                    active_payment.set(None);
+                                                    reload.set(reload() + 1);
+                                                }
+                                                Err(message) => payment_notice.set(Some((false, message))),
+                                            }
+                                            payment_busy.set(false);
+                                        });
+                                    }, if payment_busy() { "Memproses…" } else { "Proses Pembayaran" } }
+                                }
+                            }
+                        }
+                    }
                 }
+            }
             }
         },
     }

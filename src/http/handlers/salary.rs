@@ -1,5 +1,6 @@
 use laravel::db;
 use laravel::prelude::*;
+use laravel::validation::ValidRequest;
 use serde::Serialize;
 
 use crate::models::User;
@@ -10,6 +11,24 @@ pub struct SalaryQuery {
     from: Option<String>,
     to: Option<String>,
     unit: Option<String>,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct SalaryPayment {
+    #[serde(alias = "id")]
+    #[validate(required, min_value(1))]
+    salary_id: i64,
+    #[serde(default = "default_payment_method")]
+    pay_method: String,
+    #[serde(default)]
+    titip_to: Option<i64>,
+    #[serde(default)]
+    unit: Option<String>,
+}
+
+fn default_payment_method() -> String {
+    "direct".to_owned()
 }
 
 #[derive(Serialize)]
@@ -129,6 +148,122 @@ pub async fn index(
     })
     .into_response()
     .with_header("cache-control", "private, no-store, max-age=0, must-revalidate"))
+}
+
+pub async fn pay(
+    Authenticated(user): Authenticated<User>,
+    session: Session,
+    input: ValidRequest<SalaryPayment>,
+) -> laravel::Result<Response> {
+    let (input, _) = input.into_parts();
+    let outcome = record_payment(&user, &session, input).await?;
+    Ok(
+        Json(serde_json::json!({"success": outcome.success, "message": outcome.message}))
+            .into_response()
+            .with_status(outcome.status)
+            .with_header("cache-control", "private, no-store, max-age=0, must-revalidate"),
+    )
+}
+
+pub async fn pay_legacy(
+    Authenticated(user): Authenticated<User>,
+    session: Session,
+    input: ValidRequest<SalaryPayment>,
+) -> laravel::Result<Response> {
+    let (input, _) = input.into_parts();
+    let outcome = record_payment(&user, &session, input).await?;
+    let key = if outcome.success { "success" } else { "error" };
+    Ok(Redirect::to("/dashboard/gaji.php")
+        .with(key, outcome.message)
+        .into_response()
+        .with_header("cache-control", "private, no-store, max-age=0, must-revalidate"))
+}
+
+struct PaymentOutcome {
+    success: bool,
+    status: u16,
+    message: String,
+}
+
+async fn record_payment(user: &User, session: &Session, input: SalaryPayment) -> laravel::Result<PaymentOutcome> {
+    let failure = |status, message: &str| PaymentOutcome {
+        success: false,
+        status,
+        message: message.to_owned(),
+    };
+    if user.role.trim().eq_ignore_ascii_case("staff") {
+        return Ok(failure(403, "Akses ditolak."));
+    }
+    let unit = effective_unit(user, session, input.unit.as_deref());
+    if !user.can_view_all_units.unwrap_or(false) && !page_access_allowed(user, unit) {
+        return Ok(failure(403, "Akses pembayaran gaji ditolak."));
+    }
+    if input.pay_method != "direct" && input.pay_method != "titip" {
+        return Ok(failure(422, "Metode pembayaran tidak valid."));
+    }
+    if input.pay_method == "titip" && input.titip_to.is_none_or(|id| id <= 0) {
+        return Ok(failure(422, "Pilih akun tujuan titip pembayaran."));
+    }
+
+    let salary_id = input.salary_id;
+    let method = input.pay_method;
+    let payee_id = input.titip_to;
+    let unit_code = unit.to_owned();
+    let salary_has_unit_code = column_exists("salary", "unit_code").await?;
+    let paid_by = user.full_name.clone();
+    let transaction = db::default_connection()?.transaction(async |tx| {
+        let target = if salary_has_unit_code {
+            db::query!(tx, "SELECT medic_name, status FROM salary WHERE id = {salary_id} AND unit_code = {unit_code} FOR UPDATE")
+                .select_one_as::<SalaryPaymentTarget>().await?
+        } else {
+            db::query!(tx, "SELECT medic_name, status FROM salary WHERE id = {salary_id} FOR UPDATE")
+                .select_one_as::<SalaryPaymentTarget>().await?
+        };
+        let Some(target) = target else { return Ok::<_, laravel::Error>(None); };
+        if target.status == "paid" { return Ok(Some(Err("Gaji ini sudah dibayarkan.".to_owned()))); }
+        let (payment_label, message) = if method == "direct" {
+            (paid_by.clone(), format!("Gaji berhasil dibayarkan langsung ke {}", target.medic_name))
+        } else {
+            let payee_id = payee_id.unwrap_or_default();
+            let payee = db::query!(tx, "SELECT full_name FROM user_rh WHERE id = {payee_id} AND is_active = 1")
+                .select_one_as::<SalaryPayee>().await?;
+            let Some(payee) = payee else { return Ok(Some(Err("User tujuan tidak ditemukan atau tidak aktif.".to_owned()))); };
+            (format!("Titip ke: {} (oleh {})", payee.full_name, paid_by), format!("Gaji berhasil dititipkan ke {}", payee.full_name))
+        };
+        if salary_has_unit_code {
+            db::query!(tx, "UPDATE salary SET status = 'paid', paid_at = NOW(), paid_by = {payment_label} WHERE id = {salary_id} AND unit_code = {unit_code}")
+                .update().await?;
+        } else {
+            db::query!(tx, "UPDATE salary SET status = 'paid', paid_at = NOW(), paid_by = {payment_label} WHERE id = {salary_id}")
+                .update().await?;
+        }
+        Ok(Some(Ok(message)))
+    }).await;
+
+    match transaction {
+        Ok(Some(Ok(message))) => Ok(PaymentOutcome {
+            success: true,
+            status: 200,
+            message,
+        }),
+        Ok(Some(Err(message))) => Ok(failure(422, &message)),
+        Ok(None) => Ok(failure(404, "Data gaji tidak ditemukan.")),
+        Err(_) => {
+            tracing::error!("Salary payment transaction failed; details redacted.");
+            Ok(failure(500, "Pembayaran gaji gagal diproses."))
+        }
+    }
+}
+
+#[derive(laravel::db::FromRow)]
+struct SalaryPaymentTarget {
+    medic_name: String,
+    status: String,
+}
+
+#[derive(laravel::db::FromRow)]
+struct SalaryPayee {
+    full_name: String,
 }
 
 pub(crate) fn page_access_allowed(user: &User, unit: &str) -> bool {

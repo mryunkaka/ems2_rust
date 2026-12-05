@@ -397,6 +397,18 @@ pub fn routes(route: &mut Router) {
         .get("/api/ui/salary", salary::index)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
+        .post("/api/ui/salary/payment", salary::pay)
+        .middleware(PreventRequestForgery::new())
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post("/dashboard/gaji_pay_process.php", salary::pay)
+        .middleware(PreventRequestForgery::new())
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post("/dashboard/gaji_action.php", salary::pay_legacy)
+        .middleware(PreventRequestForgery::new())
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
         .get("/api/ui/pharmacy-sales", frontend::pharmacy_sales)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
