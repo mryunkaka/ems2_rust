@@ -43,7 +43,7 @@ fn user(id: i64, division: &str) -> User {
 }
 
 async fn create_tables() -> laravel::Result<()> {
-    laravel::db::query!("DROP TABLE IF EXISTS incoming_letter_attachments, meeting_minutes_attachments, user_inbox_state, incoming_letters, meeting_minutes, user_inbox")
+    laravel::db::query!("DROP TABLE IF EXISTS reimbursements, applicant_documents, document_files, incoming_letter_attachments, meeting_minutes_attachments, user_inbox_state, incoming_letters, meeting_minutes, user_inbox")
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE user_inbox (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id BIGINT UNSIGNED NOT NULL, title VARCHAR(150) NOT NULL, message TEXT NOT NULL, type VARCHAR(50) NULL, is_read TINYINT(1) NOT NULL DEFAULT 0, created_at DATETIME NULL)")
@@ -61,6 +61,12 @@ async fn create_tables() -> laravel::Result<()> {
     laravel::db::query!("INSERT INTO meeting_minutes (id, meeting_title, division_scope, created_at) VALUES (301, 'Synthetic all division', 'All Divisi', NOW()), (302, 'Synthetic medical', 'Medis', NOW()), (303, 'Synthetic executive', 'Executive', NOW()), (306, 'Synthetic hidden', 'Medis', NOW()), (307, 'Synthetic old', 'All Divisi', DATE_SUB(NOW(), INTERVAL 15 DAY))")
         .insert().await?;
     laravel::db::query!("CREATE TABLE meeting_minutes_attachments (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, meeting_minutes_id BIGINT UNSIGNED NOT NULL, file_path VARCHAR(255) NOT NULL, file_name VARCHAR(255) NULL, sort_order INT NOT NULL DEFAULT 0)")
+        .update().await?;
+    laravel::db::query!("CREATE TABLE reimbursements (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, receipt_file VARCHAR(255) NULL)")
+        .update().await?;
+    laravel::db::query!("CREATE TABLE applicant_documents (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, file_path VARCHAR(255) NOT NULL)")
+        .update().await?;
+    laravel::db::query!("CREATE TABLE document_files (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, file_path VARCHAR(255) NOT NULL)")
         .update().await?;
     laravel::db::query!("CREATE TABLE user_inbox_state (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id BIGINT UNSIGNED NOT NULL, item_type VARCHAR(32) NOT NULL, item_id BIGINT UNSIGNED NOT NULL, is_read TINYINT(1) NOT NULL DEFAULT 0, is_deleted TINYINT(1) NOT NULL DEFAULT 0, read_at DATETIME NULL, deleted_at DATETIME NULL, UNIQUE KEY uniq_user_inbox_state (user_id, item_type, item_id))")
         .update().await?;
@@ -81,12 +87,37 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     fs::write(&relative_file_path, "synthetic secure attachment")?;
     let outside_file_path = format!("/tmp/ems2-secure-file-outside-{}.txt", std::process::id());
     let symlink_relative_path = format!("storage/letters/synthetic-escape-{}.txt", std::process::id());
+    let reimbursement_path = format!("storage/reimbursements/synthetic-{}.txt", std::process::id());
+    let applicant_path = format!("storage/applicants/synthetic-{}.txt", std::process::id());
+    let document_path = format!("storage/documents/synthetic-{}.txt", std::process::id());
+    let anniversary_path = format!(
+        "storage/work_anniversary/{}{}_2026.jpg",
+        std::process::id(),
+        std::process::id()
+    );
+    fs::create_dir_all("storage/reimbursements")?;
+    fs::create_dir_all("storage/applicants")?;
+    fs::create_dir_all("storage/documents")?;
+    fs::create_dir_all("storage/work_anniversary")?;
     fs::write(&outside_file_path, "synthetic outside storage")?;
     symlink(&outside_file_path, &symlink_relative_path)?;
+    fs::write(&reimbursement_path, "synthetic reimbursement")?;
+    fs::write(&applicant_path, "synthetic application")?;
+    fs::write(&document_path, "synthetic library document")?;
+    fs::write(&anniversary_path, "synthetic anniversary")?;
     laravel::db::query!("INSERT INTO incoming_letter_attachments (id, incoming_letter_id, file_path, file_name) VALUES (1, 202, {relative_file_path}, 'Synthetic attachment.txt')")
         .insert().await?;
     laravel::db::query!("INSERT INTO incoming_letter_attachments (id, incoming_letter_id, file_path, file_name) VALUES (2, 202, {symlink_relative_path}, 'Synthetic escape.txt')")
         .insert().await?;
+    laravel::db::query!("INSERT INTO reimbursements (id, receipt_file) VALUES (1, {reimbursement_path})")
+        .insert()
+        .await?;
+    laravel::db::query!("INSERT INTO applicant_documents (id, file_path) VALUES (1, {applicant_path})")
+        .insert()
+        .await?;
+    laravel::db::query!("INSERT INTO document_files (id, file_path) VALUES (1, {document_path})")
+        .insert()
+        .await?;
 
     let listing = app
         .get("/actions/get_inbox.php")
@@ -170,6 +201,53 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         .assert_status(403);
     let encoded_symlink = url::form_urlencoded::byte_serialize(symlink_relative_path.as_bytes()).collect::<String>();
     app.get(format!("/ajax/secure_file.php?path={encoded_symlink}"))
+        .acting_as(&user(42, "Medical"))
+        .await
+        .assert_status(403);
+
+    let encoded_reimbursement = url::form_urlencoded::byte_serialize(reimbursement_path.as_bytes()).collect::<String>();
+    assert_eq!(
+        app.get(format!("/ajax/secure_file.php?path={encoded_reimbursement}"))
+            .acting_as(&user(42, "Medical"))
+            .await
+            .assert_ok()
+            .text(),
+        "synthetic reimbursement"
+    );
+    let encoded_document = url::form_urlencoded::byte_serialize(document_path.as_bytes()).collect::<String>();
+    assert_eq!(
+        app.get(format!("/ajax/secure_file.php?path={encoded_document}"))
+            .acting_as(&user(42, "Medical"))
+            .await
+            .assert_ok()
+            .text(),
+        "synthetic library document"
+    );
+    let encoded_applicant = url::form_urlencoded::byte_serialize(applicant_path.as_bytes()).collect::<String>();
+    app.get(format!("/ajax/secure_file.php?path={encoded_applicant}"))
+        .acting_as(&user(42, "Medical"))
+        .await
+        .assert_status(403);
+    let mut manager = user(43, "Medical");
+    manager.role = "Manager".to_owned();
+    assert_eq!(
+        app.get(format!("/ajax/secure_file.php?path={encoded_applicant}"))
+            .acting_as(&manager)
+            .await
+            .assert_ok()
+            .text(),
+        "synthetic application"
+    );
+    let encoded_anniversary = url::form_urlencoded::byte_serialize(anniversary_path.as_bytes()).collect::<String>();
+    assert_eq!(
+        app.get(format!("/ajax/secure_file.php?path={encoded_anniversary}"))
+            .acting_as(&user(42, "Medical"))
+            .await
+            .assert_ok()
+            .text(),
+        "synthetic anniversary"
+    );
+    app.get("/ajax/secure_file.php?path=storage%2Fwork_anniversary%2F42_26.png")
         .acting_as(&user(42, "Medical"))
         .await
         .assert_status(403);
@@ -345,5 +423,9 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     fs::remove_file(relative_file_path)?;
     fs::remove_file(symlink_relative_path)?;
     fs::remove_file(outside_file_path)?;
+    fs::remove_file(reimbursement_path)?;
+    fs::remove_file(applicant_path)?;
+    fs::remove_file(document_path)?;
+    fs::remove_file(anniversary_path)?;
     Ok(())
 }

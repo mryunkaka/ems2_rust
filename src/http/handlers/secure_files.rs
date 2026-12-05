@@ -24,7 +24,7 @@ pub async fn show(
         return Ok(laravel::abort(400).into_response());
     };
     let relative = path.trim_start_matches('/');
-    if !relative.starts_with("storage/letters/")
+    if !relative.starts_with("storage/")
         || Path::new(relative)
             .components()
             .any(|component| !matches!(component, Component::Normal(_)))
@@ -33,27 +33,71 @@ pub async fn show(
     }
 
     let division = normalize_division(user.division.as_deref().unwrap_or_default());
-    if !valid_division(&division) {
-        return Ok(laravel::abort(403).into_response());
-    }
-
-    let mut scopes = Vec::new();
-    if table_exists("incoming_letter_attachments").await? && table_exists("incoming_letters").await? {
-        scopes.extend(db::query!("SELECT l.division_scope FROM incoming_letter_attachments a INNER JOIN incoming_letters l ON l.id = a.incoming_letter_id WHERE a.file_path = {relative}")
-            .select_as::<FileScope>().await?);
-    }
-    if table_exists("outgoing_letter_attachments").await? && table_exists("outgoing_letters").await? {
-        scopes.extend(db::query!("SELECT l.division_scope FROM outgoing_letter_attachments a INNER JOIN outgoing_letters l ON l.id = a.outgoing_letter_id WHERE a.file_path = {relative}")
-            .select_as::<FileScope>().await?);
-    }
-    if table_exists("meeting_minutes_attachments").await? && table_exists("meeting_minutes").await? {
-        scopes.extend(db::query!("SELECT m.division_scope FROM meeting_minutes_attachments a INNER JOIN meeting_minutes m ON m.id = a.meeting_minutes_id WHERE a.file_path = {relative}")
-            .select_as::<FileScope>().await?);
-    }
-    if !scopes
-        .iter()
-        .any(|scope| normalize_scope(scope.division_scope.as_deref()) == division)
-    {
+    let staff = user.role.trim().eq_ignore_ascii_case("staff");
+    let allowed = if relative.starts_with("storage/work_anniversary/") {
+        valid_work_anniversary_path(relative)
+    } else if relative.starts_with("storage/identity/") {
+        true
+    } else if relative.starts_with("storage/reimbursements/") {
+        table_exists("reimbursements").await?
+            && db::query!("SELECT COUNT(*) AS total FROM reimbursements WHERE receipt_file = {relative}")
+                .scalar::<i64>()
+                .await?
+                .unwrap_or_default()
+                > 0
+    } else if relative.starts_with("storage/applicants/") {
+        !staff
+            && table_exists("applicant_documents").await?
+            && db::query!("SELECT COUNT(*) AS total FROM applicant_documents WHERE file_path = {relative}")
+                .scalar::<i64>()
+                .await?
+                .unwrap_or_default()
+                > 0
+    } else if relative.starts_with("storage/restaurant_ktp/") {
+        table_exists("restaurant_consumptions").await?
+            && db::query!("SELECT COUNT(*) AS total FROM restaurant_consumptions WHERE ktp_file = {relative} AND (recipient_user_id = {user.id} OR created_by = {user.id} OR {staff} = 0)")
+                .scalar::<i64>().await?.unwrap_or_default() > 0
+    } else if relative.starts_with("storage/police_badges/") {
+        table_exists("police_partnership_records").await?
+            && db::query!("SELECT COUNT(*) AS total FROM police_partnership_records WHERE badge_file_path = {relative}")
+                .scalar::<i64>()
+                .await?
+                .unwrap_or_default()
+                > 0
+    } else if relative.starts_with("storage/documents/") {
+        table_exists("document_files").await?
+            && db::query!("SELECT COUNT(*) AS total FROM document_files WHERE file_path = {relative}")
+                .scalar::<i64>()
+                .await?
+                .unwrap_or_default()
+                > 0
+    } else if relative.starts_with("storage/general_affair/cooperation_inputs/") {
+        matches!(division.as_str(), "General Affair" | "Executive" | "Secretary")
+    } else if relative.starts_with("storage/letters/") {
+        if !valid_division(&division) {
+            false
+        } else {
+            let mut scopes = Vec::new();
+            if table_exists("incoming_letter_attachments").await? && table_exists("incoming_letters").await? {
+                scopes.extend(db::query!("SELECT l.division_scope FROM incoming_letter_attachments a INNER JOIN incoming_letters l ON l.id = a.incoming_letter_id WHERE a.file_path = {relative}")
+                    .select_as::<FileScope>().await?);
+            }
+            if table_exists("outgoing_letter_attachments").await? && table_exists("outgoing_letters").await? {
+                scopes.extend(db::query!("SELECT l.division_scope FROM outgoing_letter_attachments a INNER JOIN outgoing_letters l ON l.id = a.outgoing_letter_id WHERE a.file_path = {relative}")
+                    .select_as::<FileScope>().await?);
+            }
+            if table_exists("meeting_minutes_attachments").await? && table_exists("meeting_minutes").await? {
+                scopes.extend(db::query!("SELECT m.division_scope FROM meeting_minutes_attachments a INNER JOIN meeting_minutes m ON m.id = a.meeting_minutes_id WHERE a.file_path = {relative}")
+                    .select_as::<FileScope>().await?);
+            }
+            scopes
+                .iter()
+                .any(|scope| normalize_scope(scope.division_scope.as_deref()) == division)
+        }
+    } else {
+        false
+    };
+    if !allowed {
         return Ok(laravel::abort(403).into_response());
     }
 
@@ -78,6 +122,25 @@ pub async fn show(
         .with_header("cache-control", "private, no-store, max-age=0, must-revalidate")
         .with_header("pragma", "no-cache")
         .with_header("x-content-type-options", "nosniff"))
+}
+
+fn valid_work_anniversary_path(path: &str) -> bool {
+    let Some(file_name) = path.strip_prefix("storage/work_anniversary/") else {
+        return false;
+    };
+    let Some((stem, extension)) = file_name.rsplit_once('.') else {
+        return false;
+    };
+    if !matches!(extension, "png" | "jpg") {
+        return false;
+    }
+    let Some((user_id, year)) = stem.split_once('_') else {
+        return false;
+    };
+    !user_id.is_empty()
+        && user_id.bytes().all(|byte| byte.is_ascii_digit())
+        && year.len() == 4
+        && year.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 async fn table_exists(table: &str) -> laravel::Result<bool> {
