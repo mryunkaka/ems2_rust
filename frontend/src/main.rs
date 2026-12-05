@@ -80,6 +80,7 @@ fn App() -> Element {
             rsx! { ForensicPrivatePatientsPage {} }
         }
         "/forensic/visum" | "/dashboard/forensic_visum_results.php" => rsx! { ForensicVisumPage {} },
+        "/forensic/archive" | "/dashboard/forensic_archive.php" => rsx! { ForensicArchivePage {} },
         "/inbox" => rsx! { InboxPage {} },
         "/hr/user-availability" | "/dashboard/user_availability.php" => rsx! { UserAvailabilityPage {} },
         "/dashboard/ai_queue_wait.php" => rsx! { AiQueueWaitPage {} },
@@ -1252,6 +1253,7 @@ struct DashboardData {
     can_manage_forensic_access: bool,
     can_view_private_patients: bool,
     can_view_forensic_visum: bool,
+    can_view_forensic_archive: bool,
     cuti_info: Option<CutiInfo>,
 }
 
@@ -2275,6 +2277,12 @@ fn DashboardPage() -> Element {
                         nav { class: "dashboard-nav", "aria-label": "Hasil Visum Forensic",
                             h2 { "Forensic" }
                             a { class: "nav-link", href: "/forensic/visum", "Hasil Visum" }
+                        }
+                    }
+                    if data.can_view_forensic_archive {
+                        nav { class: "dashboard-nav", "aria-label": "Arsip Forensic",
+                            h2 { "Forensic" }
+                            a { class: "nav-link", href: "/forensic/archive", "Arsip Forensic" }
                         }
                     }
                     if data.can_view_pharmacy_recap {
@@ -6041,6 +6049,236 @@ fn ForensicVisumPage() -> Element {
                 },
                 Some(Err(message)) => rsx! { p { class: "alert alert-error", "{message}" } },
                 None => rsx! { p { class: "content-copy", "Memuat hasil visum…" } },
+            }
+        }
+    }
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct ArchiveListResponse {
+    rows: Vec<ArchiveEntry>,
+    cases: Vec<ArchiveCaseOption>,
+    visums: Vec<ArchiveVisumOption>,
+    can_create: bool,
+    can_view_history: bool,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct ArchiveEntry {
+    id: i64,
+    archive_code: String,
+    private_patient_id: Option<i64>,
+    visum_result_id: Option<i64>,
+    archive_title: String,
+    document_type: String,
+    retention_until: Option<String>,
+    status: String,
+    notes: Option<String>,
+    case_code: Option<String>,
+    visum_code: Option<String>,
+    created_by: i64,
+    created_at: String,
+    can_edit: bool,
+    can_delete: bool,
+    history: Vec<ArchiveHistoryEntry>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct ArchiveHistoryEntry {
+    action: String,
+    actor_name_snapshot: Option<String>,
+    notes: Option<String>,
+    created_at: String,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct ArchiveCaseOption {
+    id: i64,
+    case_code: String,
+    patient_name: String,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct ArchiveVisumOption {
+    id: i64,
+    visum_code: String,
+    case_code: String,
+}
+
+async fn load_forensic_archives() -> Result<ArchiveListResponse, String> {
+    let response = Request::get("/api/ui/forensic-archives")
+        .send()
+        .await
+        .map_err(|_| "Daftar arsip forensic gagal dimuat.".to_owned())?;
+    if !response.ok() {
+        return Err("Akses arsip forensic ditolak atau data belum tersedia.".to_owned());
+    }
+    response
+        .json()
+        .await
+        .map_err(|_| "Respons arsip forensic tidak valid.".to_owned())
+}
+
+async fn submit_archive(csrf: &str, body: serde_json::Value) -> Result<String, String> {
+    let request = Request::post("/api/ui/forensic-archives")
+        .header("X-CSRF-TOKEN", csrf)
+        .json(&body)
+        .map_err(|_| "Permintaan arsip tidak valid.".to_owned())?;
+    let response = request
+        .send()
+        .await
+        .map_err(|_| "Koneksi perubahan arsip gagal.".to_owned())?;
+    let ok = response.ok();
+    let result = response
+        .json::<VisumActionResponse>()
+        .await
+        .map_err(|_| "Respons perubahan arsip tidak valid.".to_owned())?;
+    if !ok || !result.success {
+        return Err(result.message);
+    }
+    Ok(result.message)
+}
+
+#[component]
+fn ForensicArchivePage() -> Element {
+    let mut reload = use_signal(|| 0_u64);
+    let data = use_resource(move || {
+        let _generation = reload();
+        load_forensic_archives()
+    });
+    let csrf = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
+    let csrf = csrf
+        .read()
+        .as_ref()
+        .and_then(|value| value.as_ref().ok())
+        .cloned()
+        .unwrap_or_default();
+    let mut selected_case = use_signal(|| 0_i64);
+    let mut selected_visum = use_signal(|| 0_i64);
+    let mut title = use_signal(String::new);
+    let mut document_type = use_signal(String::new);
+    let mut retention_until = use_signal(String::new);
+    let mut status = use_signal(|| "stored".to_owned());
+    let mut notes = use_signal(String::new);
+    let mut busy = use_signal(|| false);
+    let mut notice = use_signal(|| None::<(bool, String)>);
+    let csrf_create = csrf.clone();
+    let csrf_rows = csrf.clone();
+    rsx! {
+        document::Title { "Arsip Forensic" }
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page",
+            header { class: "content-header",
+                div { h1 { "Arsip Forensic" } p { class: "content-copy", "Pantau retensi dan hubungan arsip dengan kasus serta hasil visum." } }
+                a { class: "nav-link", href: "/dashboard", "Kembali ke dashboard" }
+            }
+            if let Some((success, message)) = notice() {
+                div { class: if success { "alert alert-success" } else { "alert alert-error" }, "{message}" }
+            }
+            match data.read().as_ref() {
+                Some(Ok(response)) => rsx! {
+                    if response.can_create {
+                        section { class: "content-card forensic-form",
+                            h2 { "Input Arsip Forensic" }
+                            p { class: "content-copy", "Hubungkan arsip ke kasus, hasil visum, atau keduanya." }
+                            label { "Kasus forensic" }
+                            select { value: "{selected_case}", onchange: move |event| selected_case.set(event.value().parse().unwrap_or_default()),
+                                option { value: "0", "Tanpa kasus" }
+                                for case in &response.cases { option { value: "{case.id}", "{case.case_code} — {case.patient_name}" } }
+                            }
+                            label { "Hasil visum" }
+                            select { value: "{selected_visum}", onchange: move |event| selected_visum.set(event.value().parse().unwrap_or_default()),
+                                option { value: "0", "Tanpa visum" }
+                                for visum in &response.visums { option { value: "{visum.id}", "{visum.visum_code} — {visum.case_code}" } }
+                            }
+                            label { "Judul arsip" }
+                            input { value: "{title}", maxlength: "180", oninput: move |event| title.set(event.value()) }
+                            label { "Tipe dokumen" }
+                            input { value: "{document_type}", maxlength: "100", oninput: move |event| document_type.set(event.value()) }
+                            label { "Retensi sampai" }
+                            input { r#type: "date", value: "{retention_until}", oninput: move |event| retention_until.set(event.value()) }
+                            label { "Status" }
+                            select { value: "{status}", onchange: move |event| status.set(event.value()),
+                                option { value: "stored", "Stored" } option { value: "sealed", "Sealed" } option { value: "released", "Released" }
+                            }
+                            label { "Catatan" }
+                            textarea { rows: "3", value: "{notes}", oninput: move |event| notes.set(event.value()) }
+                            Button { disabled: busy() || selected_case() <= 0 && selected_visum() <= 0 || csrf_create.is_empty(), variant: ButtonVariant::Default, onclick: move |_| {
+                                let csrf = csrf_create.clone();
+                                let body = serde_json::json!({"action":"save_archive", "private_patient_id": if selected_case() > 0 { Some(selected_case()) } else { None }, "visum_result_id": if selected_visum() > 0 { Some(selected_visum()) } else { None }, "archive_title":title(), "document_type":document_type(), "retention_until":retention_until(), "status":status(), "notes":notes()});
+                                busy.set(true);
+                                spawn(async move {
+                                    match submit_archive(&csrf, body).await {
+                                        Ok(message) => { notice.set(Some((true, message))); selected_case.set(0); selected_visum.set(0); title.set(String::new()); document_type.set(String::new()); retention_until.set(String::new()); notes.set(String::new()); status.set("stored".to_owned()); reload += 1; }
+                                        Err(message) => notice.set(Some((false, message))),
+                                    }
+                                    busy.set(false);
+                                });
+                            }, "Simpan Arsip" }
+                        }
+                    }
+                    section { class: "content-card",
+                        h2 { "Daftar Arsip Forensic" }
+                        if response.rows.is_empty() { p { class: "content-copy", "Belum ada arsip yang dapat ditampilkan." } }
+                        for row in &response.rows {
+                            article { class: "forensic-record",
+                                div { class: "forensic-record__heading", strong { "{row.archive_code} · {row.archive_title}" } span { class: "badge", "{row.status}" } }
+                                p { "Tipe: {row.document_type} · Retensi: {row.retention_until.as_deref().unwrap_or_default()}" }
+                                p { "Kasus: {row.case_code.as_deref().unwrap_or_default()} · Visum: {row.visum_code.as_deref().unwrap_or_default()}" }
+                                details { summary { "Detail arsip" }
+                                    p { "Dibuat: {row.created_at}" }
+                                    if let Some(note) = &row.notes { p { "Catatan: {note}" } }
+                                    if response.can_view_history {
+                                        h3 { "Riwayat aktivitas" }
+                                        if row.history.is_empty() { p { "Belum ada catatan aktivitas." } }
+                                        for item in &row.history {
+                                            p { "{item.action} · {item.actor_name_snapshot.as_deref().unwrap_or_default()} · {item.created_at}" }
+                                            if let Some(note) = &item.notes { p { "{note}" } }
+                                        }
+                                    }
+                                }
+                                if row.can_edit {
+                                    label { "Status" }
+                                    select { value: "{row.status}", onchange: { let row = row.clone(); let csrf = csrf_rows.clone(); move |event| {
+                                        let csrf = csrf.clone(); let value = event.value();
+                                        spawn(async move {
+                                            match submit_archive(&csrf, serde_json::json!({"action":"update_archive_status", "archive_id":row.id, "status":value})).await {
+                                                Ok(message) => { notice.set(Some((true, message))); reload += 1; }
+                                                Err(message) => notice.set(Some((false, message))),
+                                            }
+                                        });
+                                    } },
+                                        option { value: "stored", "Stored" } option { value: "sealed", "Sealed" } option { value: "released", "Released" }
+                                    }
+                                }
+                                if row.can_delete {
+                                    Button { variant: ButtonVariant::Destructive, onclick: { let row = row.clone(); let csrf = csrf_rows.clone(); move |_| {
+                                        let confirmed = web_sys::window().is_some_and(|window| window.confirm_with_message("Hapus permanen arsip forensic ini?").unwrap_or(false));
+                                        if confirmed {
+                                            let csrf = csrf.clone();
+                                            spawn(async move {
+                                                match submit_archive(&csrf, serde_json::json!({"action":"delete_archive", "archive_id":row.id})).await {
+                                                    Ok(message) => { notice.set(Some((true, message))); reload += 1; }
+                                                    Err(message) => notice.set(Some((false, message))),
+                                                }
+                                            });
+                                        }
+                                    } }, "Hapus" }
+                                }
+                            }
+                        }
+                    }
+                },
+                Some(Err(message)) => rsx! { p { class: "alert alert-error", "{message}" } },
+                None => rsx! { p { class: "content-copy", "Memuat arsip forensic…" } },
             }
         }
     }

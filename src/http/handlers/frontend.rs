@@ -276,6 +276,13 @@ pub async fn forensic_visum_page(auth: Auth<User>, session: Session) -> laravel:
     Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
 }
 
+pub async fn forensic_archive_page(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
+    if auth.user().await?.is_none() {
+        return Ok(Redirect::to("/login").into_response());
+    }
+    Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
+}
+
 pub async fn inbox_page(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
     if auth.user().await?.is_none() {
         return Ok(Redirect::to("/login").into_response());
@@ -436,6 +443,7 @@ pub async fn dashboard_data(
     let can_view_ai_queue_monitor = crate::authorization::is_programmer_roxwood(Some(&user.full_name));
     let can_view_private_patients = crate::http::handlers::forensic_private_patients::can_view_page(&user).await;
     let can_view_forensic_visum = crate::http::handlers::forensic_visum::can_view_page(&user).await;
+    let can_view_forensic_archive = crate::http::handlers::forensic_archive::can_view_page(&user).await;
     let on_cuti = crate::http::handlers::auth::user_is_on_cuti(user.id).await?;
 
     Ok(Json(serde_json::json!({
@@ -454,6 +462,7 @@ pub async fn dashboard_data(
         "canManageForensicAccess": crate::http::handlers::forensic_access::can_manage_access(&user),
         "canViewPrivatePatients": can_view_private_patients,
         "canViewForensicVisum": can_view_forensic_visum,
+        "canViewForensicArchive": can_view_forensic_archive,
         "cutiInfo": if on_cuti { Some(serde_json::json!({
             "onCuti": true,
             "message": "Anda sedang dalam masa cuti. Sistem tetap dapat diakses."

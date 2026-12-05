@@ -5,11 +5,11 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     account_pin, account_profile, activity_feed, ai_queue_status, ai_queue_submit, ai_queue_work, ai_usage_monitoring,
     attendance_report, auth, birthday_notices, consumer_import, consumer_name_corrections, consumer_sales,
-    cooperation_member_status, deployment_status, document_search, forensic_access, forensic_private_patients,
-    forensic_visum, frontend, heartbeat, inbox, leave_requests, medical_center_pulls, medical_service_preview,
-    pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales, private_medical_search, profile_documents,
-    push_subscriptions, registration, search_dpjp, search_medic, search_user_rh, secure_files, surat_code,
-    training_availability,
+    cooperation_member_status, deployment_status, document_search, forensic_access, forensic_archive,
+    forensic_private_patients, forensic_visum, frontend, heartbeat, inbox, leave_requests, medical_center_pulls,
+    medical_service_preview, pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales, private_medical_search,
+    profile_documents, push_subscriptions, registration, search_dpjp, search_medic, search_user_rh, secure_files,
+    surat_code, training_availability,
 };
 
 pub fn routes(route: &mut Router) {
@@ -61,6 +61,12 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/dashboard/forensic_visum_results.php", frontend::forensic_visum_page)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/forensic/archive", frontend::forensic_archive_page)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/dashboard/forensic_archive.php", frontend::forensic_archive_page)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/inbox", frontend::inbox_page)
@@ -288,6 +294,13 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .post("/api/ui/forensic-visum", forensic_visum::store)
+        .middleware(PreventRequestForgery::new())
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/api/ui/forensic-archives", forensic_archive::index)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post("/api/ui/forensic-archives", forensic_archive::store)
         .middleware(PreventRequestForgery::new())
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route.get("/ajax/document_search.php", document_search::search);
