@@ -73,6 +73,43 @@ async fn deadline_returns_only_a_positive_countdown_for_an_online_user(app: Appl
         .json();
     assert_eq!(expired, serde_json::json!({ "active": false }));
 
+    for _ in 0..30 {
+        app.get("/actions/get_farmasi_deadline.php")
+            .acting_as(&user())
+            .with_ip([127, 0, 0, 9])
+            .await
+            .assert_ok();
+    }
+    let blocked = app
+        .get("/actions/get_farmasi_deadline.php")
+        .acting_as(&user())
+        .with_ip([127, 0, 0, 9])
+        .await;
+    assert_eq!(blocked.status(), 429);
+    assert!(
+        blocked
+            .header("retry-after")
+            .and_then(|value| value.parse::<u64>().ok())
+            .is_some_and(|seconds| seconds > 0)
+    );
+    let payload = blocked.json();
+    assert_eq!(payload["success"], false);
+    assert_eq!(payload["message"], "Pengecekan deadline terlalu sering.");
+    assert!(payload["retry_after"].as_u64().is_some_and(|seconds| seconds > 0));
+
+    app.get("/actions/get_farmasi_deadline.php")
+        .acting_as(&user())
+        .with_ip([127, 0, 0, 10])
+        .await
+        .assert_ok();
+    let mut other_user = user();
+    other_user.id = 43;
+    app.get("/actions/get_farmasi_deadline.php")
+        .acting_as(&other_user)
+        .with_ip([127, 0, 0, 9])
+        .await
+        .assert_ok();
+
     Ok(())
 }
 

@@ -531,14 +531,38 @@ pub async fn medical_center_monitor_data(
     })))
 }
 
-pub async fn farmasi_deadline(auth: Auth<User>) -> laravel::Result<Response> {
+pub async fn farmasi_deadline(auth: Auth<User>, request: Request) -> laravel::Result<Response> {
     let Some(user) = auth.user().await? else {
         return Ok(Redirect::to("/login").into_response());
     };
-    let key = format!("ems2:farmasi:deadline:{}", user.id);
+    let key = format!("ems2:request:get_farmasi_deadline:user:{}:ip:{}", user.id, request.ip());
     let limit = Limit::per(30, Duration::from_secs(60));
-    rate_limit::check(&key, limit).await??;
-    rate_limit::hit(&key, limit).await?;
+    match rate_limit::attempt(&key, limit).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(blocked)) => {
+            let retry_after: Duration = blocked.retry_after().into();
+            let retry_after = retry_after.as_secs().max(1);
+            return Ok(Json(serde_json::json!({
+                "success": false,
+                "message": "Pengecekan deadline terlalu sering.",
+                "retry_after": retry_after,
+            }))
+            .into_response()
+            .with_status(StatusCode::TOO_MANY_REQUESTS)
+            .with_header("retry-after", retry_after.to_string())
+            .with_header("cache-control", "no-store, no-cache, must-revalidate"));
+        }
+        Err(_) => {
+            tracing::error!("Farmasi deadline rate-limit check failed; details redacted.");
+            return Ok(Json(serde_json::json!({
+                "success": false,
+                "message": "Pengecekan deadline sementara tidak tersedia.",
+            }))
+            .into_response()
+            .with_status(StatusCode::SERVICE_UNAVAILABLE)
+            .with_header("cache-control", "no-store, no-cache, must-revalidate"));
+        }
+    }
 
     let user_id = user.id;
     let remaining: Option<i64> = laravel::db::query!(
