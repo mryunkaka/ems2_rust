@@ -177,9 +177,7 @@ pub fn routes(route: &mut Router) {
     route
         .get("/ajax/search_dpjp.php", search_dpjp::search)
         .middleware(Throttle::per_minute(60).bucket("dpjp-search"));
-    route
-        .get("/actions/search_medic.php", search_medic::search)
-        .middleware(Throttle::per_minute(20).bucket("pharmacy-medic-search"));
+    route.get("/actions/search_medic.php", search_medic::search);
     route
         .get(
             "/ajax/get_cooperation_member_status.php",

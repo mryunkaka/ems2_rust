@@ -24,9 +24,9 @@ fn search_medic_test_app() -> Application {
         .create()
 }
 
-fn user() -> User {
+fn user_with_id(id: i64) -> User {
     User {
-        id: 9002,
+        id,
         full_name: "Synthetic Medic Search User".to_owned(),
         pin: PasswordHash::from("synthetic-hash"),
         role: "Staff".to_owned(),
@@ -38,6 +38,10 @@ fn user() -> User {
         is_active: true,
         remember_token: None,
     }
+}
+
+fn user() -> User {
+    user_with_id(9002)
 }
 
 async fn create_fixture() -> laravel::Result<()> {
@@ -92,5 +96,33 @@ async fn medic_search_matches_legacy_shape_filters_order_and_limit(app: Applicat
         .assert_status(401)
         .json();
     assert_eq!(guest, serde_json::json!({"success": false, "message": "Unauthorized"}));
+
+    for _ in 0..18 {
+        app.get("/actions/search_medic.php?q=x")
+            .acting_as(&user())
+            .await
+            .assert_ok();
+    }
+    let limited = app.get("/actions/search_medic.php?q=x").acting_as(&user()).await;
+    limited.assert_status(429);
+    let retry_after = limited.header("retry-after").expect("429 includes Retry-After");
+    assert!(retry_after.parse::<u64>().unwrap_or_default() > 0);
+    let limited_body = limited.json();
+    assert_eq!(limited_body["success"], false);
+    assert_eq!(
+        limited_body["message"],
+        "Pencarian terlalu sering. Coba lagi dalam 1 menit."
+    );
+    assert!(limited_body["retry_after"].as_u64().is_some_and(|seconds| seconds > 0));
+
+    app.get("/actions/search_medic.php?q=x")
+        .acting_as(&user())
+        .with_ip([127, 0, 0, 2])
+        .await
+        .assert_ok();
+    app.get("/actions/search_medic.php?q=x")
+        .acting_as(&user_with_id(9003))
+        .await
+        .assert_ok();
     Ok(())
 }

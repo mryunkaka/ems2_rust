@@ -1,6 +1,8 @@
 use laravel::auth::Auth;
 use laravel::prelude::*;
+use laravel::rate_limit::{self, Limit};
 use serde::Serialize;
+use std::time::Duration;
 
 use crate::models::User;
 
@@ -22,14 +24,41 @@ struct MedicSearchResponse {
     medics: Vec<MedicRow>,
 }
 
-pub async fn search(auth: Auth<User>, Query(query): Query<MedicSearchQuery>) -> Response {
-    if !matches!(auth.user().await, Ok(Some(_))) {
+pub async fn search(auth: Auth<User>, Query(query): Query<MedicSearchQuery>, request: Request) -> Response {
+    let Ok(Some(user)) = auth.user().await else {
         return Json(serde_json::json!({
             "success": false,
             "message": "Unauthorized",
         }))
         .into_response()
         .with_status(401);
+    };
+
+    let key = format!("ems2:request:search_medic:user:{}:ip:{}", user.id, request.ip());
+    let limit = Limit::per(20, Duration::from_secs(60));
+    match rate_limit::attempt(&key, limit).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(blocked)) => {
+            let retry_after: Duration = blocked.retry_after().into();
+            let retry_after = retry_after.as_secs().max(1);
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "Pencarian terlalu sering. Coba lagi dalam 1 menit.",
+                "retry_after": retry_after,
+            }))
+            .into_response()
+            .with_status(429)
+            .with_header("retry-after", retry_after.to_string());
+        }
+        Err(_) => {
+            tracing::error!("Medic search rate-limit check failed; details redacted.");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "Pencarian dokter sementara tidak tersedia.",
+            }))
+            .into_response()
+            .with_status(503);
+        }
     }
 
     let search = query.q.unwrap_or_default().trim().to_owned();

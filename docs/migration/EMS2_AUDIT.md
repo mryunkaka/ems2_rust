@@ -248,7 +248,7 @@ Laravel Rust's auth middleware sends guests to the route registered by `#[larave
 
 ## Pharmacy medic search endpoint
 
-`GET /actions/search_medic.php` is ported to `src/http/handlers/search_medic.rs`. It preserves the `{success, medics}` response, active-user substring lookup, name ordering, ten-row limit, and the legacy two-byte short-query behavior. Guests receive JSON 401; the route is throttled at 20 requests per minute. Database failures return a redacted 503 response. An isolated synthetic MySQL HTTP test covers active-user filtering, null names, result ordering/limit, short-query response, and guest rejection. The Dioxus pharmacy transaction and privileged manual-entry forms consume the autocomplete endpoint.
+`GET /actions/search_medic.php` is ported to `src/http/handlers/search_medic.rs`. It preserves the `{success, medics}` response, active-user substring lookup, name ordering, ten-row limit, and the legacy two-byte short-query behavior. Guests receive JSON 401. The previous route throttle limited only by IP and returned the framework's generic HTML 429; it is replaced with the source's user/IP-keyed 20-request/60-second policy, JSON 429 message, and `Retry-After` header. Atomic rate-limit failures fail closed with a redacted 503. An isolated synthetic MySQL HTTP test covers active-user filtering, null names, ordering/limit, short queries, guest rejection, rate-limit boundary and response, and user/IP key isolation. The Dioxus pharmacy transaction and privileged manual-entry forms consume the autocomplete endpoint; browser autocomplete QA is still pending.
 
 ## Consumer history and Excel import port
 
