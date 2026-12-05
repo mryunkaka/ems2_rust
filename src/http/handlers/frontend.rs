@@ -269,6 +269,16 @@ pub async fn user_availability_page(auth: Auth<User>, session: Session) -> larav
     Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
 }
 
+pub async fn ai_usage_queue_monitor_page(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
+    let Some(user) = auth.user().await? else {
+        return Ok(Redirect::to("/login").into_response());
+    };
+    if !crate::authorization::is_programmer_roxwood(Some(&user.full_name)) {
+        return Ok(Response::new("Akses monitoring AI ditolak.").with_status(403));
+    }
+    Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
+}
+
 #[laravel::query]
 pub struct AiQueueWaitQuery {
     job_id: Option<String>,
@@ -388,6 +398,7 @@ pub async fn dashboard_data(
         } else {
             unit
         }) == "roxwood";
+    let can_view_ai_queue_monitor = crate::authorization::is_programmer_roxwood(Some(&user.full_name));
     let on_cuti = crate::http::handlers::auth::user_is_on_cuti(user.id).await?;
 
     Ok(Json(serde_json::json!({
@@ -402,6 +413,7 @@ pub async fn dashboard_data(
         "canViewMedicalCenterMonitor": can_view_monitor,
         "canViewPharmacyRecap": can_view_pharmacy_recap && !on_cuti,
         "canViewAttendanceReport": can_view_attendance_report,
+        "canViewAiQueueMonitor": can_view_ai_queue_monitor,
         "cutiInfo": if on_cuti { Some(serde_json::json!({
             "onCuti": true,
             "message": "Anda sedang dalam masa cuti. Sistem tetap dapat diakses."

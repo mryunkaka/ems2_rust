@@ -58,6 +58,8 @@ async fn programmer_with_unrelated_division_can_open_monitor_and_sees_navigation
         .assert_ok()
         .json();
     assert_eq!(dashboard["canViewMedicalCenterMonitor"], true);
+    assert_eq!(dashboard["canViewAiQueueMonitor"], true);
+    app.get("/ai/queue-monitor").acting_as(&programmer).await.assert_ok();
 
     app.get("/dashboard/medical_center_records_monitor.php")
         .acting_as(&programmer)
@@ -88,6 +90,8 @@ async fn executive_can_view_monitor_but_other_divisions_cannot(app: Application)
     app.get("/dashboard/index.php").acting_as(&other).await.assert_ok();
     let dashboard = app.get("/api/ui/dashboard").acting_as(&other).await.assert_ok().json();
     assert_eq!(dashboard["canViewMedicalCenterMonitor"], false);
+    assert_eq!(dashboard["canViewAiQueueMonitor"], false);
+    app.get("/ai/queue-monitor").acting_as(&other).await.assert_forbidden();
     app.get("/dashboard/medical_center_records_monitor.php")
         .acting_as(&other)
         .await

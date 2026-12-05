@@ -73,6 +73,7 @@ fn App() -> Element {
         "/inbox" => rsx! { InboxPage {} },
         "/hr/user-availability" | "/dashboard/user_availability.php" => rsx! { UserAvailabilityPage {} },
         "/dashboard/ai_queue_wait.php" => rsx! { AiQueueWaitPage {} },
+        "/ai/queue-monitor" => rsx! { AiUsageQueueMonitorPage {} },
         "/pharmacy/recap" | "/dashboard/rekap_farmasi.php" => rsx! { PharmacyRecapPage {} },
         "/consumers" | "/dashboard/konsumen.php" => rsx! { ConsumerSalesPage {} },
         "/medical-center/attendance" | "/dashboard/laporan_absensi.php" => rsx! { AttendanceReportPage {} },
@@ -911,6 +912,7 @@ struct DashboardData {
     can_view_medical_center_monitor: bool,
     can_view_pharmacy_recap: bool,
     can_view_attendance_report: bool,
+    can_view_ai_queue_monitor: bool,
     cuti_info: Option<CutiInfo>,
 }
 
@@ -954,6 +956,34 @@ struct AiQueueWaitEntry {
     running_seconds: Option<i64>,
 }
 
+#[derive(Clone, Deserialize, PartialEq)]
+struct AiQueueMonitorData {
+    available: bool,
+    counts: Option<AiQueueMonitorCounts>,
+    #[serde(default)]
+    active: Vec<AiQueueMonitorJob>,
+    #[serde(default)]
+    queued: Vec<AiQueueMonitorJob>,
+    max_concurrent: Option<i64>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct AiQueueMonitorCounts {
+    queued: i64,
+    running: i64,
+    completed: i64,
+    failed: i64,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct AiQueueMonitorJob {
+    requester_name: String,
+    feature_label: String,
+    task_detail: String,
+    started_at: Option<String>,
+    queued_at: Option<String>,
+}
+
 async fn load_ai_queue_wait_status(job_id: i64) -> Result<AiQueueWaitStatus, String> {
     let path = format!("/ajax/ai_queue_status.php?job_id={job_id}");
     let response = Request::get(&path)
@@ -979,6 +1009,24 @@ async fn load_ai_queue_wait_status(job_id: i64) -> Result<AiQueueWaitStatus, Str
         .json::<AiQueueWaitStatus>()
         .await
         .map_err(|_| "Respons status antrean tidak valid.".to_owned())
+}
+
+async fn load_ai_usage_queue_monitor() -> Result<AiQueueMonitorData, String> {
+    let response = Request::get("/ajax/ai_usage_queue_status.php")
+        .send()
+        .await
+        .map_err(|_| "Koneksi monitor antrean AI terputus.".to_owned())?;
+    if !response.ok() {
+        return Err(match response.status() {
+            401 => "Sesi login telah berakhir.".to_owned(),
+            403 => "Akses monitoring AI ditolak.".to_owned(),
+            _ => "Monitor antrean AI belum dapat dimuat.".to_owned(),
+        });
+    }
+    response
+        .json::<AiQueueMonitorData>()
+        .await
+        .map_err(|_| "Respons monitor antrean AI tidak valid.".to_owned())
 }
 
 fn format_queue_duration(seconds: i64) -> String {
@@ -1092,6 +1140,86 @@ fn AiQueueWaitPage() -> Element {
                 }
                 a { class: "nav-link", href: "/dashboard", "Kembali ke dashboard" }
                 p { class: "content-copy", "Status diperbarui otomatis. Halaman dapat dibiarkan terbuka." }
+            }
+        }
+    }
+}
+
+#[component]
+fn AiUsageQueueMonitorPage() -> Element {
+    let mut reload = use_signal(|| 0_u64);
+    let _polling = use_future(move || async move {
+        loop {
+            TimeoutFuture::new(5_000).await;
+            let hidden = web_sys::window()
+                .and_then(|window| window.document())
+                .is_some_and(|document| document.hidden());
+            if !hidden {
+                reload.set(reload() + 1);
+            }
+        }
+    });
+    let monitor = use_resource(move || {
+        let _generation = reload();
+        load_ai_usage_queue_monitor()
+    });
+
+    rsx! {
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page",
+            section { class: "content-card inbox-page",
+                header { class: "content-header",
+                    div {
+                        p { class: "login-eyebrow", "EMS2 • AI" }
+                        h1 { "Monitor antrean AI" }
+                        p { class: "content-copy", "Pantau pekerjaan yang sedang berjalan dan menunggu tanpa menampilkan referensi internal." }
+                    }
+                    nav { class: "inbox-page-actions",
+                        a { class: "nav-link", href: "/dashboard", "Dashboard" }
+                        Button { button_type: "button", variant: ButtonVariant::Outline, onclick: move |_| reload.set(reload() + 1), "Muat ulang" }
+                    }
+                }
+                match monitor.read().as_ref() {
+                    None => rsx! { p { class: "content-copy", role: "status", "Memuat status antrean…" } },
+                    Some(Err(error)) => rsx! { p { class: "notice notice--error", role: "alert", "{error}" } },
+                    Some(Ok(data)) if !data.available => rsx! { p { class: "notice notice--warning", role: "status", "Fitur antrean AI belum dikonfigurasi pada database ini." } },
+                    Some(Ok(data)) => {
+                        let counts = data.counts.clone().unwrap_or(AiQueueMonitorCounts { queued: 0, running: 0, completed: 0, failed: 0 });
+                        rsx! {
+                            dl { class: "data-grid",
+                                DashboardValue { label: "Menunggu", value: counts.queued.to_string() }
+                                DashboardValue { label: "Berjalan", value: counts.running.to_string() }
+                                DashboardValue { label: "Selesai", value: counts.completed.to_string() }
+                                DashboardValue { label: "Gagal", value: counts.failed.to_string() }
+                                DashboardValue { label: "Kapasitas paralel", value: data.max_concurrent.unwrap_or(1).to_string() }
+                            }
+                            div { class: "pharmacy-activity",
+                                h2 { "Sedang dikerjakan" }
+                                if data.active.is_empty() { p { class: "notice", "Tidak ada pekerjaan AI aktif." } }
+                                else { div { class: "pharmacy-medic-list", for job in data.active.iter() {
+                                    { let started_at = job.started_at.as_deref().unwrap_or("-"); rsx! {
+                                        article { class: "pharmacy-medic-card",
+                                            h3 { "{job.task_detail}" }
+                                            p { class: "content-copy", "{job.feature_label} • {job.requester_name} • Mulai {started_at}" }
+                                        }
+                                    } }
+                                } } }
+                            }
+                            div { class: "pharmacy-activity",
+                                h2 { "Menunggu giliran" }
+                                if data.queued.is_empty() { p { class: "notice", "Tidak ada pekerjaan yang menunggu." } }
+                                else { div { class: "pharmacy-medic-list", for job in data.queued.iter() {
+                                    { let queued_at = job.queued_at.as_deref().unwrap_or("-"); rsx! {
+                                        article { class: "pharmacy-medic-card",
+                                            h3 { "{job.task_detail}" }
+                                            p { class: "content-copy", "{job.feature_label} • {job.requester_name} • Masuk {queued_at}" }
+                                        }
+                                    } }
+                                } } }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -1542,6 +1670,12 @@ fn DashboardPage() -> Element {
                         nav { class: "dashboard-nav", "aria-label": "Laporan medis",
                             h2 { "Laporan medis" }
                             a { class: "nav-link", href: "/medical-center/attendance", "Laporan Absensi Roxwood" }
+                        }
+                    }
+                    if data.can_view_ai_queue_monitor {
+                        nav { class: "dashboard-nav", "aria-label": "Administrasi AI",
+                            h2 { "Administrasi AI" }
+                            a { class: "nav-link", href: "/ai/queue-monitor", "Monitor antrean AI" }
                         }
                     }
                     if data.can_view_pharmacy_recap {
