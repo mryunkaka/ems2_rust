@@ -984,6 +984,34 @@ struct AiQueueMonitorJob {
     queued_at: Option<String>,
 }
 
+#[derive(Clone, Deserialize, PartialEq)]
+struct AiUsageHistory {
+    available: bool,
+    request_count: i64,
+    total_tokens: i64,
+    latest: Option<AiUsageLog>,
+    logs: Vec<AiUsageLog>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct AiUsageLog {
+    id: i64,
+    feature_key: String,
+    purpose_label: String,
+    provider: String,
+    model_name: String,
+    prompt_tokens: Option<i64>,
+    response_tokens: Option<i64>,
+    total_tokens: Option<i64>,
+    prompt_tokens_estimated: bool,
+    response_tokens_estimated: bool,
+    total_tokens_estimated: bool,
+    success: bool,
+    created_by: Option<i64>,
+    user_name: String,
+    created_at: String,
+}
+
 async fn load_ai_queue_wait_status(job_id: i64) -> Result<AiQueueWaitStatus, String> {
     let path = format!("/ajax/ai_queue_status.php?job_id={job_id}");
     let response = Request::get(&path)
@@ -1027,6 +1055,24 @@ async fn load_ai_usage_queue_monitor() -> Result<AiQueueMonitorData, String> {
         .json::<AiQueueMonitorData>()
         .await
         .map_err(|_| "Respons monitor antrean AI tidak valid.".to_owned())
+}
+
+async fn load_ai_usage_history() -> Result<AiUsageHistory, String> {
+    let response = Request::get("/ajax/ai_usage_monitoring.php")
+        .send()
+        .await
+        .map_err(|_| "Riwayat penggunaan AI belum dapat dimuat.".to_owned())?;
+    if !response.ok() {
+        return Err(match response.status() {
+            401 => "Sesi login telah berakhir.".to_owned(),
+            403 => "Akses monitoring AI ditolak.".to_owned(),
+            _ => "Riwayat penggunaan AI belum dapat dimuat.".to_owned(),
+        });
+    }
+    response
+        .json::<AiUsageHistory>()
+        .await
+        .map_err(|_| "Respons riwayat penggunaan AI tidak valid.".to_owned())
 }
 
 fn format_queue_duration(seconds: i64) -> String {
@@ -1148,6 +1194,10 @@ fn AiQueueWaitPage() -> Element {
 #[component]
 fn AiUsageQueueMonitorPage() -> Element {
     let mut reload = use_signal(|| 0_u64);
+    let mut usage_reload = use_signal(|| 0_u64);
+    let mut search = use_signal(String::new);
+    let mut page_length = use_signal(|| 25_usize);
+    let mut page = use_signal(|| 0_usize);
     let _polling = use_future(move || async move {
         loop {
             TimeoutFuture::new(5_000).await;
@@ -1163,6 +1213,38 @@ fn AiUsageQueueMonitorPage() -> Element {
         let _generation = reload();
         load_ai_usage_queue_monitor()
     });
+    let usage = use_resource(move || {
+        let _generation = usage_reload();
+        load_ai_usage_history()
+    });
+    let filtered_logs = usage
+        .read()
+        .as_ref()
+        .and_then(|result| result.as_ref().ok())
+        .map(|history| {
+            let query = search.read().trim().to_lowercase();
+            history
+                .logs
+                .iter()
+                .filter(|log| {
+                    query.is_empty()
+                        || log.user_name.to_lowercase().contains(&query)
+                        || log.model_name.to_lowercase().contains(&query)
+                        || log.provider.to_lowercase().contains(&query)
+                        || log.purpose_label.to_lowercase().contains(&query)
+                })
+                .cloned()
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let page_count = filtered_logs.len().div_ceil(page_length()).max(1);
+    let current_page = page().min(page_count - 1);
+    let visible_logs = filtered_logs
+        .iter()
+        .skip(current_page * page_length())
+        .take(page_length())
+        .cloned()
+        .collect::<Vec<_>>();
 
     rsx! {
         document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
@@ -1176,7 +1258,7 @@ fn AiUsageQueueMonitorPage() -> Element {
                     }
                     nav { class: "inbox-page-actions",
                         a { class: "nav-link", href: "/dashboard", "Dashboard" }
-                        Button { button_type: "button", variant: ButtonVariant::Outline, onclick: move |_| reload.set(reload() + 1), "Muat ulang" }
+                        Button { button_type: "button", variant: ButtonVariant::Outline, onclick: move |_| { reload.set(reload() + 1); usage_reload.set(usage_reload() + 1); }, "Muat ulang" }
                     }
                 }
                 match monitor.read().as_ref() {
@@ -1217,11 +1299,102 @@ fn AiUsageQueueMonitorPage() -> Element {
                                     } }
                                 } } }
                             }
+                            section { class: "pharmacy-activity",
+                                h2 { "Riwayat pemakaian AI" }
+                                match usage.read().as_ref() {
+                                    None => rsx! { p { class: "content-copy", role: "status", "Memuat riwayat penggunaan…" } },
+                                    Some(Err(error)) => rsx! { p { class: "notice notice--error", role: "alert", "{error}" } },
+                                    Some(Ok(history)) if !history.available => rsx! { p { class: "notice notice--warning", role: "status", "Log AI belum tersedia pada database ini." } },
+                                    Some(Ok(history)) => {
+                                        let latest = history.latest.clone();
+                                        let start_row = if filtered_logs.is_empty() { 0 } else { current_page * page_length() + 1 };
+                                        let end_row = (current_page * page_length() + visible_logs.len()).min(filtered_logs.len());
+                                        rsx! {
+                                            dl { class: "data-grid",
+                                                DashboardValue { label: "Total pemanggilan model", value: format_ai_tokens(Some(history.request_count), false) }
+                                                DashboardValue { label: "Total token", value: format_ai_tokens(Some(history.total_tokens), false) }
+                                                DashboardValue { label: "Pemakaian terakhir", value: latest.map(|item| format!("{} • {} • {} • {}", item.user_name, item.model_name, item.purpose_label, item.created_at)).unwrap_or_else(|| "Belum ada pemakaian AI".to_owned()) }
+                                            }
+                                            div { class: "pharmacy-page-actions",
+                                                label { class: "field", "Cari pengguna, model, atau fitur"
+                                                    input { r#type: "search", value: "{search}", oninput: move |event| { search.set(event.value()); page.set(0); } }
+                                                }
+                                                label { class: "field", "Baris per halaman"
+                                                    select { value: "{page_length}", oninput: move |event| {
+                                                        page_length.set(event.value().parse::<usize>().unwrap_or(25).clamp(10, 100));
+                                                        page.set(0);
+                                                    },
+                                                        option { value: "10", "10" }
+                                                        option { value: "25", "25" }
+                                                        option { value: "50", "50" }
+                                                        option { value: "100", "100" }
+                                                    }
+                                                }
+                                            }
+                                            if filtered_logs.is_empty() {
+                                                p { class: "notice", "Tidak ada riwayat yang cocok dengan pencarian." }
+                                            } else {
+                                                p { class: "content-copy", "Menampilkan {start_row}–{end_row} dari {filtered_logs.len()} log. Nilai ≈ adalah estimasi lokal." }
+                                                div { class: "overflow-x-auto",
+                                                    table { class: "min-w-full text-sm",
+                                                        thead { tr {
+                                                            th { "Tanggal & jam" }
+                                                            th { "Pengguna" }
+                                                            th { "Model / provider" }
+                                                            th { "Dipakai untuk" }
+                                                            th { "Input" }
+                                                            th { "Output" }
+                                                            th { "Total token" }
+                                                            th { "Status" }
+                                                        } }
+                                                        tbody { for log in visible_logs.iter() {
+                                                            tr { key: "{log.id}",
+                                                                td { "{log.created_at}" }
+                                                                td { "{log.user_name}" }
+                                                                td { "{log.model_name} • {log.provider}" }
+                                                                td { "{log.purpose_label}" }
+                                                                td { "{format_ai_tokens(log.prompt_tokens, log.prompt_tokens_estimated)}" }
+                                                                td { "{format_ai_tokens(log.response_tokens, log.response_tokens_estimated)}" }
+                                                                td { "{format_ai_tokens(log.total_tokens, log.total_tokens_estimated)}" }
+                                                                td { if log.success { "Berhasil" } else { "Gagal" } }
+                                                            }
+                                                        } }
+                                                    }
+                                                }
+                                            }
+                                            nav { class: "inbox-page-actions", "aria-label": "Navigasi riwayat penggunaan AI",
+                                                Button { button_type: "button", variant: ButtonVariant::Outline, disabled: current_page == 0, onclick: move |_| page.set(page().saturating_sub(1)), "Sebelumnya" }
+                                                span { class: "content-copy", "Halaman {current_page + 1} dari {page_count}" }
+                                                Button { button_type: "button", variant: ButtonVariant::Outline, disabled: current_page + 1 >= page_count, onclick: move |_| page.set((page() + 1).min(page_count - 1)), "Berikutnya" }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+fn format_ai_tokens(value: Option<i64>, estimated: bool) -> String {
+    let Some(value) = value else {
+        return "-".to_owned();
+    };
+    let digits = value.max(0).to_string();
+    let mut formatted = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            formatted.push('.');
+        }
+        formatted.push(digit);
+    }
+    if estimated {
+        format!("≈{formatted}")
+    } else {
+        formatted
     }
 }
 

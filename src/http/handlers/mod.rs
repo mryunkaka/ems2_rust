@@ -3,6 +3,7 @@ pub mod account_profile;
 pub mod activity_feed;
 pub mod ai_queue_status;
 pub mod ai_queue_submit;
+pub mod ai_usage_monitoring;
 pub mod attendance_report;
 pub mod auth;
 pub mod consumer_import;
