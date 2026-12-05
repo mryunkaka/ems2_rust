@@ -41,23 +41,29 @@ fn user(id: i64, division: &str) -> User {
 }
 
 async fn create_tables() -> laravel::Result<()> {
-    laravel::db::query!("DROP TABLE IF EXISTS user_inbox_state, incoming_letters, meeting_minutes, user_inbox")
+    laravel::db::query!("DROP TABLE IF EXISTS incoming_letter_attachments, meeting_minutes_attachments, user_inbox_state, incoming_letters, meeting_minutes, user_inbox")
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE user_inbox (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id BIGINT UNSIGNED NOT NULL, title VARCHAR(150) NOT NULL, message TEXT NOT NULL, type VARCHAR(50) NULL, is_read TINYINT(1) NOT NULL DEFAULT 0, created_at DATETIME NULL)")
         .update().await?;
     laravel::db::query!("INSERT INTO user_inbox (id, user_id, title, message) VALUES (100, 42, 'Synthetic own', 'Fixture'), (101, 43, 'Synthetic other', 'Fixture')")
         .insert().await?;
-    laravel::db::query!("CREATE TABLE incoming_letters (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, target_user_id BIGINT UNSIGNED NOT NULL, division_scope VARCHAR(100) NULL)")
+    laravel::db::query!("CREATE TABLE incoming_letters (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, target_user_id BIGINT UNSIGNED NOT NULL, letter_code VARCHAR(80) NULL, institution_name VARCHAR(255) NULL, sender_name VARCHAR(150) NULL, sender_phone VARCHAR(50) NULL, meeting_topic TEXT NULL, appointment_date DATE NULL, appointment_time TIME NULL, target_name_snapshot VARCHAR(150) NULL, target_role_snapshot VARCHAR(150) NULL, notes TEXT NULL, division_scope VARCHAR(100) NULL, submitted_at DATETIME NULL)")
         .update().await?;
-    laravel::db::query!("INSERT INTO incoming_letters (id, target_user_id, division_scope) VALUES (201, 42, 'All Divisi'), (202, 43, 'Medis'), (203, 42, 'Executive')")
+    laravel::db::query!("INSERT INTO incoming_letters (id, target_user_id, letter_code, institution_name, division_scope, submitted_at) VALUES (201, 42, 'SYN-201', 'Synthetic <Clinic>', 'All Divisi', NOW()), (202, 43, 'SYN-202', 'Synthetic Medical', 'Medis', NOW()), (203, 42, 'SYN-203', 'Synthetic Executive', 'Executive', NOW()), (206, 42, 'SYN-206', 'Synthetic Hidden', 'Medis', NOW()), (207, 42, 'SYN-207', 'Synthetic Old', 'All Divisi', DATE_SUB(NOW(), INTERVAL 15 DAY))")
         .insert().await?;
-    laravel::db::query!("CREATE TABLE meeting_minutes (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, division_scope VARCHAR(100) NULL)")
+    laravel::db::query!("CREATE TABLE incoming_letter_attachments (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, incoming_letter_id BIGINT UNSIGNED NOT NULL, file_path VARCHAR(255) NOT NULL, file_name VARCHAR(255) NULL, sort_order INT NOT NULL DEFAULT 0)")
         .update().await?;
-    laravel::db::query!("INSERT INTO meeting_minutes (id, division_scope) VALUES (301, 'All Divisi'), (302, 'Medis'), (303, 'Executive')")
+    laravel::db::query!("CREATE TABLE meeting_minutes (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, meeting_title VARCHAR(255) NULL, meeting_date DATE NULL, meeting_time TIME NULL, division_scope VARCHAR(100) NULL, participants TEXT NULL, summary TEXT NULL, decisions TEXT NULL, follow_up TEXT NULL, created_at DATETIME NULL)")
+        .update().await?;
+    laravel::db::query!("INSERT INTO meeting_minutes (id, meeting_title, division_scope, created_at) VALUES (301, 'Synthetic all division', 'All Divisi', NOW()), (302, 'Synthetic medical', 'Medis', NOW()), (303, 'Synthetic executive', 'Executive', NOW()), (306, 'Synthetic hidden', 'Medis', NOW()), (307, 'Synthetic old', 'All Divisi', DATE_SUB(NOW(), INTERVAL 15 DAY))")
         .insert().await?;
+    laravel::db::query!("CREATE TABLE meeting_minutes_attachments (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, meeting_minutes_id BIGINT UNSIGNED NOT NULL, file_path VARCHAR(255) NOT NULL, file_name VARCHAR(255) NULL, sort_order INT NOT NULL DEFAULT 0)")
+        .update().await?;
     laravel::db::query!("CREATE TABLE user_inbox_state (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id BIGINT UNSIGNED NOT NULL, item_type VARCHAR(32) NOT NULL, item_id BIGINT UNSIGNED NOT NULL, is_read TINYINT(1) NOT NULL DEFAULT 0, is_deleted TINYINT(1) NOT NULL DEFAULT 0, read_at DATETIME NULL, deleted_at DATETIME NULL, UNIQUE KEY uniq_user_inbox_state (user_id, item_type, item_id))")
         .update().await?;
+    laravel::db::query!("INSERT INTO user_inbox_state (user_id, item_type, item_id, is_read, is_deleted) VALUES (42, 'incoming_letter', 201, 1, 0), (42, 'incoming_letter', 206, 0, 1), (42, 'meeting_minutes', 306, 0, 1)")
+        .insert().await?;
     Ok(())
 }
 
@@ -75,8 +81,8 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         .await
         .assert_ok()
         .json();
-    assert_eq!(listing["unread"], 1);
-    assert_eq!(listing["items"].as_array().unwrap().len(), 2);
+    assert_eq!(listing["unread"], 4);
+    assert_eq!(listing["items"].as_array().unwrap().len(), 8);
     let listed_ids: Vec<i64> = listing["items"]
         .as_array()
         .unwrap()
@@ -85,6 +91,16 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         .collect();
     assert!(listed_ids.contains(&100));
     assert!(listed_ids.contains(&103), "protected disciplinary notice is retained");
+    assert!(listed_ids.contains(&201));
+    assert!(listed_ids.contains(&202));
+    assert!(listed_ids.contains(&207));
+    assert!(listed_ids.contains(&301));
+    assert!(listed_ids.contains(&302));
+    assert!(listed_ids.contains(&307));
+    assert!(!listed_ids.contains(&203), "letters for another division stay hidden");
+    assert!(!listed_ids.contains(&303), "minutes for another division stay hidden");
+    assert!(!listed_ids.contains(&206), "a per-user hidden letter stays hidden");
+    assert!(!listed_ids.contains(&306), "per-user hidden minutes stay hidden");
     let personal_item = listing["items"]
         .as_array()
         .unwrap()
@@ -93,6 +109,19 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         .unwrap();
     assert_eq!(personal_item["source_type"], "user_inbox");
     assert_eq!(personal_item["badge"], "SYSTEM");
+    let letter_item = listing["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["source_type"] == "incoming_letter" && item["item_id"] == 201)
+        .unwrap();
+    assert!(
+        letter_item["message"]
+            .as_str()
+            .unwrap()
+            .contains("Synthetic &lt;Clinic&gt;")
+    );
+    assert_eq!(letter_item["is_read"], 1, "shared read state is user-specific");
     let expired_count: i64 = laravel::db::query!("SELECT COUNT(*) AS total FROM user_inbox WHERE id = 102")
         .scalar()
         .await?
@@ -103,6 +132,12 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         .unwrap_or_default();
     assert_eq!(expired_count, 0, "ordinary notifications older than 28 days are purged");
     assert_eq!(protected_read, 1, "notifications older than 14 days become read");
+    let old_shared_read: i64 = laravel::db::query!("SELECT COUNT(*) AS total FROM user_inbox_state WHERE user_id = 42 AND is_read = 1 AND ((item_type = 'incoming_letter' AND item_id = 207) OR (item_type = 'meeting_minutes' AND item_id = 307))")
+        .scalar().await?.unwrap_or_default();
+    assert_eq!(
+        old_shared_read, 2,
+        "visible shared records older than 14 days become read"
+    );
 
     let read_personal = app
         .post("/actions/read_inbox.php")
@@ -193,7 +228,7 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     .unwrap_or_default();
     assert_eq!(remaining_inbox, 0);
     assert_eq!(other_user_inbox, 1);
-    assert_eq!(visible_state, 6);
+    assert_eq!(visible_state, 10);
     assert_eq!(out_of_division_state, 0);
 
     let deleted = app
