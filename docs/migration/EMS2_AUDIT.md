@@ -202,7 +202,7 @@ The PHP cron runs every few minutes under a non-blocking file lock. It performs 
 
 ## Pharmacy timeout and notification actions
 
-`POST /actions/auto_offline_farmasi.php` now transactionally sets the caller offline, resets the session number, and closes all open shifts with `auto_offline`; the activity row is written after commit and remains non-fatal. `GET /actions/check_farmasi_notif.php` now returns only the latest unread `check_online` message while the caller is online, enforces the 30-per-minute user limit, and disables caching. Guests and offline users see no modal. Synthetic MySQL tests cover auto-offline writes, notification visibility, no-store headers, and guest responses.
+`POST /actions/auto_offline_farmasi.php` now transactionally sets the caller offline, resets the session number, and closes all open shifts with `auto_offline`; the activity row is written after commit and remains non-fatal. `GET /actions/check_farmasi_notif.php` now returns only the latest unread `check_online` message while the caller is online, enforces the legacy 30-per-minute limit atomically per user and requester IP, returns the legacy JSON rate-limit message with `retry_after` and `Retry-After`, and disables caching. Guests and offline users see no modal. Synthetic MySQL tests cover auto-offline writes, notification visibility, no-store headers, guest responses, the 31-request limit boundary, and user/IP isolation.
 
 ## Pharmacy recap export slice
 

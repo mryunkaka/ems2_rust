@@ -497,6 +497,41 @@ async fn status_auto_offlines_expired_shift_and_records_one_activity(app: Applic
         guest_notification.json(),
         serde_json::json!({ "has_notif": false, "status": "offline" })
     );
+    for _ in 0..30 {
+        app.get("/actions/check_farmasi_notif.php")
+            .acting_as(&user())
+            .with_ip([127, 0, 0, 9])
+            .await
+            .assert_ok();
+    }
+    let blocked = app
+        .get("/actions/check_farmasi_notif.php")
+        .acting_as(&user())
+        .with_ip([127, 0, 0, 9])
+        .await;
+    assert_eq!(blocked.status(), 429);
+    assert!(
+        blocked
+            .header("retry-after")
+            .and_then(|value| value.parse::<u64>().ok())
+            .is_some_and(|seconds| seconds > 0)
+    );
+    let payload = blocked.json();
+    assert_eq!(payload["success"], false);
+    assert_eq!(payload["message"], "Pengecekan notifikasi terlalu sering.");
+    assert!(payload["retry_after"].as_u64().is_some_and(|seconds| seconds > 0));
+    app.get("/actions/check_farmasi_notif.php")
+        .acting_as(&user())
+        .with_ip([127, 0, 0, 10])
+        .await
+        .assert_ok();
+    let mut other_user = user();
+    other_user.id = 43;
+    app.get("/actions/check_farmasi_notif.php")
+        .acting_as(&other_user)
+        .with_ip([127, 0, 0, 9])
+        .await
+        .assert_ok();
     let auto_offline = app.post("/actions/auto_offline_farmasi.php").acting_as(&user()).await;
     auto_offline.assert_ok();
     assert_eq!(

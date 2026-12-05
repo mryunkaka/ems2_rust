@@ -810,27 +810,40 @@ pub async fn auto_offline_farmasi(auth: Auth<User>) -> Response {
     }
 }
 
-pub async fn farmasi_notification(auth: Auth<User>) -> Response {
+pub async fn farmasi_notification(auth: Auth<User>, request: Request) -> Response {
     let Ok(Some(user)) = auth.user().await else {
         return Json(serde_json::json!({ "has_notif": false, "status": "offline" }))
             .with_header("cache-control", "no-store")
             .into_response();
     };
 
-    let key = format!("ems2:farmasi:notification:{}", user.id);
+    let key = format!("ems2:request:check_farmasi_notif:user:{}:ip:{}", user.id, request.ip());
     let limit = Limit::per(30, Duration::from_secs(60));
-    if !matches!(rate_limit::check(&key, limit).await, Ok(Ok(_))) {
-        return Json(serde_json::json!({ "success": false, "message": "Pengecekan notifikasi terlalu sering." }))
+    match rate_limit::attempt(&key, limit).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(blocked)) => {
+            let retry_after: Duration = blocked.retry_after().into();
+            let retry_after = retry_after.as_secs().max(1);
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "Pengecekan notifikasi terlalu sering.",
+                "retry_after": retry_after,
+            }))
             .with_status(StatusCode::TOO_MANY_REQUESTS)
+            .with_header("retry-after", retry_after.to_string())
             .with_header("cache-control", "no-store")
             .into_response();
-    }
-    if rate_limit::hit(&key, limit).await.is_err() {
-        tracing::error!("Farmasi notification rate-limit update failed; details redacted.");
-        return Json(serde_json::json!({ "success": false, "message": "Gagal memeriksa notifikasi" }))
+        }
+        Err(_) => {
+            tracing::error!("Farmasi notification rate-limit check failed; details redacted.");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "Pengecekan notifikasi sementara tidak tersedia.",
+            }))
             .with_status(StatusCode::SERVICE_UNAVAILABLE)
             .with_header("cache-control", "no-store")
             .into_response();
+        }
     }
 
     let user_id = user.id;
