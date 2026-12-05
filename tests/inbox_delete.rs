@@ -43,7 +43,7 @@ fn user(id: i64, division: &str) -> User {
 }
 
 async fn create_tables() -> laravel::Result<()> {
-    laravel::db::query!("DROP TABLE IF EXISTS user_rh, disciplinary_case_attachments, disciplinary_cases, disciplinary_warning_letter_attachments, disciplinary_warning_letters, secretary_file_record_attachments, secretary_file_records, secretary_visit_agenda_attachments, secretary_visit_agendas, secretary_internal_coordination_attachments, secretary_internal_coordinations, secretary_confidential_letter_attachments, secretary_confidential_letters, reimbursements, applicant_documents, document_files, incoming_letter_attachments, meeting_minutes_attachments, user_inbox_state, incoming_letters, meeting_minutes, user_inbox")
+    laravel::db::query!("DROP TABLE IF EXISTS medical_record_supporting_images, medical_records, forensic_private_access_grants, user_rh, disciplinary_case_attachments, disciplinary_cases, disciplinary_warning_letter_attachments, disciplinary_warning_letters, secretary_file_record_attachments, secretary_file_records, secretary_visit_agenda_attachments, secretary_visit_agendas, secretary_internal_coordination_attachments, secretary_internal_coordinations, secretary_confidential_letter_attachments, secretary_confidential_letters, reimbursements, applicant_documents, document_files, incoming_letter_attachments, meeting_minutes_attachments, user_inbox_state, incoming_letters, meeting_minutes, user_inbox")
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE user_inbox (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id BIGINT UNSIGNED NOT NULL, title VARCHAR(150) NOT NULL, message TEXT NOT NULL, type VARCHAR(50) NULL, is_read TINYINT(1) NOT NULL DEFAULT 0, created_at DATETIME NULL)")
@@ -97,6 +97,12 @@ async fn create_tables() -> laravel::Result<()> {
         .update().await?;
     laravel::db::query!("CREATE TABLE user_rh (id BIGINT UNSIGNED NOT NULL PRIMARY KEY, file_ktp VARCHAR(255) NULL, dokumen_lainnya TEXT NULL)")
         .update().await?;
+    laravel::db::query!("CREATE TABLE medical_records (id BIGINT UNSIGNED NOT NULL PRIMARY KEY, ktp_file_path VARCHAR(255) NULL, mri_file_path VARCHAR(255) NULL, visum_letter_file_path VARCHAR(255) NULL, visibility_scope VARCHAR(40) NOT NULL DEFAULT 'standard', created_by BIGINT NULL)")
+        .update().await?;
+    laravel::db::query!("CREATE TABLE medical_record_supporting_images (id BIGINT UNSIGNED NOT NULL PRIMARY KEY, medical_record_id BIGINT UNSIGNED NOT NULL, file_path VARCHAR(255) NOT NULL)")
+        .update().await?;
+    laravel::db::query!("CREATE TABLE forensic_private_access_grants (id BIGINT UNSIGNED NOT NULL PRIMARY KEY, medic_user_id BIGINT UNSIGNED NOT NULL, can_view_all TINYINT(1) NOT NULL DEFAULT 0, can_view_own TINYINT(1) NOT NULL DEFAULT 0, can_create TINYINT(1) NOT NULL DEFAULT 0, can_edit TINYINT(1) NOT NULL DEFAULT 0, can_delete TINYINT(1) NOT NULL DEFAULT 0)")
+        .update().await?;
     laravel::db::query!("CREATE TABLE user_inbox_state (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id BIGINT UNSIGNED NOT NULL, item_type VARCHAR(32) NOT NULL, item_id BIGINT UNSIGNED NOT NULL, is_read TINYINT(1) NOT NULL DEFAULT 0, is_deleted TINYINT(1) NOT NULL DEFAULT 0, read_at DATETIME NULL, deleted_at DATETIME NULL, UNIQUE KEY uniq_user_inbox_state (user_id, item_type, item_id))")
         .update().await?;
     laravel::db::query!("INSERT INTO user_inbox_state (user_id, item_type, item_id, is_read, is_deleted) VALUES (42, 'incoming_letter', 201, 1, 0), (42, 'incoming_letter', 206, 0, 1), (42, 'meeting_minutes', 306, 0, 1)")
@@ -147,6 +153,19 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     let own_user_document_path = format!("storage/user_docs/synthetic-own-{}.txt", std::process::id());
     let other_user_document_path = format!("storage/user_docs/synthetic-other-{}.txt", std::process::id());
     let additional_user_document_path = format!("storage/user_docs/synthetic-additional-{}.txt", std::process::id());
+    let standard_medical_path = format!("storage/medical_records/synthetic-standard-{}.txt", std::process::id());
+    let private_own_medical_path = format!(
+        "storage/medical_records/synthetic-private-own-{}.txt",
+        std::process::id()
+    );
+    let private_other_medical_path = format!(
+        "storage/medical_records/synthetic-private-other-{}.txt",
+        std::process::id()
+    );
+    let private_supporting_path = format!(
+        "storage/medical_records/synthetic-private-supporting-{}.txt",
+        std::process::id()
+    );
     fs::create_dir_all("storage/reimbursements")?;
     fs::create_dir_all("storage/applicants")?;
     fs::create_dir_all("storage/documents")?;
@@ -158,6 +177,7 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     fs::create_dir_all("storage/disciplinary/cases")?;
     fs::create_dir_all("storage/disciplinary/warning_letters")?;
     fs::create_dir_all("storage/user_docs")?;
+    fs::create_dir_all("storage/medical_records")?;
     fs::write(&outside_file_path, "synthetic outside storage")?;
     symlink(&outside_file_path, &symlink_relative_path)?;
     fs::write(&reimbursement_path, "synthetic reimbursement")?;
@@ -175,6 +195,10 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     fs::write(&own_user_document_path, "synthetic own user document")?;
     fs::write(&other_user_document_path, "synthetic other user document")?;
     fs::write(&additional_user_document_path, "synthetic additional user document")?;
+    fs::write(&standard_medical_path, "synthetic standard medical record")?;
+    fs::write(&private_own_medical_path, "synthetic private own medical record")?;
+    fs::write(&private_other_medical_path, "synthetic private other medical record")?;
+    fs::write(&private_supporting_path, "synthetic private supporting image")?;
     laravel::db::query!("INSERT INTO incoming_letter_attachments (id, incoming_letter_id, file_path, file_name) VALUES (1, 202, {relative_file_path}, 'Synthetic attachment.txt')")
         .insert().await?;
     laravel::db::query!("INSERT INTO incoming_letter_attachments (id, incoming_letter_id, file_path, file_name) VALUES (2, 202, {symlink_relative_path}, 'Synthetic escape.txt')")
@@ -226,6 +250,29 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     let additional_documents = format!("primary|{additional_user_document_path}");
     laravel::db::query!("INSERT INTO user_rh (id, file_ktp, dokumen_lainnya) VALUES (42, {own_user_document_path}, NULL), (43, {other_user_document_path}, {additional_documents})")
         .insert().await?;
+    laravel::db::query!("INSERT INTO medical_records (id, mri_file_path, visibility_scope, created_by) VALUES (1, {standard_medical_path}, 'standard', 43)")
+        .insert().await?;
+    laravel::db::query!("INSERT INTO medical_records (id, ktp_file_path, visibility_scope, created_by) VALUES (2, {private_own_medical_path}, 'forensic_private', 42)")
+        .insert().await?;
+    laravel::db::query!("INSERT INTO medical_records (id, visum_letter_file_path, visibility_scope, created_by) VALUES (3, {private_other_medical_path}, 'forensic_private', 43)")
+        .insert().await?;
+    laravel::db::query!(
+        "INSERT INTO medical_records (id, visibility_scope, created_by) VALUES (4, 'forensic_private', 42)"
+    )
+    .insert()
+    .await?;
+    laravel::db::query!("INSERT INTO medical_record_supporting_images (id, medical_record_id, file_path) VALUES (1, 4, {private_supporting_path})")
+        .insert().await?;
+    laravel::db::query!(
+        "INSERT INTO forensic_private_access_grants (id, medic_user_id, can_view_own) VALUES (1, 42, 1)"
+    )
+    .insert()
+    .await?;
+    laravel::db::query!(
+        "INSERT INTO forensic_private_access_grants (id, medic_user_id, can_view_all) VALUES (2, 43, 1)"
+    )
+    .insert()
+    .await?;
 
     let listing = app
         .get("/actions/get_inbox.php")
@@ -449,6 +496,65 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
             expected
         );
     }
+    for (path, viewer, expected) in [
+        (
+            &standard_medical_path,
+            user(44, "Medical"),
+            "synthetic standard medical record",
+        ),
+        (
+            &private_own_medical_path,
+            user(42, "Medical"),
+            "synthetic private own medical record",
+        ),
+        (
+            &private_other_medical_path,
+            user(43, "Medical"),
+            "synthetic private other medical record",
+        ),
+        (
+            &private_other_medical_path,
+            user(44, "Forensic"),
+            "synthetic private other medical record",
+        ),
+        (
+            &private_supporting_path,
+            user(42, "Medical"),
+            "synthetic private supporting image",
+        ),
+    ] {
+        let encoded = url::form_urlencoded::byte_serialize(path.as_bytes()).collect::<String>();
+        assert_eq!(
+            app.get(format!("/ajax/secure_file.php?path={encoded}"))
+                .acting_as(&viewer)
+                .await
+                .assert_ok()
+                .text(),
+            expected
+        );
+    }
+    let mut programmer = user(45, "Medical");
+    programmer.full_name = "Dr. Programmer Roxwood".to_owned();
+    let encoded_private_for_programmer =
+        url::form_urlencoded::byte_serialize(private_other_medical_path.as_bytes()).collect::<String>();
+    assert_eq!(
+        app.get(format!("/ajax/secure_file.php?path={encoded_private_for_programmer}"))
+            .acting_as(&programmer)
+            .await
+            .assert_ok()
+            .text(),
+        "synthetic private other medical record"
+    );
+    for (path, viewer) in [
+        (&private_own_medical_path, user(44, "Medical")),
+        (&private_other_medical_path, user(42, "Medical")),
+    ] {
+        let encoded = url::form_urlencoded::byte_serialize(path.as_bytes()).collect::<String>();
+        app.get(format!("/ajax/secure_file.php?path={encoded}"))
+            .acting_as(&viewer)
+            .await
+            .assert_status(403);
+    }
     let expired_count: i64 = laravel::db::query!("SELECT COUNT(*) AS total FROM user_inbox WHERE id = 102")
         .scalar()
         .await?
@@ -636,5 +742,9 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     fs::remove_file(own_user_document_path)?;
     fs::remove_file(other_user_document_path)?;
     fs::remove_file(additional_user_document_path)?;
+    fs::remove_file(standard_medical_path)?;
+    fs::remove_file(private_own_medical_path)?;
+    fs::remove_file(private_other_medical_path)?;
+    fs::remove_file(private_supporting_path)?;
     Ok(())
 }

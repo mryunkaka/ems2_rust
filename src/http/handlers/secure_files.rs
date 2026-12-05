@@ -21,6 +21,21 @@ struct AvailableColumn {
     column_name: String,
 }
 
+#[derive(laravel::db::FromRow)]
+struct MedicalRecordFile {
+    visibility_scope: Option<String>,
+    created_by: Option<i64>,
+}
+
+#[derive(laravel::db::FromRow)]
+struct ForensicGrant {
+    can_view_all: i64,
+    can_view_own: i64,
+    can_create: i64,
+    can_edit: i64,
+    can_delete: i64,
+}
+
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<SecureFileQuery>,
@@ -54,6 +69,8 @@ pub async fn show(
         disciplinary_attachment_allowed(relative, user.id, &division, DisciplinaryAttachment::Case).await?
     } else if relative.starts_with("storage/disciplinary/warning_letters/") {
         disciplinary_attachment_allowed(relative, user.id, &division, DisciplinaryAttachment::WarningLetter).await?
+    } else if relative.starts_with("storage/medical_records/") {
+        medical_record_file_allowed(relative, &user, &division).await?
     } else if relative.starts_with("storage/user_docs/") {
         user_document_allowed(relative, user.id, staff).await?
     } else if relative.starts_with("storage/applicants/") {
@@ -166,6 +183,85 @@ async fn table_exists(table: &str) -> laravel::Result<bool> {
     let count: i64 = db::query!("SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = {table}")
         .scalar().await?.unwrap_or_default();
     Ok(count > 0)
+}
+
+async fn column_exists(table: &str, column: &str) -> laravel::Result<bool> {
+    let count: i64 = db::query!("SELECT COUNT(*) AS total FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = {table} AND column_name = {column}")
+        .scalar().await?.unwrap_or_default();
+    Ok(count > 0)
+}
+
+async fn medical_record_file_allowed(path: &str, user: &User, division: &str) -> laravel::Result<bool> {
+    if !table_exists("medical_records").await? {
+        return Ok(false);
+    }
+    let has_scope = column_exists("medical_records", "visibility_scope").await?;
+    let has_visum = column_exists("medical_records", "visum_letter_file_path").await?;
+    let direct_record: Option<MedicalRecordFile> = match (has_scope, has_visum) {
+        (true, true) => db::query!("SELECT COALESCE(visibility_scope, 'standard') AS visibility_scope, created_by FROM medical_records WHERE ktp_file_path = {path} OR mri_file_path = {path} OR visum_letter_file_path = {path} LIMIT 1")
+            .select_one_as().await?,
+        (true, false) => db::query!("SELECT COALESCE(visibility_scope, 'standard') AS visibility_scope, created_by FROM medical_records WHERE ktp_file_path = {path} OR mri_file_path = {path} LIMIT 1")
+            .select_one_as().await?,
+        (false, true) => db::query!("SELECT 'standard' AS visibility_scope, created_by FROM medical_records WHERE ktp_file_path = {path} OR mri_file_path = {path} OR visum_letter_file_path = {path} LIMIT 1")
+            .select_one_as().await?,
+        (false, false) => db::query!("SELECT 'standard' AS visibility_scope, created_by FROM medical_records WHERE ktp_file_path = {path} OR mri_file_path = {path} LIMIT 1")
+            .select_one_as().await?,
+    };
+    if let Some(record) = direct_record {
+        return medical_record_row_allowed(record, user, division).await;
+    }
+    if !table_exists("medical_record_supporting_images").await? {
+        return Ok(false);
+    }
+    let supporting_record: Option<MedicalRecordFile> = if has_scope {
+        db::query!("SELECT COALESCE(m.visibility_scope, 'standard') AS visibility_scope, m.created_by FROM medical_record_supporting_images s INNER JOIN medical_records m ON m.id = s.medical_record_id WHERE s.file_path = {path} LIMIT 1")
+            .select_one_as().await?
+    } else {
+        db::query!("SELECT 'standard' AS visibility_scope, m.created_by FROM medical_record_supporting_images s INNER JOIN medical_records m ON m.id = s.medical_record_id WHERE s.file_path = {path} LIMIT 1")
+            .select_one_as().await?
+    };
+    match supporting_record {
+        Some(record) => medical_record_row_allowed(record, user, division).await,
+        None => Ok(false),
+    }
+}
+
+async fn medical_record_row_allowed(record: MedicalRecordFile, user: &User, division: &str) -> laravel::Result<bool> {
+    match record.visibility_scope.as_deref().unwrap_or("standard") {
+        "standard" => Ok(true),
+        "forensic_private" => {
+            if native_forensic_access(user, division) {
+                return Ok(true);
+            }
+            if !table_exists("forensic_private_access_grants").await? {
+                return Ok(false);
+            }
+            let grant: Option<ForensicGrant> = db::query!("SELECT can_view_all, can_view_own, can_create, can_edit, can_delete FROM forensic_private_access_grants WHERE medic_user_id = {user.id} LIMIT 1")
+                .select_one_as().await?;
+            Ok(grant.is_some_and(|grant| {
+                grant.can_view_all != 0
+                    || ((grant.can_view_own != 0
+                        || grant.can_create != 0
+                        || grant.can_edit != 0
+                        || grant.can_delete != 0)
+                        && record.created_by == Some(user.id))
+            }))
+        }
+        _ => Ok(false),
+    }
+}
+
+fn native_forensic_access(user: &User, division: &str) -> bool {
+    let role = user
+        .role
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
+    matches!(division, "Executive" | "Secretary" | "Forensic")
+        || matches!(role.as_str(), "director" | "vice director")
+        || (division == "Forensic" && role == "head manager")
+        || (crate::authorization::is_programmer_roxwood(Some(&user.full_name)) && !division.is_empty())
 }
 
 async fn user_document_allowed(path: &str, user_id: i64, staff: bool) -> laravel::Result<bool> {
