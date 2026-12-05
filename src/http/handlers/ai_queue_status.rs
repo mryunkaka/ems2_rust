@@ -25,7 +25,7 @@ pub async fn monitor(auth: Auth<User>) -> Response {
         Ok(user) => user,
         Err(_) => return monitor_error(500),
     }) else {
-        return monitor_error(403);
+        return monitor_error(401);
     };
     if !crate::authorization::is_programmer_roxwood(Some(&user.full_name)) {
         return monitor_error(403);

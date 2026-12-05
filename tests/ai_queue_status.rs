@@ -99,6 +99,7 @@ async fn ai_queue_status_is_authenticated_owner_scoped_and_redacts_job_reference
 
     let monitor_denied = app.get("/ajax/ai_usage_queue_status.php").acting_as(&user(42)).await;
     monitor_denied.assert_status(403);
+    app.get("/ajax/ai_usage_queue_status.php").await.assert_status(401);
     let mut programmer = user(42);
     programmer.full_name = "Dr. Programmer Roxwood".to_owned();
     let monitor = app.get("/ajax/ai_usage_queue_status.php").acting_as(&programmer).await;
