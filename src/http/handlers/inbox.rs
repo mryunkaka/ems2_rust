@@ -1,8 +1,12 @@
 use laravel::db;
 use laravel::prelude::*;
+use laravel::rate_limit::{self, Limit};
 use laravel::validation::ValidRequest;
 use serde::Serialize;
 use serde_json::Value;
+use std::collections::HashMap;
+use std::path::Path;
+use std::time::Duration;
 
 use crate::models::User;
 
@@ -70,6 +74,12 @@ struct MeetingMinutesRow {
     is_read: i64,
 }
 
+#[derive(laravel::db::FromRow)]
+struct InboxAttachmentRow {
+    file_path: String,
+    file_name: Option<String>,
+}
+
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<InboxListResponse>> {
     if user.id <= 0 {
         return Ok(Json(InboxListResponse {
@@ -79,6 +89,10 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     }
 
     let user_id = user.id;
+    let key = format!("ems2:inbox:list:{user_id}");
+    let limit = Limit::per(30, Duration::from_secs(60));
+    rate_limit::check(&key, limit).await??;
+    rate_limit::hit(&key, limit).await?;
     let mut items = Vec::new();
     if table_exists("user_inbox").await? {
         db::query!("UPDATE user_inbox SET is_read = 1 WHERE user_id = {user_id} AND is_read = 0 AND created_at <= (NOW() - INTERVAL 14 DAY)")
@@ -131,6 +145,14 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 db::query!("SELECT l.id, l.letter_code, l.institution_name, l.sender_name, l.sender_phone, l.meeting_topic, CAST(l.appointment_date AS CHAR) AS appointment_date, CAST(l.appointment_time AS CHAR) AS appointment_time, l.target_name_snapshot, l.target_role_snapshot, l.notes, 'All Divisi' AS division_scope, COALESCE(CAST(l.submitted_at AS CHAR), '') AS created_at, COALESCE(s.is_read, 0) AS is_read FROM incoming_letters l LEFT JOIN user_inbox_state s ON s.user_id = {user_id} AND s.item_type = 'incoming_letter' AND s.item_id = l.id WHERE l.target_user_id = {user_id} AND COALESCE(s.is_deleted, 0) = 0 ORDER BY l.submitted_at DESC LIMIT 20")
                     .select_as().await?
             };
+            let mut attachments = HashMap::new();
+            if table_exists("incoming_letter_attachments").await? {
+                for row in &rows {
+                    let attachment_rows: Vec<InboxAttachmentRow> = db::query!("SELECT file_path, file_name FROM incoming_letter_attachments WHERE incoming_letter_id = {row.id} ORDER BY sort_order, id")
+                        .select_as().await?;
+                    attachments.insert(row.id, attachment_rows);
+                }
+            }
             items.extend(rows.into_iter().map(|row| {
                 let id = row.id;
                 InboxListItem {
@@ -138,7 +160,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                     item_id: id,
                     source_type: "incoming_letter".to_owned(),
                     title: format!("Surat Masuk: {}", text_value(row.institution_name.as_deref(), "-")),
-                    message: incoming_letter_message(&row),
+                    message: incoming_letter_message(&row, attachments.get(&id).map(Vec::as_slice).unwrap_or_default()),
                     is_read: row.is_read,
                     created_at_label: date_label(&row.created_at),
                     created_at: row.created_at,
@@ -163,6 +185,14 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 db::query!("SELECT m.id, m.meeting_title, CAST(m.meeting_date AS CHAR) AS meeting_date, CAST(m.meeting_time AS CHAR) AS meeting_time, m.participants, m.summary, m.decisions, m.follow_up, m.division_scope, COALESCE(CAST(m.created_at AS CHAR), '') AS created_at, COALESCE(s.is_read, 0) AS is_read FROM meeting_minutes m LEFT JOIN user_inbox_state s ON s.user_id = {user_id} AND s.item_type = 'meeting_minutes' AND s.item_id = m.id WHERE m.division_scope IN ('All Divisi', {division}) AND COALESCE(s.is_deleted, 0) = 0 ORDER BY m.created_at DESC LIMIT 20")
                     .select_as().await?
             };
+            let mut attachments = HashMap::new();
+            if table_exists("meeting_minutes_attachments").await? {
+                for row in &rows {
+                    let attachment_rows: Vec<InboxAttachmentRow> = db::query!("SELECT file_path, file_name FROM meeting_minutes_attachments WHERE meeting_minutes_id = {row.id} ORDER BY sort_order, id")
+                        .select_as().await?;
+                    attachments.insert(row.id, attachment_rows);
+                }
+            }
             items.extend(rows.into_iter().map(|row| {
                 let id = row.id;
                 InboxListItem {
@@ -170,7 +200,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                     item_id: id,
                     source_type: "meeting_minutes".to_owned(),
                     title: format!("Notulen: {}", text_value(row.meeting_title.as_deref(), "-")),
-                    message: meeting_minutes_message(&row),
+                    message: meeting_minutes_message(&row, attachments.get(&id).map(Vec::as_slice).unwrap_or_default()),
                     is_read: row.is_read,
                     created_at_label: date_label(&row.created_at),
                     created_at: row.created_at,
@@ -450,9 +480,9 @@ fn html_field(label: &str, value: Option<&str>) -> String {
     )
 }
 
-fn incoming_letter_message(row: &IncomingLetterRow) -> String {
+fn incoming_letter_message(row: &IncomingLetterRow, attachments: &[InboxAttachmentRow]) -> String {
     format!(
-        "<div class=\"space-y-3\">{}{}{}{}{}{}{}{}{}{}</div>",
+        "<div class=\"space-y-3\">{}{}{}{}{}{}{}{}{}{}{}</div>",
         html_field("Kode", row.letter_code.as_deref()),
         html_field("Divisi", row.division_scope.as_deref().or(Some("All Divisi"))),
         html_field(
@@ -469,13 +499,14 @@ fn incoming_letter_message(row: &IncomingLetterRow) -> String {
         html_field("Pengirim", row.sender_name.as_deref()),
         html_field("Telepon Pengirim", row.sender_phone.as_deref()),
         html_field("Agenda / Keperluan", row.meeting_topic.as_deref()),
-        html_field("Catatan", row.notes.as_deref())
+        html_field("Catatan", row.notes.as_deref()),
+        attachment_section(attachments, "Lampiran surat masuk")
     )
 }
 
-fn meeting_minutes_message(row: &MeetingMinutesRow) -> String {
+fn meeting_minutes_message(row: &MeetingMinutesRow, attachments: &[InboxAttachmentRow]) -> String {
     format!(
-        "<div class=\"space-y-3\">{}{}{}{}{}{}{}{}</div>",
+        "<div class=\"space-y-3\">{}{}{}{}{}{}{}{}{}</div>",
         html_field("Tanggal", row.meeting_date.as_deref()),
         html_field("Jam", row.meeting_time.as_deref()),
         html_field("Divisi", row.division_scope.as_deref()),
@@ -483,8 +514,47 @@ fn meeting_minutes_message(row: &MeetingMinutesRow) -> String {
         html_field("Hasil Notulen", row.summary.as_deref()),
         html_field("Keputusan", row.decisions.as_deref()),
         html_field("Tindak Lanjut", row.follow_up.as_deref()),
-        html_field("Judul", row.meeting_title.as_deref())
+        html_field("Judul", row.meeting_title.as_deref()),
+        attachment_section(attachments, "Lampiran notulen")
     )
+}
+
+fn attachment_section(attachments: &[InboxAttachmentRow], fallback: &str) -> String {
+    if attachments.is_empty() {
+        return "<div class=\"card\"><div class=\"meta-text-xs mb-2\">Lampiran</div><div class=\"text-sm text-slate-700\">Tidak ada lampiran.</div></div>".to_owned();
+    }
+    let mut html = String::from(
+        "<div class=\"card\"><div class=\"meta-text-xs mb-2\">Lampiran</div><div style=\"display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;\">",
+    );
+    for attachment in attachments {
+        let file_name = text_value(attachment.file_name.as_deref(), fallback);
+        let source = format!(
+            "/ajax/secure_file.php?path={}",
+            url::form_urlencoded::byte_serialize(attachment.file_path.as_bytes()).collect::<String>()
+        );
+        let escaped_source = escape_html(&source);
+        let escaped_name = escape_html(&file_name);
+        let extension_source = attachment.file_name.as_deref().unwrap_or(&attachment.file_path);
+        let extension = Path::new(extension_source)
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let preview = if matches!(extension.as_str(), "jpg" | "jpeg" | "png" | "gif" | "webp" | "bmp") {
+            format!(
+                "<a href=\"{escaped_source}\" target=\"_blank\" rel=\"noopener\"><img src=\"{escaped_source}\" alt=\"{escaped_name}\" style=\"display:block;width:100%;height:160px;object-fit:cover;border-radius:12px;border:1px solid #dbeafe;background:#e2e8f0;\"></a>"
+            )
+        } else if extension == "pdf" {
+            format!(
+                "<iframe src=\"{escaped_source}\" title=\"{escaped_name}\" loading=\"lazy\" style=\"width:100%;height:160px;border:1px solid #dbeafe;border-radius:12px;background:#fff;\"></iframe>"
+            )
+        } else {
+            "<div style=\"padding:12px;border:1px dashed #cbd5e1;border-radius:14px;background:#f8fafc;color:#64748b;font-size:12px;\">Preview tidak tersedia.</div>".to_owned()
+        };
+        html.push_str(&format!("<div style=\"border:1px solid #dbeafe;border-radius:16px;padding:12px;background:linear-gradient(180deg,#fff 0%,#f8fbff 100%);\">{preview}<div style=\"margin-top:10px;font-size:12px;font-weight:700;color:#334155;word-break:break-word;\">{escaped_name}</div><a href=\"{escaped_source}\" target=\"_blank\" rel=\"noopener\" style=\"display:inline-flex;margin-top:8px;font-size:12px;font-weight:700;color:#0369a1;text-decoration:none;\">Buka lampiran</a></div>"));
+    }
+    html.push_str("</div></div>");
+    html
 }
 
 fn date_label(value: &str) -> String {

@@ -14,3 +14,4 @@ pub mod pharmacy_sales;
 pub mod profile_documents;
 pub mod push_subscriptions;
 pub mod registration;
+pub mod secure_files;

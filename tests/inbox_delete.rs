@@ -1,6 +1,8 @@
 use app::models::User;
 use laravel::hash::PasswordHash;
 use laravel::testing::prelude::*;
+use std::fs;
+use std::os::unix::fs::symlink;
 
 fn inbox_test_app() -> Application {
     let database_url = std::env::var("EMS2_INBOX_TEST_DATABASE_URL")
@@ -74,6 +76,17 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
     create_tables().await?;
     laravel::db::query!("INSERT INTO user_inbox (id, user_id, title, message, type, is_read, created_at) VALUES (102, 42, 'Synthetic old system', 'Fixture', 'system', 0, DATE_SUB(NOW(), INTERVAL 29 DAY)), (103, 42, 'Synthetic protected notice', 'Fixture', 'disciplinary_case', 0, DATE_SUB(NOW(), INTERVAL 29 DAY))")
         .insert().await?;
+    fs::create_dir_all("storage/letters")?;
+    let relative_file_path = format!("storage/letters/synthetic-inbox-{}.txt", std::process::id());
+    fs::write(&relative_file_path, "synthetic secure attachment")?;
+    let outside_file_path = format!("/tmp/ems2-secure-file-outside-{}.txt", std::process::id());
+    let symlink_relative_path = format!("storage/letters/synthetic-escape-{}.txt", std::process::id());
+    fs::write(&outside_file_path, "synthetic outside storage")?;
+    symlink(&outside_file_path, &symlink_relative_path)?;
+    laravel::db::query!("INSERT INTO incoming_letter_attachments (id, incoming_letter_id, file_path, file_name) VALUES (1, 202, {relative_file_path}, 'Synthetic attachment.txt')")
+        .insert().await?;
+    laravel::db::query!("INSERT INTO incoming_letter_attachments (id, incoming_letter_id, file_path, file_name) VALUES (2, 202, {symlink_relative_path}, 'Synthetic escape.txt')")
+        .insert().await?;
 
     let listing = app
         .get("/actions/get_inbox.php")
@@ -122,6 +135,44 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
             .contains("Synthetic &lt;Clinic&gt;")
     );
     assert_eq!(letter_item["is_read"], 1, "shared read state is user-specific");
+    let letter_with_attachment = listing["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["source_type"] == "incoming_letter" && item["item_id"] == 202)
+        .unwrap();
+    assert!(
+        letter_with_attachment["message"]
+            .as_str()
+            .unwrap()
+            .contains("/ajax/secure_file.php?path=")
+    );
+
+    let encoded_path = url::form_urlencoded::byte_serialize(relative_file_path.as_bytes()).collect::<String>();
+    let secure_file_response = app
+        .get(format!("/ajax/secure_file.php?path={encoded_path}"))
+        .acting_as(&user(42, "Medical"))
+        .await;
+    let secure_file = secure_file_response.assert_ok();
+    assert_eq!(secure_file.text(), "synthetic secure attachment");
+    assert_eq!(
+        secure_file.header("cache-control"),
+        Some("private, no-store, max-age=0, must-revalidate")
+    );
+    assert_eq!(secure_file.header("x-content-type-options"), Some("nosniff"));
+    app.get(format!("/ajax/secure_file.php?path={encoded_path}"))
+        .acting_as(&user(43, "Executive"))
+        .await
+        .assert_status(403);
+    app.get("/ajax/secure_file.php?path=storage%2Fletters%2F..%2F.env")
+        .acting_as(&user(42, "Medical"))
+        .await
+        .assert_status(403);
+    let encoded_symlink = url::form_urlencoded::byte_serialize(symlink_relative_path.as_bytes()).collect::<String>();
+    app.get(format!("/ajax/secure_file.php?path={encoded_symlink}"))
+        .acting_as(&user(42, "Medical"))
+        .await
+        .assert_status(403);
     let expired_count: i64 = laravel::db::query!("SELECT COUNT(*) AS total FROM user_inbox WHERE id = 102")
         .scalar()
         .await?
@@ -291,5 +342,8 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         .form([("_token", "invalid-csrf-token"), ("item_id", "100")])
         .await
         .assert_status(419);
+    fs::remove_file(relative_file_path)?;
+    fs::remove_file(symlink_relative_path)?;
+    fs::remove_file(outside_file_path)?;
     Ok(())
 }

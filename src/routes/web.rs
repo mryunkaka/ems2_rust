@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     account_pin, account_profile, ai_queue_status, ai_queue_submit, auth, deployment_status, frontend, heartbeat,
     inbox, leave_requests, medical_center_pulls, pharmacy_quiz, pharmacy_sales, profile_documents, push_subscriptions,
-    registration,
+    registration, secure_files,
 };
 
 pub fn routes(route: &mut Router) {
@@ -58,6 +58,9 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/actions/get_inbox.php", inbox::index)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/ajax/secure_file.php", secure_files::show)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .post("/actions/delete_inbox.php", inbox::delete)
