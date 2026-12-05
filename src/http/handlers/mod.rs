@@ -24,3 +24,4 @@ pub mod registration;
 pub mod search_dpjp;
 pub mod search_medic;
 pub mod secure_files;
+pub mod training_availability;

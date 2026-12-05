@@ -262,6 +262,13 @@ pub async fn inbox_page(auth: Auth<User>, session: Session) -> laravel::Result<R
     Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
 }
 
+pub async fn user_availability_page(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
+    if auth.user().await?.is_none() {
+        return Ok(Redirect::to("/login").into_response());
+    }
+    Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
+}
+
 #[laravel::query]
 pub struct AiQueueWaitQuery {
     job_id: Option<String>,

@@ -7,6 +7,7 @@ use crate::http::handlers::{
     consumer_import, consumer_name_corrections, consumer_sales, cooperation_member_status, deployment_status, frontend,
     heartbeat, inbox, leave_requests, medical_center_pulls, pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales,
     profile_documents, push_subscriptions, registration, search_dpjp, search_medic, secure_files,
+    training_availability,
 };
 
 pub fn routes(route: &mut Router) {
@@ -35,6 +36,23 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/inbox", frontend::inbox_page)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/hr/user-availability", frontend::user_availability_page)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/dashboard/user_availability.php", frontend::user_availability_page)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/api/ui/user-availability", training_availability::index)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post("/api/ui/user-availability", training_availability::store)
+        .middleware(PreventRequestForgery::new())
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .post("/actions/toggle_user_availability.php", training_availability::store)
+        .middleware(PreventRequestForgery::new())
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/dashboard/ai_queue_wait.php", frontend::ai_queue_wait_page)

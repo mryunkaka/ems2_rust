@@ -71,6 +71,7 @@ fn App() -> Element {
     match pathname.as_str() {
         "/dashboard" | "/dashboard/index.php" => rsx! { DashboardPage {} },
         "/inbox" => rsx! { InboxPage {} },
+        "/hr/user-availability" | "/dashboard/user_availability.php" => rsx! { UserAvailabilityPage {} },
         "/dashboard/ai_queue_wait.php" => rsx! { AiQueueWaitPage {} },
         "/pharmacy/recap" | "/dashboard/rekap_farmasi.php" => rsx! { PharmacyRecapPage {} },
         "/consumers" | "/dashboard/konsumen.php" => rsx! { ConsumerSalesPage {} },
@@ -1096,6 +1097,186 @@ fn AiQueueWaitPage() -> Element {
     }
 }
 
+#[derive(Clone, Deserialize, PartialEq)]
+struct AvailabilityData {
+    available: bool,
+    status: String,
+    message: Option<String>,
+    online_users: Vec<AvailabilityUser>,
+    assignments: Vec<AvailabilityAssignment>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct AvailabilityUser {
+    id: i64,
+    full_name: String,
+    role: String,
+    position: Option<String>,
+    batch: Option<i64>,
+    division: Option<String>,
+    online_seconds: i64,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct AvailabilityAssignment {
+    group_id: i64,
+    batch: i64,
+    group_code: String,
+    group_name: String,
+    member_role: String,
+}
+
+#[derive(Deserialize)]
+struct AvailabilityActionResult {
+    success: bool,
+    message: Option<String>,
+}
+
+async fn load_availability() -> Result<AvailabilityData, String> {
+    let response = Request::get("/api/ui/user-availability")
+        .send()
+        .await
+        .map_err(|_| "Data availability belum dapat dimuat.".to_owned())?;
+    if !response.ok() {
+        return Err("Data availability belum dapat dimuat.".to_owned());
+    }
+    response
+        .json::<AvailabilityData>()
+        .await
+        .map_err(|_| "Data availability tidak valid.".to_owned())
+}
+
+#[component]
+fn UserAvailabilityPage() -> Element {
+    let mut reload = use_signal(|| 0_u64);
+    let data = use_resource(move || {
+        let _generation = reload();
+        load_availability()
+    });
+    let csrf_token = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
+    let mut busy = use_signal(|| false);
+    let mut error = use_signal(|| None::<String>);
+    let csrf = csrf_token
+        .read()
+        .as_ref()
+        .and_then(|token| token.as_ref().ok())
+        .cloned()
+        .unwrap_or_default();
+    let next_status = data
+        .read()
+        .as_ref()
+        .and_then(|result| result.as_ref().ok())
+        .map(|value| if value.status == "online" { "offline" } else { "online" })
+        .unwrap_or("online")
+        .to_owned();
+    let status_label = if next_status == "offline" {
+        "Sedang tersedia"
+    } else {
+        "Belum tersedia"
+    };
+
+    rsx! {
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page",
+            section { class: "content-card inbox-page",
+                header { class: "content-header",
+                    div {
+                        p { class: "login-eyebrow", "EMS2 • PELATIHAN" }
+                        h1 { "Availability User RH" }
+                        p { class: "content-copy", "Status tersedia menentukan anggota yang dapat dipertimbangkan untuk grup pelatihan aktif." }
+                    }
+                    nav { class: "inbox-page-actions",
+                        a { class: "nav-link", href: "/dashboard", "Dashboard" }
+                        Button { button_type: "button", variant: ButtonVariant::Outline, disabled: busy(), onclick: move |_| reload.set(reload() + 1), "Muat ulang" }
+                    }
+                }
+                if let Some(message) = error.read().as_ref() {
+                    p { class: "notice notice--error", role: "alert", "{message}" }
+                }
+                if data.read().is_none() {
+                    p { "Memuat status availability…" }
+                }
+                if let Some(Err(_)) = data.read().as_ref() {
+                    p { class: "notice notice--error", role: "alert", "Data availability belum dapat dimuat." }
+                }
+                if let Some(Ok(value)) = data.read().as_ref() {
+                    if !value.available {
+                        p { class: "notice notice--warning", role: "status", "{value.message.clone().unwrap_or_else(|| \"Modul availability belum tersedia.\".to_owned())}" }
+                    } else {
+                        section { class: "pharmacy-sales-entry",
+                            div { class: "content-header",
+                                div {
+                                    h2 { "Status saya" }
+                                    p { class: "content-copy", "Status saat ini: {status_label}" }
+                                }
+                                Button {
+                                    button_type: "button",
+                                    variant: if value.status == "online" { ButtonVariant::Destructive } else { ButtonVariant::Success },
+                                    disabled: busy() || csrf.is_empty(),
+                                    onclick: move |_| {
+                                        busy.set(true);
+                                        error.set(None);
+                                        let csrf = csrf.clone();
+                                        let status = next_status.clone();
+                                        spawn(async move {
+                                            match post_json_dynamic::<AvailabilityActionResult>("/api/ui/user-availability", &csrf, &serde_json::json!({"status": status})).await {
+                                                Ok(result) if result.success => reload.set(reload() + 1),
+                                                Ok(result) => error.set(Some(result.message.unwrap_or_else(|| "Status availability gagal diperbarui.".to_owned()))),
+                                                Err(message) => error.set(Some(message)),
+                                            }
+                                            busy.set(false);
+                                        });
+                                    },
+                                    if value.status == "online" { "Set offline" } else { "Set online" }
+                                }
+                            }
+                        }
+                        section { class: "pharmacy-activity",
+                            div { class: "content-header", h2 { "Grup aktif saya" } }
+                            if value.assignments.is_empty() {
+                                p { class: "notice", "Belum ada penempatan grup aktif." }
+                            } else {
+                                div { class: "pharmacy-medic-list",
+                                    for assignment in value.assignments.iter() {
+                                        article { class: "pharmacy-medic-card",
+                                            h3 { "{assignment.group_name}" }
+                                            p { class: "content-copy", "{assignment.group_code} • Batch {assignment.batch} • {assignment.member_role}" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        section { class: "pharmacy-online",
+                            div { class: "content-header", h2 { "User RH yang sedang online" } }
+                            if value.online_users.is_empty() {
+                                p { class: "notice", "Belum ada user yang online." }
+                            } else {
+                                div { class: "pharmacy-medic-list",
+                                    for member in value.online_users.iter() {
+                                        article { class: "pharmacy-medic-card",
+                                            h3 { "{member.full_name}" }
+                                            p { class: "content-copy", "{member.role} • {member.position.as_deref().unwrap_or(\"-\")} • {member.division.as_deref().unwrap_or(\"-\")}" }
+                                            p { class: "content-copy", "Batch {member.batch.map(|batch| batch.to_string()).unwrap_or_else(|| \"-\".to_owned())} • {member.online_seconds / 3600}j {(member.online_seconds % 3600) / 60}m" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[component]
 fn InboxPage() -> Element {
     let mut reload = use_signal(|| 0_u64);
@@ -1373,6 +1554,7 @@ fn DashboardPage() -> Element {
                     nav { class: "dashboard-nav", "aria-label": "Sumber daya manusia",
                         h2 { "Sumber daya manusia" }
                         a { class: "nav-link", href: "/hr/leave-requests", "Pengajuan cuti dan resign" }
+                        a { class: "nav-link", href: "/hr/user-availability", "Availability user RH" }
                     }
                     nav { class: "dashboard-nav", "aria-label": "Akun",
                         h2 { "Akun" }
