@@ -376,14 +376,14 @@ async fn medical_record_list_scopes_modes_grants_search_and_actions(app: Applica
     );
     let uploaded_support: Option<String> = laravel::db::query!("SELECT file_path FROM medical_record_supporting_images WHERE medical_record_id = 3 ORDER BY sort_order DESC LIMIT 1")
         .scalar().await?;
-    app.get(&format!(
+    app.get(format!(
         "/ajax/secure_file.php?path={}",
         uploaded_ktp.as_deref().unwrap_or_default()
     ))
     .acting_as(&user(42, "Synthetic Forensic Medic", "Staff", Some("Forensic")))
     .await
     .assert_ok();
-    app.get(&format!(
+    app.get(format!(
         "/ajax/secure_file.php?path={}",
         uploaded_mri.as_deref().unwrap_or_default()
     ))
@@ -458,11 +458,11 @@ async fn medical_record_list_scopes_modes_grants_search_and_actions(app: Applica
             .await?;
     let new_visum = new_visum.expect("new private visum path is stored");
     assert!(std::path::Path::new(&new_visum).is_file());
-    app.get(&format!("/ajax/secure_file.php?path={new_visum}"))
+    app.get(format!("/ajax/secure_file.php?path={new_visum}"))
         .acting_as(&user(44, "Synthetic Granted Medic", "Staff", Some("Medis")))
         .await
         .assert_ok();
-    app.get(&format!("/ajax/secure_file.php?path={new_visum}"))
+    app.get(format!("/ajax/secure_file.php?path={new_visum}"))
         .acting_as(&user(47, "Synthetic Unassigned", "Staff", Some("Medis")))
         .await
         .assert_status(403);
@@ -501,6 +501,89 @@ async fn medical_record_list_scopes_modes_grants_search_and_actions(app: Applica
         .acting_as(&user(42, "Synthetic Forensic Medic", "Staff", Some("Forensic")))
         .await
         .assert_status(422);
+
+    let shared_file = "storage/medical_records/ktp/synthetic-shared-delete.png";
+    std::fs::create_dir_all("storage/medical_records/ktp")?;
+    std::fs::write(shared_file, b"synthetic shared file")?;
+    laravel::db::query!("UPDATE medical_records SET ktp_file_path = {shared_file} WHERE id IN (1, 3)")
+        .update()
+        .await?;
+    app.post("/api/ui/medical-records/1/delete")
+        .acting_as(&user(46, "Synthetic Granted Viewer", "Staff", Some("Medis")))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"mode":"forensic_private"}))
+        .await
+        .assert_status(403);
+    app.post("/api/ui/medical-records/3/delete")
+        .acting_as(&user(43, "Synthetic Standard Medic", "Staff", Some("Medis")))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"mode":"standard"}))
+        .await
+        .assert_status(403);
+    app.post("/api/ui/medical-records/5/delete")
+        .acting_as(&user(42, "Synthetic Forensic Medic", "Staff", Some("Forensic")))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"mode":"standard"}))
+        .await
+        .assert_status(403);
+    app.post("/api/ui/medical-records/3/delete")
+        .acting_as(&user(50, "Synthetic Medic on Leave", "Staff", Some("Medis")))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"mode":"standard"}))
+        .await
+        .assert_status(403);
+
+    let private_delete = app
+        .post("/api/ui/medical-records/1/delete")
+        .acting_as(&user(42, "Synthetic Forensic Medic", "Staff", Some("Forensic")))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"mode":"forensic_private"}))
+        .await;
+    private_delete.assert_ok();
+    assert_eq!(private_delete.json()["success"], true);
+    assert!(
+        std::path::Path::new(shared_file).exists(),
+        "shared attachment remains while another record references it"
+    );
+    assert_eq!(
+        laravel::db::query!(
+            "SELECT COUNT(*) AS total FROM medical_record_supporting_images WHERE medical_record_id = 1"
+        )
+        .scalar::<i64>()
+        .await?
+        .unwrap_or_default(),
+        0
+    );
+    assert_eq!(
+        laravel::db::query!("SELECT notes FROM forensic_private_record_logs WHERE medical_record_id = 1 AND action = 'deleted' AND actor_user_id = 42 ORDER BY id DESC LIMIT 1")
+            .scalar::<String>().await?.as_deref(),
+        Some("")
+    );
+    assert_eq!(
+        laravel::db::query!("SELECT COUNT(*) AS total FROM medical_records WHERE id = 1")
+            .scalar::<i64>()
+            .await?
+            .unwrap_or_default(),
+        0
+    );
+    let standard_delete = app
+        .post("/api/ui/medical-records/3/delete")
+        .acting_as(&user(42, "Synthetic Forensic Medic", "Staff", Some("Forensic")))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(serde_json::json!({"mode":"standard"}))
+        .await;
+    standard_delete.assert_ok();
+    assert_eq!(
+        laravel::db::query!("SELECT COUNT(*) AS total FROM medical_record_assistants WHERE medical_record_id = 3")
+            .scalar::<i64>()
+            .await?
+            .unwrap_or_default(),
+        0
+    );
+    assert!(
+        !std::path::Path::new(shared_file).exists(),
+        "unreferenced shared attachment is removed after the last record is deleted"
+    );
     app.get("/api/ui/medical-records?mode=standard")
         .await
         .assert_redirect_contains("/login");

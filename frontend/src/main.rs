@@ -586,6 +586,7 @@ struct MedicalRecordDetailData {
     source_provider: Option<String>,
     visibility_scope: String,
     can_edit: bool,
+    can_delete: bool,
     attachments: Vec<MedicalRecordAttachmentData>,
     history: Vec<MedicalRecordHistoryData>,
     remote: Option<RemoteMedicalRecordDetailData>,
@@ -6056,6 +6057,7 @@ fn MedicalRecordCard(record: MedicalRecordListItem, private_mode: bool) -> Eleme
                 if let Some(provider) = &record.source_provider { " · Sumber: {provider}" }
             }
             a { class: "medical-record-detail-link", href: "{detail_href}", "Buka detail rekam medis" }
+            if record.can_delete { MedicalRecordDeleteAction { record_id: record.id, mode: mode.to_owned() } }
             if !record.can_edit && !record.can_delete && private_mode {
                 p { class: "medical-record-card__permission", "Akses baca saja" }
             }
@@ -6193,6 +6195,7 @@ fn MedicalRecordDetailContent(record: MedicalRecordDetailData, mode: String) -> 
             if record.can_edit {
                 a { class: "ru-button ru-button--default", href: "/medical-records/edit?id={record.id}&mode={mode}", "Edit rekam medis" }
             }
+            if record.can_delete { MedicalRecordDeleteAction { record_id: record.id, mode: mode.clone() } }
         }
         section { class: "medical-record-detail__section",
             h3 { "Identitas pasien" }
@@ -6359,6 +6362,68 @@ async fn update_medical_record(
         .as_str()
         .unwrap_or("Rekam medis berhasil diperbarui.")
         .to_owned())
+}
+
+async fn delete_medical_record(csrf: &str, record_id: i64, mode: &str) -> Result<(), String> {
+    let request = Request::post(&format!("/api/ui/medical-records/{record_id}/delete"))
+        .header("X-CSRF-TOKEN", csrf)
+        .json(&serde_json::json!({"mode": mode}))
+        .map_err(|_| "Permintaan hapus rekam medis tidak valid.".to_owned())?;
+    let response = request
+        .send()
+        .await
+        .map_err(|_| "Penghapusan rekam medis gagal dikirim.".to_owned())?;
+    let status = response.status();
+    let body = response
+        .json::<serde_json::Value>()
+        .await
+        .map_err(|_| "Respons penghapusan rekam medis tidak valid.".to_owned())?;
+    if status >= 400 || body["success"] != true {
+        return Err(body["message"]
+            .as_str()
+            .unwrap_or("Rekam medis tidak dapat dihapus.")
+            .to_owned());
+    }
+    Ok(())
+}
+
+#[component]
+fn MedicalRecordDeleteAction(record_id: i64, mode: String) -> Element {
+    let mut busy = use_signal(|| false);
+    let mut error = use_signal(|| None::<String>);
+    let csrf = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
+    let csrf_value = csrf.read().as_ref().and_then(|value| value.as_ref().ok()).cloned();
+    let error_message = error.read().clone();
+    rsx! {
+        div { class: "medical-record-delete-action",
+            button { class: "ru-button ru-button--outline", r#type: "button", disabled: *busy.read() || csrf_value.is_none(), onclick: move |_| {
+                if *busy.read() { return; }
+                let confirmed = web_sys::window().is_some_and(|window| window.confirm_with_message("Hapus rekam medis ini secara permanen? Lampiran yang tidak dipakai rekam medis lain juga akan dihapus.").unwrap_or(false));
+                if !confirmed { return; }
+                let Some(csrf) = csrf_value.clone() else { error.set(Some("Token sesi tidak tersedia.".to_owned())); return; };
+                busy.set(true);
+                error.set(None);
+                let mode = mode.clone();
+                spawn(async move {
+                    match delete_medical_record(&csrf, record_id, &mode).await {
+                        Ok(()) => {
+                            if let Some(window) = web_sys::window() { let _ = window.location().set_href(&format!("/medical-records?mode={mode}")); }
+                        }
+                        Err(message) => { error.set(Some(message)); busy.set(false); }
+                    }
+                });
+            }, if *busy.read() { "Menghapus…" } else { "Hapus rekam medis" } }
+            if let Some(message) = error_message { p { class: "notice notice--error", role: "alert", "{message}" } }
+        }
+    }
 }
 
 #[component]
