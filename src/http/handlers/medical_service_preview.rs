@@ -513,6 +513,10 @@ async fn calculate(input: PreviewInput) -> Result<PreviewResponse, (&'static str
             .await?;
             base_price
         }
+        "Plastik" => {
+            base_price = 20_280;
+            base_price
+        }
         _ => 0,
     };
 

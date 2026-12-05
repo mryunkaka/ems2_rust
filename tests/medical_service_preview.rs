@@ -138,6 +138,16 @@ async fn preview_matches_legacy_price_rules_and_protects_the_post_route(app: App
         .json();
     assert_eq!(death["total"], 50);
 
+    let plastic = app
+        .post("/ajax/ems_preview_price.php")
+        .acting_as(&actor)
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("service_type", "Plastik"), ("service_detail", "Operasi Plastik")])
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(plastic["total"], 20_280);
+
     let unknown = app
         .post("/ajax/ems_preview_price.php")
         .acting_as(&actor)
@@ -179,15 +189,14 @@ async fn preview_matches_legacy_price_rules_and_protects_the_post_route(app: App
         .post("/api/medical-services")
         .acting_as(&actor)
         .header("x-csrf-token", "synthetic-csrf-token")
-        .form([
-            ("service_type", "Pingsan"),
-            ("service_detail", "RS"),
-            ("is_gunshot", "1"),
-            ("meds[]", "Head"),
-            ("meds[]", "Left Arm"),
-            ("price", "1"),
-            ("total", "1"),
-        ])
+        .json(serde_json::json!({
+            "service_type": "Pingsan",
+            "service_detail": "RS",
+            "is_gunshot": "1",
+            "meds": ["Head", "Left Arm"],
+            "price": 1,
+            "total": 1
+        }))
         .await
         .assert_ok()
         .json();

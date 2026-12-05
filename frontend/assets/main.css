@@ -108,8 +108,43 @@ body {
     margin-top: 24px;
 }
 
+.medical-medicine-areas {
+    min-width: 0;
+    margin: 0;
+    padding: 14px;
+    border: 1px solid #dbe5e1;
+    border-radius: 14px;
+    background: #f8fbf9;
+}
+
+.medical-medicine-areas legend {
+    padding: 0 6px;
+    color: #334155;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.medical-medicine-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.medical-medicine-grid .field-checkbox {
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: white;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 550;
+}
+
 .medical-preview-actions {
     display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
     margin-top: 22px;
 }
 
@@ -117,6 +152,10 @@ body {
     .medical-preview-form {
         grid-template-columns: 1fr;
         gap: 14px;
+    }
+
+    .medical-preview-actions > * {
+        flex: 1 1 100%;
     }
 }
 
