@@ -22,17 +22,20 @@ fn ai_queue_worker_test_app() -> Application {
 }
 
 #[laravel::test(app = ai_queue_worker_test_app)]
-async fn provider_worker_processes_only_its_type_and_fails_closed_without_credentials(
+async fn provider_worker_processes_only_its_type_and_audits_unsafe_endpoint_failure(
     _app: Application,
 ) -> laravel::Result<()> {
-    laravel::db::query!("DROP TABLE IF EXISTS system_ai_request_queue, system_ai_settings")
+    laravel::db::query!("DROP TABLE IF EXISTS system_ai_request_queue, system_ai_request_logs, system_ai_settings")
         .update()
         .await?;
     laravel::db::query!("CREATE TABLE system_ai_settings (id INT PRIMARY KEY, is_enabled TINYINT(1) NOT NULL, provider VARCHAR(50) NOT NULL, gemini_api_key TEXT NULL, gemini_base_url VARCHAR(255) NOT NULL, default_model VARCHAR(100) NOT NULL, custom_provider VARCHAR(100) NOT NULL, custom_api_key TEXT NULL, custom_base_url VARCHAR(255) NULL, custom_default_model VARCHAR(100) NULL, temperature DECIMAL(4,2) NOT NULL, top_p DECIMAL(4,2) NOT NULL, max_output_tokens INT NOT NULL, timeout_seconds INT NOT NULL, daily_request_limit INT NOT NULL, ai_max_concurrent_requests TINYINT UNSIGNED NOT NULL)")
         .update()
         .await?;
-    laravel::db::query!("INSERT INTO system_ai_settings (id, is_enabled, provider, gemini_base_url, default_model, custom_provider, temperature, top_p, max_output_tokens, timeout_seconds, daily_request_limit, ai_max_concurrent_requests) VALUES (1, 1, 'gemini', 'https://generativelanguage.googleapis.com/v1beta', 'synthetic-model', 'OpenAI-Compatible', 0.40, 0.95, 1024, 5, 200, 1)")
+    laravel::db::query!("INSERT INTO system_ai_settings (id, is_enabled, provider, gemini_api_key, gemini_base_url, default_model, custom_provider, temperature, top_p, max_output_tokens, timeout_seconds, daily_request_limit, ai_max_concurrent_requests) VALUES (1, 1, 'gemini', 'synthetic-secret', 'https://127.0.0.1/v1beta', 'synthetic-model', 'OpenAI-Compatible', 0.40, 0.95, 1024, 5, 200, 1)")
         .insert()
+        .await?;
+    laravel::db::query!("CREATE TABLE system_ai_request_logs (id BIGINT AUTO_INCREMENT PRIMARY KEY, feature_key VARCHAR(100) NOT NULL, provider VARCHAR(50) NOT NULL, model_name VARCHAR(100) NOT NULL, request_hash CHAR(64) NOT NULL, request_payload MEDIUMTEXT NULL, response_payload MEDIUMTEXT NULL, prompt_tokens INT NULL, response_tokens INT NULL, total_tokens INT NULL, http_status INT NULL, latency_ms INT NULL, success_flag TINYINT(1) NOT NULL, error_message TEXT NULL, created_by INT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, usage_estimated TINYINT(1) NOT NULL DEFAULT 0)")
+        .update()
         .await?;
     laravel::db::query!("CREATE TABLE system_ai_request_queue (id BIGINT PRIMARY KEY, job_type VARCHAR(80) NOT NULL, requester_id INT NOT NULL, feature_label VARCHAR(150) NOT NULL, references_json MEDIUMTEXT NOT NULL, result_json LONGTEXT NULL, status ENUM('queued','running','completed','failed') NOT NULL, dedupe_key CHAR(64) NOT NULL, active_dedupe_key CHAR(64) NULL, error_message TEXT NULL, worker_slot TINYINT UNSIGNED NULL, queued_at DATETIME NOT NULL, started_at DATETIME NULL, completed_at DATETIME NULL, lease_expires_at DATETIME NULL, UNIQUE KEY active_dedupe_unique (active_dedupe_key))")
         .update()
@@ -58,6 +61,19 @@ async fn provider_worker_processes_only_its_type_and_fails_closed_without_creden
     assert_eq!(provider_state.status, "failed");
     assert!(provider_state.error_message.unwrap().contains("kendala"));
     assert!(provider_state.active_dedupe_key.is_none());
+    let provider_audit = laravel::db::query!(
+        "SELECT success_flag, error_message, request_payload, response_payload FROM system_ai_request_logs WHERE created_by = 42"
+    )
+    .select_one_as::<ProviderAudit>()
+    .await?
+    .expect("provider failure audit exists");
+    assert_eq!(provider_audit.success_flag, 0);
+    assert_eq!(
+        provider_audit.error_message.as_deref(),
+        Some("Provider AI tidak dapat memproses permintaan.")
+    );
+    assert!(!provider_audit.request_payload.unwrap().contains("synthetic-secret"));
+    assert_eq!(provider_audit.response_payload.as_deref(), Some("{}"));
     assert_eq!(ai_queue_worker::run_one().await?, WorkerStatus::Idle);
     Ok(())
 }
@@ -67,4 +83,12 @@ struct ProviderJobState {
     status: String,
     error_message: Option<String>,
     active_dedupe_key: Option<String>,
+}
+
+#[derive(laravel::db::FromRow)]
+struct ProviderAudit {
+    success_flag: i64,
+    error_message: Option<String>,
+    request_payload: Option<String>,
+    response_payload: Option<String>,
 }

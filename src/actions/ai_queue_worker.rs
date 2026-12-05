@@ -150,7 +150,7 @@ async fn process_provider_test(job: &QueueJob) -> Result<Value, WorkerError> {
         content: prompt,
     }];
     let started = Instant::now();
-    let completion = ai_provider::generate(
+    let completion = match ai_provider::generate(
         &selected.config,
         &message,
         selected.temperature,
@@ -158,7 +158,22 @@ async fn process_provider_test(job: &QueueJob) -> Result<Value, WorkerError> {
         selected.max_output_tokens,
         None,
     )
-    .await?;
+    .await
+    {
+        Ok(completion) => completion,
+        Err(error) => {
+            if log_provider_failure(job.requester_id, &selected, &message, started.elapsed())
+                .await
+                .is_err()
+            {
+                tracing::warn!(
+                    job_id = job.id,
+                    "AI provider failure audit log write failed; details redacted."
+                );
+            }
+            return Err(error.into());
+        }
+    };
     if log_provider_completion(job.requester_id, &selected, &completion, started.elapsed())
         .await
         .is_err()
@@ -328,6 +343,78 @@ async fn log_provider_completion(
         &["completion_tokens", "output_tokens", "candidatesTokenCount"],
     );
     let total_tokens = token_count(&completion.usage, &["total_tokens", "totalTokenCount"]);
+    if estimated_column > 0 {
+        db::query!(
+            "INSERT INTO system_ai_request_logs (feature_key, provider, model_name, request_hash, request_payload, response_payload, prompt_tokens, response_tokens, total_tokens, http_status, latency_ms, success_flag, error_message, created_by, usage_estimated) VALUES ({feature_key}, {provider}, {model}, {request_hash}, {request_payload}, {response_payload}, {prompt_tokens}, {response_tokens}, {total_tokens}, {http_status}, {latency_ms}, {success}, {error_message}, {requester_id}, 0)"
+        )
+        .insert()
+        .await?;
+    } else {
+        db::query!(
+            "INSERT INTO system_ai_request_logs (feature_key, provider, model_name, request_hash, request_payload, response_payload, prompt_tokens, response_tokens, total_tokens, http_status, latency_ms, success_flag, error_message, created_by) VALUES ({feature_key}, {provider}, {model}, {request_hash}, {request_payload}, {response_payload}, {prompt_tokens}, {response_tokens}, {total_tokens}, {http_status}, {latency_ms}, {success}, {error_message}, {requester_id})"
+        )
+        .insert()
+        .await?;
+    }
+    Ok(())
+}
+
+/// Audit provider failures without retaining response bodies, credentials, or diagnostics.
+async fn log_provider_failure(
+    requester_id: i64,
+    selected: &SelectedProvider,
+    messages: &[PromptMessage],
+    latency: Duration,
+) -> laravel::Result<()> {
+    let table_exists: i64 = db::query!(
+        "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'system_ai_request_logs'"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    if table_exists == 0 {
+        return Ok(());
+    }
+    let estimated_column: i64 = db::query!(
+        "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'system_ai_request_logs' AND column_name = 'usage_estimated'"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    let request_payload = match selected.config.kind {
+        ProviderKind::Gemini => json!({
+            "contents": messages.iter().map(|message| json!({
+                "role": if message.role == "assistant" { "model" } else { "user" },
+                "parts": [{"text": message.content}],
+            })).collect::<Vec<_>>(),
+            "generationConfig": {
+                "temperature": selected.temperature,
+                "topP": selected.top_p,
+                "maxOutputTokens": selected.max_output_tokens,
+            },
+        }),
+        ProviderKind::OpenAiCompatible => json!({
+            "model": selected.config.model,
+            "messages": messages.iter().map(|message| json!({"role": message.role, "content": message.content})).collect::<Vec<_>>(),
+            "temperature": selected.temperature,
+            "top_p": selected.top_p,
+            "max_tokens": selected.max_output_tokens,
+        }),
+    };
+    let request_payload = serde_json::to_string(&request_payload)
+        .map_err(|error| laravel::Error::new(500, std::io::Error::other(error)))?;
+    let response_payload = "{}";
+    let request_hash = hex_sha256(format!("{}|{request_payload}", selected.config.model).as_bytes());
+    let provider = selected.provider_label.as_str();
+    let model = selected.config.model.as_str();
+    let feature_key = selected.feature_key;
+    let prompt_tokens: Option<i64> = None;
+    let response_tokens: Option<i64> = None;
+    let total_tokens: Option<i64> = None;
+    let http_status: Option<i64> = None;
+    let latency_ms = i64::try_from(latency.as_millis()).unwrap_or(i64::MAX);
+    let success = 0_i64;
+    let error_message = "Provider AI tidak dapat memproses permintaan.";
     if estimated_column > 0 {
         db::query!(
             "INSERT INTO system_ai_request_logs (feature_key, provider, model_name, request_hash, request_payload, response_payload, prompt_tokens, response_tokens, total_tokens, http_status, latency_ms, success_flag, error_message, created_by, usage_estimated) VALUES ({feature_key}, {provider}, {model}, {request_hash}, {request_payload}, {response_payload}, {prompt_tokens}, {response_tokens}, {total_tokens}, {http_status}, {latency_ms}, {success}, {error_message}, {requester_id}, 0)"
