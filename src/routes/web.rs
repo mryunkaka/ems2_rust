@@ -181,6 +181,13 @@ pub fn routes(route: &mut Router) {
         .middleware(PreventRequestForgery::new())
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
+        .post(
+            "/dashboard/rekam_medis_edit_action.php",
+            medical_record_edit::update_legacy,
+        )
+        .middleware(PreventRequestForgery::new())
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
         .get("/hr/leave-requests", leave_requests::page)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route

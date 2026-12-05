@@ -268,6 +268,206 @@ async fn medical_record_list_scopes_modes_grants_search_and_actions(app: Applica
         .scalar().await?;
     assert_eq!(saved_assistants.as_deref(), Some("2:1,3:2"));
 
+    let old_ktp = "storage/medical_records/ktp/synthetic-replaced-ktp.png";
+    std::fs::create_dir_all("storage/medical_records/ktp")?;
+    std::fs::write(old_ktp, b"synthetic old image")?;
+    laravel::db::query!("UPDATE medical_records SET ktp_file_path = {old_ktp} WHERE id = 3")
+        .update()
+        .await?;
+
+    // The first image is already stored when the malformed second image is rejected.
+    // Verify validation cleanup removes the staged file and preserves the old KTP.
+    let ktp_directory = std::path::Path::new("storage/medical_records/ktp");
+    let files_before = std::fs::read_dir(ktp_directory)?.count();
+    let rejected_upload = app
+        .post("/api/ui/medical-records/3/edit")
+        .acting_as(&user(42, "Synthetic Forensic Medic", "Staff", Some("Forensic")))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([
+            ("patientName", "Synthetic Updated Patient"),
+            ("patientCitizenId", "SYN-CITIZEN-003"),
+            ("patientDob", "2002-03-04"),
+            ("patientGender", "Laki-laki"),
+            ("medicalResult", "Synthetic validation test"),
+            ("doctorId", "1"),
+            ("assistantIds[]", "2"),
+            ("operationType", "minor"),
+            ("mode", "standard"),
+        ])
+        .attach(
+            "ktpFile",
+            laravel::http::client::Attachment::fake_image("staged.png", 8, 8),
+        )
+        .attach(
+            "supportingImageFiles[]",
+            laravel::http::client::Attachment::from_data(
+                b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR".to_vec(),
+                "invalid.png",
+            ),
+        )
+        .await;
+    rejected_upload.assert_status(422);
+    assert_eq!(
+        std::fs::read_dir(ktp_directory)?.count(),
+        files_before,
+        "rejected batch leaves no staged KTP image"
+    );
+
+    let uploaded = app
+        .post("/api/ui/medical-records/3/edit")
+        .acting_as(&user(42, "Synthetic Forensic Medic", "Staff", Some("Forensic")))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([
+            ("patientName", "Synthetic Updated Patient"),
+            ("patientCitizenId", "SYN-CITIZEN-003"),
+            ("patientDob", "2002-03-04"),
+            ("patientGender", "Laki-laki"),
+            ("medicalResult", "Synthetic upload test"),
+            ("doctorId", "1"),
+            ("assistantIds[]", "2"),
+            ("operationType", "minor"),
+            ("mode", "standard"),
+        ])
+        .attach(
+            "ktpFile",
+            laravel::http::client::Attachment::fake_image("replacement.png", 8, 8),
+        )
+        .attach(
+            "supportingImageFiles[]",
+            laravel::http::client::Attachment::fake_image("support-one.png", 8, 8),
+        )
+        .attach(
+            "supportingImageFiles[]",
+            laravel::http::client::Attachment::fake_image("support-two.png", 8, 8),
+        )
+        .await;
+    uploaded.assert_ok();
+    let uploaded_ktp: Option<String> = laravel::db::query!("SELECT ktp_file_path FROM medical_records WHERE id = 3")
+        .scalar()
+        .await?;
+    let uploaded_mri: Option<String> = laravel::db::query!("SELECT mri_file_path FROM medical_records WHERE id = 3")
+        .scalar()
+        .await?;
+    assert!(
+        uploaded_ktp
+            .as_deref()
+            .unwrap_or_default()
+            .starts_with("storage/medical_records/ktp/")
+    );
+    assert!(
+        uploaded_mri
+            .as_deref()
+            .unwrap_or_default()
+            .starts_with("storage/medical_records/mri/")
+    );
+    assert!(
+        !std::path::Path::new(old_ktp).exists(),
+        "replaced KTP is removed after commit"
+    );
+    let remaining_support: i64 = laravel::db::query!(
+        "SELECT COUNT(*) AS total FROM medical_record_supporting_images WHERE medical_record_id = 3"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(
+        remaining_support, 1,
+        "first uploaded image becomes the MRI image; second remains supporting"
+    );
+    let uploaded_support: Option<String> = laravel::db::query!("SELECT file_path FROM medical_record_supporting_images WHERE medical_record_id = 3 ORDER BY sort_order DESC LIMIT 1")
+        .scalar().await?;
+    app.get(&format!(
+        "/ajax/secure_file.php?path={}",
+        uploaded_ktp.as_deref().unwrap_or_default()
+    ))
+    .acting_as(&user(42, "Synthetic Forensic Medic", "Staff", Some("Forensic")))
+    .await
+    .assert_ok();
+    app.get(&format!(
+        "/ajax/secure_file.php?path={}",
+        uploaded_mri.as_deref().unwrap_or_default()
+    ))
+    .acting_as(&user(43, "Synthetic Standard Medic", "Staff", Some("Medis")))
+    .await
+    .assert_ok();
+    for relative in [
+        uploaded_ktp.as_deref(),
+        uploaded_mri.as_deref(),
+        uploaded_support.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        assert!(std::path::Path::new(relative).is_file());
+        std::fs::remove_file(relative)?;
+    }
+
+    let legacy_edit = app
+        .post("/dashboard/rekam_medis_edit_action.php")
+        .acting_as(&user(42, "Synthetic Forensic Medic", "Staff", Some("Forensic")))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([
+            ("id", "3"),
+            ("patient_name", "Synthetic Legacy Edit"),
+            ("patient_citizen_id", "SYN-CITIZEN-003"),
+            ("patient_dob", "2002-03-04"),
+            ("patient_gender", "Laki-laki"),
+            ("medical_result_html", "Synthetic legacy action"),
+            ("doctor_id", "1"),
+            ("assistant_ids[]", "2"),
+            ("operasi_type", "minor"),
+            ("mode", "standard"),
+        ])
+        .await;
+    legacy_edit.assert_ok();
+
+    let old_visum = "storage/medical_records/visum_letter/synthetic-old-visum.png";
+    std::fs::create_dir_all("storage/medical_records/visum_letter")?;
+    std::fs::write(old_visum, b"synthetic old visum")?;
+    laravel::db::query!("UPDATE medical_records SET visum_letter_file_path = {old_visum} WHERE id = 4")
+        .update()
+        .await?;
+    let visum_upload = app
+        .post("/api/ui/medical-records/4/edit")
+        .acting_as(&user(44, "Synthetic Granted Medic", "Staff", Some("Medis")))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([
+            ("patientName", "Synthetic Private Delta"),
+            ("patientCitizenId", "SYN-CITIZEN-004"),
+            ("patientDob", "2003-04-05"),
+            ("patientGender", "Perempuan"),
+            ("medicalResult", "Private synthetic note"),
+            ("doctorId", "1"),
+            ("assistantIds[]", "2"),
+            ("operationType", "minor"),
+            ("mode", "forensic_private"),
+        ])
+        .attach(
+            "visumLetterFile",
+            laravel::http::client::Attachment::fake_image("replacement-visum.png", 8, 8),
+        )
+        .await;
+    visum_upload.assert_ok();
+    assert!(
+        !std::path::Path::new(old_visum).exists(),
+        "replaced visum is removed after commit"
+    );
+    let new_visum: Option<String> =
+        laravel::db::query!("SELECT visum_letter_file_path FROM medical_records WHERE id = 4")
+            .scalar()
+            .await?;
+    let new_visum = new_visum.expect("new private visum path is stored");
+    assert!(std::path::Path::new(&new_visum).is_file());
+    app.get(&format!("/ajax/secure_file.php?path={new_visum}"))
+        .acting_as(&user(44, "Synthetic Granted Medic", "Staff", Some("Medis")))
+        .await
+        .assert_ok();
+    app.get(&format!("/ajax/secure_file.php?path={new_visum}"))
+        .acting_as(&user(47, "Synthetic Unassigned", "Staff", Some("Medis")))
+        .await
+        .assert_status(403);
+    std::fs::remove_file(&new_visum)?;
+
     app.post("/api/ui/medical-records/5/edit")
         .acting_as(&user(42, "Synthetic Forensic Medic", "Staff", Some("Forensic")))
         .header("x-csrf-token", "synthetic-csrf-token")
@@ -284,7 +484,7 @@ async fn medical_record_list_scopes_modes_grants_search_and_actions(app: Applica
     assert_eq!(
         laravel::db::query!("SELECT COUNT(*) AS total FROM forensic_private_record_logs WHERE medical_record_id = 4 AND action = 'edited' AND actor_user_id = 44")
             .scalar::<i64>().await?.unwrap_or_default(),
-        1
+        2
     );
 
     app.get("/api/ui/medical-records?mode=standard")

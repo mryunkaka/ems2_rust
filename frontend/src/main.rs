@@ -6305,9 +6305,40 @@ async fn update_medical_record(
     record_id: i64,
     payload: MedicalRecordUpdatePayload,
 ) -> Result<String, String> {
+    use wasm_bindgen::JsCast;
+    let form = web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.get_element_by_id("medical-record-edit-form"))
+        .ok_or_else(|| "Form edit rekam medis tidak tersedia.".to_owned())?
+        .dyn_into::<web_sys::HtmlFormElement>()
+        .map_err(|_| "Form edit rekam medis tidak valid.".to_owned())?;
+    let form_data = web_sys::FormData::new_with_form(&form)
+        .map_err(|_| "Data lampiran tidak dapat dibaca.".to_owned())?;
+    for (key, value) in [
+        ("patientName", payload.patient_name),
+        ("patientCitizenId", payload.patient_citizen_id),
+        ("patientOccupation", payload.patient_occupation),
+        ("patientDob", payload.patient_dob),
+        ("patientPhone", payload.patient_phone),
+        ("patientGender", payload.patient_gender),
+        ("patientAddress", payload.patient_address),
+        ("patientStatus", payload.patient_status),
+        ("medicalResult", payload.medical_result),
+        ("doctorId", payload.doctor_id.to_string()),
+        ("operationType", payload.operation_type),
+        ("jenisOperasi", payload.jenis_operasi),
+        ("mode", payload.mode),
+    ] {
+        form_data.append_with_str(key, &value).map_err(|_| "Data form tidak valid.".to_owned())?;
+    }
+    for assistant_id in payload.assistant_ids {
+        form_data.append_with_str("assistantIds[]", &assistant_id.to_string())
+            .map_err(|_| "Data tim medis tidak valid.".to_owned())?;
+    }
     let request = Request::post(&format!("/api/ui/medical-records/{record_id}/edit"))
         .header("X-CSRF-TOKEN", csrf)
-        .json(&payload)
+        .header("Accept", "application/json")
+        .body(form_data)
         .map_err(|_| "Form edit rekam medis tidak valid.".to_owned())?;
     let response = request
         .send()
@@ -6434,7 +6465,7 @@ fn MedicalRecordEditForm(record: MedicalRecordDetailData, mode: String) -> Eleme
     rsx! {
         if let Some(Ok(message)) = status.as_ref() { p { class: "notice notice--success", role: "status", "{message}" } }
         if let Some(Err(message)) = status.as_ref() { p { class: "notice notice--error", role: "alert", "{message}" } }
-        form { class: "medical-record-edit-form",
+        form { id: "medical-record-edit-form", class: "medical-record-edit-form",
             div { class: "medical-record-detail__section",
                 h2 { "Data pasien" }
                 label { class: "form-field", "Nama pasien", input { class: "form-input", value: "{patient_name}", required: true, maxlength: "100", oninput: move |event| patient_name.set(event.value()) } }
@@ -6518,6 +6549,24 @@ fn MedicalRecordEditForm(record: MedicalRecordDetailData, mode: String) -> Eleme
                 h2 { "Hasil rekam medis" }
                 label { class: "form-field", "Catatan klinis", textarea { class: "form-input", rows: "12", required: true, value: "{medical_result}", oninput: move |event| medical_result.set(event.value()) } }
                 p { class: "content-copy", "Catatan disimpan sebagai teks aman. Pemformatan HTML dari editor lama tidak dipertahankan." }
+            }
+            div { class: "medical-record-detail__section",
+                h2 { "Lampiran" }
+                p { class: "content-copy", "Berkas lama tetap tersimpan jika tidak memilih pengganti. Maksimal 5 MB per gambar." }
+                if record.attachments.is_empty() {
+                    p { class: "content-copy", "Belum ada lampiran yang terdaftar." }
+                } else {
+                    div { class: "medical-record-attachments",
+                        for (index, attachment) in record.attachments.iter().enumerate() {
+                            MedicalRecordAttachmentView { key: "edit-{record.id}-{index}", attachment: attachment.clone() }
+                        }
+                    }
+                }
+                label { class: "form-field", "Ganti KTP", input { class: "form-input", r#type: "file", name: "ktpFile", accept: "image/jpeg,image/png" } }
+                label { class: "form-field", "Tambah gambar pendukung", input { class: "form-input", r#type: "file", name: "supportingImageFiles[]", accept: "image/jpeg,image/png", multiple: true } }
+                if mode == "forensic_private" {
+                    label { class: "form-field", "Ganti surat visum", input { class: "form-input", r#type: "file", name: "visumLetterFile", accept: "image/jpeg,image/png" } }
+                }
             }
             div { class: "medical-record-edit-actions",
                 button { class: "ru-button ru-button--default", r#type: "button", disabled: *saving.read() || csrf_value.is_none(), onclick: move |_| {
