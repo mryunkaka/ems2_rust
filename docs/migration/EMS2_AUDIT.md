@@ -39,7 +39,9 @@ Added `tests/rust_only_source_policy.rs` as a persistent CI gate. It scans the r
 
 ## Authorization invariant
 
-The source `AGENTS.md` requires Programmer Roxwood to have full dashboard access regardless of division. The identity predicate is `ems_current_user_is_programmer_roxwood()` and handles an optional `dr.` prefix. The target now has a normalized Rust identity predicate with unit tests. See [`EMS2_AUTHORIZATION_BASELINE.md`](EMS2_AUTHORIZATION_BASELINE.md) for the source-level role/division/position/unit rules. Server-side route/action guards and sidebar visibility tests are not implemented yet; the predicate alone does not satisfy the invariant.
+The source `AGENTS.md` requires Programmer Roxwood to have full dashboard access regardless of division. The identity predicate is `ems_current_user_is_programmer_roxwood()` and handles an optional `dr.` prefix. The target has a normalized Rust predicate, a server/page/navigation test for the Medical Center monitor, and the medical-record AI queue policy now applies the same division-independent bypass. Broader route/action and sidebar visibility parity remains incomplete; see [`EMS2_AUTHORIZATION_BASELINE.md`](EMS2_AUTHORIZATION_BASELINE.md) for the source-level role/division/position/unit rules.
+
+A route-policy review found that `can_access_medical_affair` incorrectly rejected Programmer Roxwood when division was absent, despite the source shared guard returning early for that identity. The policy now grants the same division-independent bypass. Unit coverage passes, and `tests/ai_queue_submit.rs` verifies the HTTP action accepts Programmer Roxwood with both a missing division and an unrelated division on isolated synthetic MySQL 8.0.46. This verifies the AI medical-review slice only; dashboard-wide permission and navigation parity remain open.
 
 ## Authentication audit
 

@@ -45,8 +45,8 @@ pub fn can_view_medical_center_monitor(full_name: Option<&str>, division: Option
 /// Mirrors the Medical Affair menu grants used by AI medical-record validation.
 /// Executive and Secretary can enter every division; Forensic may review Medical Affair records.
 pub fn can_access_medical_affair(full_name: Option<&str>, division: Option<&str>) -> bool {
-    if is_programmer_roxwood(full_name) {
-        return division.is_some_and(|value| !value.trim().is_empty());
+    if programmer_has_full_dashboard_access(full_name, division) {
+        return true;
     }
     let division = division
         .unwrap_or_default()
@@ -289,11 +289,15 @@ mod tests {
     #[test]
     fn medical_affair_grant_matches_legacy_division_menu() {
         assert!(can_access_medical_affair(Some("Programmer Roxwood"), Some("Medis")));
+        assert!(can_access_medical_affair(Some("Dr. Programmer Roxwood"), None));
+        assert!(can_access_medical_affair(
+            Some("Programmer Roxwood"),
+            Some("Unrelated Division")
+        ));
         assert!(can_access_medical_affair(Some("Staff"), Some("Forensic")));
         assert!(can_access_medical_affair(Some("Staff"), Some("Medical Affair")));
         assert!(can_access_medical_affair(Some("Staff"), Some("Secretary")));
         assert!(!can_access_medical_affair(Some("Staff"), Some("Medis")));
         assert!(!can_access_medical_affair(Some("Staff"), Some("Human Capital")));
-        assert!(!can_access_medical_affair(Some("Programmer Roxwood"), None));
     }
 }

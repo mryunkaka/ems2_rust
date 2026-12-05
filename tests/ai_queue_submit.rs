@@ -211,6 +211,37 @@ async fn ai_queue_submit_validates_typed_references_deduplicates_and_scopes_medi
         .json();
     assert_eq!(valid_medical["status"], "queued");
 
+    let mut programmer_without_division = user(44, "");
+    programmer_without_division.full_name = "Dr. Programmer Roxwood".to_owned();
+    programmer_without_division.division = None;
+    let programmer_medical = app
+        .post("/ajax/ai_queue_submit.php")
+        .acting_as(&programmer_without_division)
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(submit(
+            "medical_record_validation",
+            json!({ "record_id": 8001, "requester_id": 44 }),
+        ))
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(programmer_medical["status"], "queued");
+
+    let mut programmer_in_other_division = user(45, "General Affair");
+    programmer_in_other_division.full_name = "Programmer Roxwood".to_owned();
+    let programmer_other_division_medical = app
+        .post("/ajax/ai_queue_submit.php")
+        .acting_as(&programmer_in_other_division)
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(submit(
+            "medical_record_validation",
+            json!({ "record_id": 8001, "requester_id": 45 }),
+        ))
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(programmer_other_division_medical["status"], "queued");
+
     let unknown_type = app
         .post("/ajax/ai_queue_submit.php")
         .acting_as(&user(42, "Human Resource"))
