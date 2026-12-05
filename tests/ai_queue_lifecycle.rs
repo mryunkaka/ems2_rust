@@ -130,6 +130,18 @@ async fn run_queue_lifecycle_test() -> laravel::Result<()> {
     )
     .update()
     .await?;
+    laravel::db::query!("UPDATE system_ai_settings SET is_enabled = 1 WHERE id = 1")
+        .update()
+        .await?;
+    insert_job_type(9, "unsupported_synthetic", "j", 300).await?;
+    insert_job_type(10, "supported_synthetic", "k", 200).await?;
+    let supported = ai_queue::claim_next_matching("supported_synthetic")
+        .await?
+        .expect("worker claims the oldest supported job past an unsupported queue head");
+    assert_eq!(supported.id, 10);
+    assert_eq!(state(9).await?.status, "queued");
+    assert_eq!(ai_queue::finish(supported.id, &json!({"ok": true})).await?, 1);
+
     insert_job(7, "failed", "h", 0).await?;
     laravel::db::query!(
         "UPDATE system_ai_request_queue SET completed_at = DATE_SUB(NOW(), INTERVAL 1 DAY) WHERE id = 7"
@@ -146,12 +158,21 @@ async fn run_queue_lifecycle_test() -> laravel::Result<()> {
 }
 
 async fn insert_job(id: i64, status: &str, key: &str, age_seconds: i64) -> laravel::Result<()> {
+    insert_job_type(id, "synthetic", key, age_seconds).await?;
+    if status != "queued" {
+        laravel::db::query!("UPDATE system_ai_request_queue SET status = {status} WHERE id = {id}")
+            .update()
+            .await?;
+    }
+    Ok(())
+}
+
+async fn insert_job_type(id: i64, job_type: &str, key: &str, age_seconds: i64) -> laravel::Result<()> {
     let requester_id = 42;
     let feature_label = "Synthetic queue job";
-    let job_type = "synthetic";
     let references = r#"{"record_id":9001}"#;
     let dedupe_key = format!("{}{}", key, key.repeat(63));
-    laravel::db::query!("INSERT INTO system_ai_request_queue (id, job_type, requester_id, feature_label, references_json, status, dedupe_key, active_dedupe_key, queued_at) VALUES ({id}, {job_type}, {requester_id}, {feature_label}, {references}, {status}, {dedupe_key}, {dedupe_key}, DATE_SUB(NOW(), INTERVAL {age_seconds} SECOND))")
+    laravel::db::query!("INSERT INTO system_ai_request_queue (id, job_type, requester_id, feature_label, references_json, status, dedupe_key, active_dedupe_key, queued_at) VALUES ({id}, {job_type}, {requester_id}, {feature_label}, {references}, 'queued', {dedupe_key}, {dedupe_key}, DATE_SUB(NOW(), INTERVAL {age_seconds} SECOND))")
         .insert()
         .await?;
     Ok(())

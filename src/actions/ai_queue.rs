@@ -32,6 +32,16 @@ struct ClaimedJob {
 
 /// Claim the oldest queued job while serializing capacity checks on the settings row.
 pub async fn claim_next() -> laravel::Result<Option<QueueJob>> {
+    claim_next_inner(None).await
+}
+
+/// Claim the oldest queued job for a handler that the current Rust worker supports.
+/// Other job types stay queued until their Rust handlers are migrated.
+pub async fn claim_next_matching(job_type: &str) -> laravel::Result<Option<QueueJob>> {
+    claim_next_inner(Some(job_type.to_owned())).await
+}
+
+async fn claim_next_inner(job_type: Option<String>) -> laravel::Result<Option<QueueJob>> {
     let connection = db::default_connection()?;
     connection
         .transaction(async |tx| {
@@ -58,12 +68,21 @@ pub async fn claim_next() -> laravel::Result<Option<QueueJob>> {
                 return Ok(None);
             }
 
-            let candidate = db::query!(
-                tx,
-                "SELECT id FROM system_ai_request_queue WHERE status = 'queued' ORDER BY queued_at, id LIMIT 1 FOR UPDATE"
-            )
-            .select_one_as::<QueueId>()
-            .await?;
+            let candidate = if let Some(job_type) = job_type.as_deref() {
+                db::query!(
+                    tx,
+                    "SELECT id FROM system_ai_request_queue WHERE status = 'queued' AND job_type = {job_type} ORDER BY queued_at, id LIMIT 1 FOR UPDATE"
+                )
+                .select_one_as::<QueueId>()
+                .await?
+            } else {
+                db::query!(
+                    tx,
+                    "SELECT id FROM system_ai_request_queue WHERE status = 'queued' ORDER BY queued_at, id LIMIT 1 FOR UPDATE"
+                )
+                .select_one_as::<QueueId>()
+                .await?
+            };
             let Some(candidate) = candidate else {
                 return Ok(None);
             };
