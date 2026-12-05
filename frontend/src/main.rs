@@ -1956,6 +1956,14 @@ fn LeaveHistoryPage() -> Element {
 }
 
 #[derive(Clone, Deserialize, PartialEq)]
+struct ActivityItem {
+    id: String,
+    medic_name: String,
+    description: String,
+    time_ago: String,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
 struct OnlineMedic {
     medic_name: String,
     medic_role_label: String,
@@ -2247,6 +2255,7 @@ mod pharmacy_ui_tests {
 #[component]
 fn PharmacyRecapPage() -> Element {
     let online = use_resource(|| load_json::<Vec<OnlineMedic>>("/actions/get_online_medics.php"));
+    let activities = use_resource(|| load_json::<Vec<ActivityItem>>("/api/ui/activity-feed"));
     let sales = use_resource(load_pharmacy_sales);
     let transaction_form = use_resource(|| load_json::<PharmacySalesFormData>("/api/ui/pharmacy-sales-form"));
     let csrf_token = use_resource(|| async {
@@ -2405,6 +2414,33 @@ fn PharmacyRecapPage() -> Element {
                             div { class: "pharmacy-medic-list",
                                 for medic in records {
                                     PharmacyMedicCard { medic: medic.clone() }
+                                }
+                            }
+                        }
+                    }
+                }
+                section { class: "pharmacy-activity",
+                    div { class: "content-header",
+                        h2 { "Aktivitas terbaru" }
+                        a { class: "nav-link", href: "/pharmacy/recap", "Muat ulang" }
+                    }
+                    if activities.read().is_none() { p { "Memuat aktivitas…" } }
+                    if let Some(Err(_)) = activities.read().as_ref() {
+                        p { class: "notice notice--error", role: "alert", "Aktivitas belum dapat dimuat. Muat ulang halaman." }
+                    }
+                    if let Some(Ok(records)) = activities.read().as_ref() {
+                        if records.is_empty() {
+                            p { class: "notice notice--warning", role: "status", "Belum ada aktivitas terbaru." }
+                        } else {
+                            div { class: "pharmacy-activity-list",
+                                for activity in records {
+                                    article { class: "pharmacy-activity-item", key: "{activity.id}",
+                                        div { class: "pharmacy-activity-heading",
+                                            strong { "{activity.medic_name}" }
+                                            span { class: "pharmacy-activity-time", "{activity.time_ago}" }
+                                        }
+                                        p { "{activity.description}" }
+                                    }
                                 }
                             }
                         }

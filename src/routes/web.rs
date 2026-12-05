@@ -3,9 +3,9 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_pin, account_profile, ai_queue_status, ai_queue_submit, attendance_report, auth, consumer_import,
-    consumer_name_corrections, consumer_sales, cooperation_member_status, deployment_status, frontend, heartbeat,
-    inbox, leave_requests, medical_center_pulls, pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales,
+    account_pin, account_profile, activity_feed, ai_queue_status, ai_queue_submit, attendance_report, auth,
+    consumer_import, consumer_name_corrections, consumer_sales, cooperation_member_status, deployment_status, frontend,
+    heartbeat, inbox, leave_requests, medical_center_pulls, pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales,
     profile_documents, push_subscriptions, registration, search_dpjp, search_medic, secure_files,
 };
 
@@ -53,6 +53,12 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/api/ui/attendance-report", attendance_report::index)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/api/ui/activity-feed", activity_feed::index)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
+        .get("/actions/get_activities.php", activity_feed::index)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
         .get("/medical-center/monitor", frontend::medical_center_monitor)

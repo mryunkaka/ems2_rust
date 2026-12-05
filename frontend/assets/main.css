@@ -452,7 +452,8 @@ body {
 }
 
 .pharmacy-export,
-.pharmacy-online {
+.pharmacy-online,
+.pharmacy-activity {
     margin-top: 28px;
     padding-top: 22px;
     border-top: 1px solid #e2e8f0;
@@ -462,6 +463,40 @@ body {
 .pharmacy-online h2 {
     margin: 0;
     font-size: 20px;
+}
+
+.pharmacy-activity h2 {
+    margin: 0;
+    font-size: 20px;
+}
+
+.pharmacy-activity-list {
+    display: grid;
+    gap: 10px;
+}
+
+.pharmacy-activity-item {
+    padding: 14px 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.pharmacy-activity-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+}
+
+.pharmacy-activity-time {
+    color: #64748b;
+    font-size: 13px;
+}
+
+.pharmacy-activity-item p {
+    margin: 6px 0 0;
+    color: #475569;
 }
 
 .pharmacy-export-form {
