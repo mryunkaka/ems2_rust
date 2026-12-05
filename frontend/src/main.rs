@@ -75,6 +75,7 @@ fn App() -> Element {
     let page = match pathname.as_str() {
         "/pindah.php" | "/public/pindah.php" => rsx! { MigrationNoticePage {} },
         "/dashboard" | "/dashboard/index.php" => rsx! { DashboardPage {} },
+        "/forensic/access" | "/dashboard/forensic_private_access_manage.php" => rsx! { ForensicAccessPage {} },
         "/inbox" => rsx! { InboxPage {} },
         "/hr/user-availability" | "/dashboard/user_availability.php" => rsx! { UserAvailabilityPage {} },
         "/dashboard/ai_queue_wait.php" => rsx! { AiQueueWaitPage {} },
@@ -1244,6 +1245,7 @@ struct DashboardData {
     can_view_pharmacy_recap: bool,
     can_view_attendance_report: bool,
     can_view_ai_queue_monitor: bool,
+    can_manage_forensic_access: bool,
     cuti_info: Option<CutiInfo>,
 }
 
@@ -2251,6 +2253,12 @@ fn DashboardPage() -> Element {
                             a { class: "nav-link", href: "/ai/queue-monitor", "Monitor antrean AI" }
                         }
                     }
+                    if data.can_manage_forensic_access {
+                        nav { class: "dashboard-nav", "aria-label": "Administrasi Forensic",
+                            h2 { "Forensic" }
+                            a { class: "nav-link", href: "/forensic/access", "Kelola Akses Grup Forensic" }
+                        }
+                    }
                     if data.can_view_pharmacy_recap {
                         nav { class: "dashboard-nav", "aria-label": "Farmasi",
                             h2 { "Farmasi" }
@@ -2413,6 +2421,391 @@ fn attendance_row(index: usize, row: &AttendanceRow, data: &AttendanceData) -> E
         td { "{row.total_sessions}" }
         td { "{last_duty}" }
     } }
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct ForensicAccessResponse {
+    grants: Vec<ForensicGrant>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct ForensicGrant {
+    medic_user_id: i64,
+    medic_name: String,
+    medic_position: Option<String>,
+    medic_division: Option<String>,
+    granted_by_name_snapshot: Option<String>,
+    updated_at: String,
+    can_view_forensic_medics: bool,
+    can_view_all: bool,
+    can_view_own: bool,
+    can_create: bool,
+    can_edit: bool,
+    can_delete: bool,
+    patients_view_all: bool,
+    patients_view_own: bool,
+    patients_create: bool,
+    patients_edit: bool,
+    patients_delete: bool,
+    visum_view_all: bool,
+    visum_view_own: bool,
+    visum_create: bool,
+    visum_edit: bool,
+    visum_delete: bool,
+    archive_view_all: bool,
+    archive_view_own: bool,
+    archive_create: bool,
+    archive_edit: bool,
+    archive_delete: bool,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct ForensicMedicCandidate {
+    id: i64,
+    full_name: Option<String>,
+    position: Option<String>,
+    division: Option<String>,
+}
+
+#[derive(Clone, Default, PartialEq, Serialize)]
+struct ForensicPermissionFlags {
+    can_view_forensic_medics: bool,
+    can_view_all: bool,
+    can_view_own: bool,
+    can_create: bool,
+    can_edit: bool,
+    can_delete: bool,
+    patients_view_all: bool,
+    patients_view_own: bool,
+    patients_create: bool,
+    patients_edit: bool,
+    patients_delete: bool,
+    visum_view_all: bool,
+    visum_view_own: bool,
+    visum_create: bool,
+    visum_edit: bool,
+    visum_delete: bool,
+    archive_view_all: bool,
+    archive_view_own: bool,
+    archive_create: bool,
+    archive_edit: bool,
+    archive_delete: bool,
+}
+
+impl From<&ForensicGrant> for ForensicPermissionFlags {
+    fn from(grant: &ForensicGrant) -> Self {
+        Self {
+            can_view_forensic_medics: grant.can_view_forensic_medics,
+            can_view_all: grant.can_view_all,
+            can_view_own: grant.can_view_own,
+            can_create: grant.can_create,
+            can_edit: grant.can_edit,
+            can_delete: grant.can_delete,
+            patients_view_all: grant.patients_view_all,
+            patients_view_own: grant.patients_view_own,
+            patients_create: grant.patients_create,
+            patients_edit: grant.patients_edit,
+            patients_delete: grant.patients_delete,
+            visum_view_all: grant.visum_view_all,
+            visum_view_own: grant.visum_view_own,
+            visum_create: grant.visum_create,
+            visum_edit: grant.visum_edit,
+            visum_delete: grant.visum_delete,
+            archive_view_all: grant.archive_view_all,
+            archive_view_own: grant.archive_view_own,
+            archive_create: grant.archive_create,
+            archive_edit: grant.archive_edit,
+            archive_delete: grant.archive_delete,
+        }
+    }
+}
+
+#[derive(Clone, Deserialize)]
+struct ForensicAccessActionResponse {
+    success: bool,
+    message: String,
+}
+
+async fn search_forensic_medics(query: String) -> Result<Vec<ForensicMedicCandidate>, String> {
+    let path = format!(
+        "/ajax/search_user_rh.php?q={}&scope=all",
+        encode_query_component(&query)
+    );
+    let response = Request::get(&path)
+        .send()
+        .await
+        .map_err(|_| "Pencarian user medis gagal.".to_owned())?;
+    if !response.ok() {
+        return Err("Daftar user medis belum dapat dimuat.".to_owned());
+    }
+    response
+        .json::<Vec<ForensicMedicCandidate>>()
+        .await
+        .map_err(|_| "Respons pencarian user medis tidak valid.".to_owned())
+}
+
+async fn submit_forensic_access(
+    csrf: &str,
+    payload: serde_json::Value,
+) -> Result<ForensicAccessActionResponse, String> {
+    let request = Request::post("/api/ui/forensic-private-access")
+        .header("X-CSRF-TOKEN", csrf)
+        .json(&payload)
+        .map_err(|_| "Permintaan perubahan akses tidak valid.".to_owned())?;
+    let response = request
+        .send()
+        .await
+        .map_err(|_| "Koneksi perubahan akses gagal.".to_owned())?;
+    let result = response
+        .json::<ForensicAccessActionResponse>()
+        .await
+        .map_err(|_| "Respons perubahan akses tidak valid.".to_owned())?;
+    if !response.ok() || !result.success {
+        return Err(result.message);
+    }
+    Ok(result)
+}
+
+#[component]
+fn ForensicPermissionToggle(label: &'static str, checked: bool, onchange: EventHandler<bool>) -> Element {
+    rsx! {
+        label { class: "field field--inline",
+            input { r#type: "checkbox", checked, onchange: move |event| onchange.call(event.checked()) }
+            span { "{label}" }
+        }
+    }
+}
+
+#[component]
+fn ForensicAccessPage() -> Element {
+    let mut reload = use_signal(|| 0_u64);
+    let grants = use_resource(move || {
+        let _generation = reload();
+        load_json::<ForensicAccessResponse>("/api/ui/forensic-private-access")
+    });
+    let csrf = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
+    let mut medic_query = use_signal(String::new);
+    let search = use_resource(move || {
+        let query = medic_query.read().trim().to_owned();
+        async move {
+            if query.chars().count() < 2 {
+                Ok(Vec::new())
+            } else {
+                TimeoutFuture::new(250).await;
+                search_forensic_medics(query).await
+            }
+        }
+    });
+    let mut selected = use_signal(|| None::<ForensicMedicCandidate>);
+    let mut permissions = use_signal(ForensicPermissionFlags::default);
+    let mut busy = use_signal(|| false);
+    let mut notice = use_signal(|| None::<(bool, String)>);
+    let mut revoke_target = use_signal(|| None::<ForensicGrant>);
+    let csrf = csrf
+        .read()
+        .as_ref()
+        .and_then(|value| value.as_ref().ok())
+        .cloned()
+        .unwrap_or_default();
+    let submit_csrf = csrf.clone();
+    let is_editing = selected().is_some();
+
+    rsx! {
+        document::Title { "Kelola Akses Grup Forensic" }
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page",
+            section { class: "content-card inbox-page",
+                header { class: "content-header",
+                    div {
+                        p { class: "login-eyebrow", "EMS2 • FORENSIC" }
+                        h1 { "Kelola Akses Grup Forensic" }
+                        p { class: "content-copy", "Atur akses granular untuk medis di luar division Forensic." }
+                    }
+                    nav { class: "inbox-page-actions",
+                        a { class: "nav-link", href: "/dashboard", "Dashboard" }
+                        Button { button_type: "button", variant: ButtonVariant::Outline, disabled: busy(), onclick: move |_| reload.set(reload() + 1), "Muat ulang" }
+                    }
+                }
+                if let Some((success, message)) = notice.read().as_ref() {
+                    p { class: if *success { "notice notice--success" } else { "notice notice--error" }, role: "status", "{message}" }
+                }
+                if let Some(Err(_)) = grants.read().as_ref() {
+                    p { class: "notice notice--error", role: "alert", "Daftar izin tidak dapat dimuat atau akun ini tidak memiliki kewenangan pengelolaan." }
+                }
+                if let Some(Ok(data)) = grants.read().as_ref() {
+                    section { class: "pharmacy-sales-entry",
+                        h2 { if is_editing { "Edit izin medis" } else { "Beri izin baru" } }
+                        label { class: "field",
+                            span { "Nama medis" }
+                            input { r#type: "search", autocomplete: "off", placeholder: "Ketik minimal dua karakter", value: "{medic_query}", disabled: busy(), oninput: move |event| { medic_query.set(event.value()); selected.set(None); } }
+                        }
+                        if let Some(Ok(candidates)) = search.read().as_ref() {
+                            if selected().is_none() && !candidates.is_empty() {
+                                div { class: "data-grid",
+                                    for candidate in candidates.iter() {
+                                        Button { key: "{candidate.id}", button_type: "button", variant: ButtonVariant::Outline,
+                                            onclick: { let candidate = candidate.clone(); move |_| { medic_query.set(candidate.full_name.clone().unwrap_or_default()); selected.set(Some(candidate.clone())); } },
+                                            "{candidate.full_name.as_deref().unwrap_or_default()} • {candidate.position.as_deref().unwrap_or_default()} • {candidate.division.as_deref().unwrap_or_default()}"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if is_editing { Button { button_type: "button", variant: ButtonVariant::Outline, disabled: busy(), onclick: move |_| { selected.set(None); medic_query.set(String::new()); permissions.set(ForensicPermissionFlags::default()); }, "Batal edit" } }
+                        div { class: "forensic-access-grid",
+                            section { class: "pharmacy-sales-entry",
+                                h3 { "List Medis" }
+                                ForensicPermissionToggle { label: "Buka roster medis", checked: permissions.read().can_view_forensic_medics, onchange: move |value| permissions.with_mut(|flags| flags.can_view_forensic_medics = value) }
+                            }
+                            ForensicPermissionGroup { title: "Rekam Medis Private", all: permissions.read().can_view_all, own: permissions.read().can_view_own, create: permissions.read().can_create, edit: permissions.read().can_edit, delete: permissions.read().can_delete,
+                                on_all: move |value| permissions.with_mut(|flags| flags.can_view_all = value), on_own: move |value| permissions.with_mut(|flags| flags.can_view_own = value), on_create: move |value| permissions.with_mut(|flags| flags.can_create = value), on_edit: move |value| permissions.with_mut(|flags| flags.can_edit = value), on_delete: move |value| permissions.with_mut(|flags| flags.can_delete = value)
+                            }
+                            ForensicPermissionGroup { title: "Data Pasien Private", all: permissions.read().patients_view_all, own: permissions.read().patients_view_own, create: permissions.read().patients_create, edit: permissions.read().patients_edit, delete: permissions.read().patients_delete,
+                                on_all: move |value| permissions.with_mut(|flags| flags.patients_view_all = value), on_own: move |value| permissions.with_mut(|flags| flags.patients_view_own = value), on_create: move |value| permissions.with_mut(|flags| flags.patients_create = value), on_edit: move |value| permissions.with_mut(|flags| flags.patients_edit = value), on_delete: move |value| permissions.with_mut(|flags| flags.patients_delete = value)
+                            }
+                            ForensicPermissionGroup { title: "Hasil Visum", all: permissions.read().visum_view_all, own: permissions.read().visum_view_own, create: permissions.read().visum_create, edit: permissions.read().visum_edit, delete: permissions.read().visum_delete,
+                                on_all: move |value| permissions.with_mut(|flags| flags.visum_view_all = value), on_own: move |value| permissions.with_mut(|flags| flags.visum_view_own = value), on_create: move |value| permissions.with_mut(|flags| flags.visum_create = value), on_edit: move |value| permissions.with_mut(|flags| flags.visum_edit = value), on_delete: move |value| permissions.with_mut(|flags| flags.visum_delete = value)
+                            }
+                            ForensicPermissionGroup { title: "Arsip Forensic", all: permissions.read().archive_view_all, own: permissions.read().archive_view_own, create: permissions.read().archive_create, edit: permissions.read().archive_edit, delete: permissions.read().archive_delete,
+                                on_all: move |value| permissions.with_mut(|flags| flags.archive_view_all = value), on_own: move |value| permissions.with_mut(|flags| flags.archive_view_own = value), on_create: move |value| permissions.with_mut(|flags| flags.archive_create = value), on_edit: move |value| permissions.with_mut(|flags| flags.archive_edit = value), on_delete: move |value| permissions.with_mut(|flags| flags.archive_delete = value)
+                            }
+                        }
+                        Button { button_type: "button", disabled: busy() || csrf.is_empty() || selected().is_none(), onclick: move |_| {
+                            let Some(target) = selected() else { return; };
+                            let csrf = submit_csrf.clone();
+                            let mut body = serde_json::to_value(permissions()).unwrap_or_default();
+                            body["action"] = serde_json::json!("save");
+                            body["medic_user_id"] = serde_json::json!(target.id);
+                            busy.set(true);
+                            notice.set(None);
+                            spawn(async move {
+                                match submit_forensic_access(&csrf, body).await {
+                                    Ok(result) => { notice.set(Some((true, result.message))); reload.set(reload() + 1); selected.set(None); medic_query.set(String::new()); permissions.set(ForensicPermissionFlags::default()); }
+                                    Err(message) => notice.set(Some((false, message))),
+                                }
+                                busy.set(false);
+                            });
+                        }, if is_editing { "Simpan perubahan izin" } else { "Simpan izin" } }
+                    }
+                    section { class: "pharmacy-sales-entry",
+                        h2 { "Medis yang sudah diberi izin ({data.grants.len()})" }
+                        if data.grants.is_empty() { p { class: "content-copy", "Belum ada medis yang diberi izin khusus grup Forensic." } }
+                        else {
+                            div { class: "forensic-access-table-wrap",
+                                table { class: "forensic-access-table",
+                                    thead { tr { th { "Nama" } th { "Division" } th { "Izin" } th { "Pemberi / waktu" } th { "Aksi" } } }
+                                    tbody {
+                                        for grant in data.grants.iter() {
+                                            tr { key: "{grant.medic_user_id}",
+                                                td { "{grant.medic_name}" }
+                                                td { "{grant.medic_division.as_deref().unwrap_or_default()}" }
+                                                td { "{forensic_grant_summary(grant)}" }
+                                                td { "{grant.granted_by_name_snapshot.as_deref().unwrap_or_default()} • {grant.updated_at}" }
+                                                td { class: "forensic-access-actions",
+                                                    Button { button_type: "button", variant: ButtonVariant::Outline, disabled: busy(), onclick: { let grant = grant.clone(); move |_| {
+                                                        selected.set(Some(ForensicMedicCandidate { id: grant.medic_user_id, full_name: Some(grant.medic_name.clone()), position: grant.medic_position.clone(), division: grant.medic_division.clone() }));
+                                                        medic_query.set(grant.medic_name.clone());
+                                                        permissions.set(ForensicPermissionFlags::from(&grant));
+                                                    } }, "Edit" }
+                                                    Button { button_type: "button", variant: ButtonVariant::Destructive, disabled: busy(), onclick: { let grant = grant.clone(); move |_| revoke_target.set(Some(grant.clone())) }, "Cabut" }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if let Some(target) = revoke_target.read().as_ref() {
+                        div { class: "notice notice--warning", role: "alertdialog",
+                            p { "Cabut semua akses Forensic untuk {target.medic_name}?" }
+                            Button { button_type: "button", variant: ButtonVariant::Destructive, disabled: busy() || csrf.is_empty(), onclick: {
+                                let target_id = target.medic_user_id;
+                                let revoke_csrf = csrf.clone();
+                                move |_| {
+                                    let csrf = revoke_csrf.clone();
+                                    let payload = serde_json::json!({"action":"revoke", "medic_user_id":target_id, "can_view_forensic_medics":false, "can_view_all":false, "can_view_own":false, "can_create":false, "can_edit":false, "can_delete":false, "patients_view_all":false, "patients_view_own":false, "patients_create":false, "patients_edit":false, "patients_delete":false, "visum_view_all":false, "visum_view_own":false, "visum_create":false, "visum_edit":false, "visum_delete":false, "archive_view_all":false, "archive_view_own":false, "archive_create":false, "archive_edit":false, "archive_delete":false});
+                                    busy.set(true);
+                                    spawn(async move {
+                                        match submit_forensic_access(&csrf, payload).await {
+                                            Ok(result) => { notice.set(Some((true, result.message))); reload.set(reload() + 1); revoke_target.set(None); }
+                                            Err(message) => notice.set(Some((false, message))),
+                                        }
+                                        busy.set(false);
+                                    });
+                                }
+                            }, "Ya, cabut akses" }
+                            Button { button_type: "button", variant: ButtonVariant::Outline, disabled: busy(), onclick: move |_| revoke_target.set(None), "Batal" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn ForensicPermissionGroup(
+    title: &'static str,
+    all: bool,
+    own: bool,
+    create: bool,
+    edit: bool,
+    delete: bool,
+    on_all: EventHandler<bool>,
+    on_own: EventHandler<bool>,
+    on_create: EventHandler<bool>,
+    on_edit: EventHandler<bool>,
+    on_delete: EventHandler<bool>,
+) -> Element {
+    rsx! {
+        section { class: "pharmacy-sales-entry",
+            h3 { "{title}" }
+            ForensicPermissionToggle { label: "Bisa melihat semua", checked: all, onchange: on_all }
+            ForensicPermissionToggle { label: "Hanya melihat data sendiri", checked: own, onchange: on_own }
+            ForensicPermissionToggle { label: "Bisa menginput", checked: create, onchange: on_create }
+            ForensicPermissionToggle { label: "Bisa mengedit", checked: edit, onchange: on_edit }
+            ForensicPermissionToggle { label: "Bisa menghapus", checked: delete, onchange: on_delete }
+        }
+    }
+}
+
+fn forensic_grant_summary(grant: &ForensicGrant) -> String {
+    let mut pages = Vec::new();
+    if grant.can_view_forensic_medics {
+        pages.push("List Medis");
+    }
+    if grant.can_view_all || grant.can_view_own || grant.can_create || grant.can_edit || grant.can_delete {
+        pages.push("Rekam Medis Private");
+    }
+    if grant.patients_view_all
+        || grant.patients_view_own
+        || grant.patients_create
+        || grant.patients_edit
+        || grant.patients_delete
+    {
+        pages.push("Data Pasien Private");
+    }
+    if grant.visum_view_all || grant.visum_view_own || grant.visum_create || grant.visum_edit || grant.visum_delete {
+        pages.push("Hasil Visum");
+    }
+    if grant.archive_view_all
+        || grant.archive_view_own
+        || grant.archive_create
+        || grant.archive_edit
+        || grant.archive_delete
+    {
+        pages.push("Arsip Forensic");
+    }
+    pages.join(", ")
 }
 
 #[derive(Clone, Deserialize, PartialEq)]

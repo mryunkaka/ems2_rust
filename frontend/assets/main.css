@@ -1293,6 +1293,15 @@ body {
 .ai-queue-active h2 { margin: 0; font-size: 1rem; }
 .ai-queue-active ul { display: grid; gap: 7px; margin: 0; padding-left: 20px; color: #475569; }
 .ai-queue-result { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 16px; border-radius: 12px; color: #dff7ef; background: #102a2a; }
+.forensic-access-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 14px; margin: 16px 0; }
+.forensic-access-grid > section { align-content: start; }
+.forensic-access-grid h3 { margin: 0 0 10px; }
+.forensic-access-table-wrap { width: 100%; overflow-x: auto; border: 1px solid #dbe4ed; border-radius: 12px; }
+.forensic-access-table { min-width: 760px; width: 100%; border-collapse: collapse; text-align: left; }
+.forensic-access-table th, .forensic-access-table td { padding: 11px 12px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+.forensic-access-table th { color: #334155; background: #f1f5f9; font-size: .8rem; }
+.forensic-access-table td:nth-child(3) { min-width: 210px; }
+.forensic-access-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 @media (max-width: 600px) {
     .inbox-summary { align-items: stretch; }

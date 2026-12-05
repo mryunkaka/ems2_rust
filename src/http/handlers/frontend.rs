@@ -255,6 +255,13 @@ pub async fn dashboard(auth: Auth<User>, session: Session) -> laravel::Result<Re
     Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
 }
 
+pub async fn forensic_access_page(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
+    if auth.user().await?.is_none() {
+        return Ok(Redirect::to("/login").into_response());
+    }
+    Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
+}
+
 pub async fn inbox_page(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
     if auth.user().await?.is_none() {
         return Ok(Redirect::to("/login").into_response());
@@ -428,6 +435,7 @@ pub async fn dashboard_data(
         "canViewPharmacyRecap": can_view_pharmacy_recap && !on_cuti,
         "canViewAttendanceReport": can_view_attendance_report,
         "canViewAiQueueMonitor": can_view_ai_queue_monitor,
+        "canManageForensicAccess": crate::http::handlers::forensic_access::can_manage_access(&user),
         "cutiInfo": if on_cuti { Some(serde_json::json!({
             "onCuti": true,
             "message": "Anda sedang dalam masa cuti. Sistem tetap dapat diakses."

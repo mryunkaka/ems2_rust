@@ -5,7 +5,7 @@
 Source: `/mnt/data/projects/workspace/ems2`
 
 Target: this repository, Laravel for Rust `0.2.0` (Cargo.lock pins resolved dependencies).
-Source entrypoint inventory: 356 PHP files in the application tree, excluding vendor, node_modules, storage, logs, and upload data. The source uses PHP file-based entrypoints rather than a Laravel `routes/` and `app/` tree. Target has partial implementations for authentication/session basics, the Programmer Roxwood invariant, the Medical Center monitor and pull flow, and selected framework support. Recounting the 356 feature-matrix status cells by their final status field on 2026-12-05 yields 264 pending, 57 partial, 33 implemented, and 2 synthetic behavior verified; the target is not feature-complete or production-ready.
+Source entrypoint inventory: 356 PHP files in the application tree, excluding vendor, node_modules, storage, logs, and upload data. The source uses PHP file-based entrypoints rather than a Laravel `routes/` and `app/` tree. Target has partial implementations for authentication/session basics, the Programmer Roxwood invariant, the Medical Center monitor and pull flow, and selected framework support. Recounting the 356 feature-matrix status cells by their final status field on 2026-12-05 yields 261 pending, 60 partial, 33 implemented, and 2 synthetic behavior verified; the target is not feature-complete or production-ready.
 
 ## Feature inventory and parity status
 
@@ -38,6 +38,14 @@ The source also contains requirements and operational docs under `docs/`, includ
 The forward-only migration creates the forensic access-grant and record-log tables, adds missing grant columns and the resource audit index, and adds `medical_records.visum_letter_file_path` when `medical_records` exists. The migration ran successfully on isolated MySQL 8.0.46 databases with both an empty schema and a synthetic legacy-shaped schema. The resulting grant table matched all 31 audited columns; the audit table had 8 columns and its resource index; the legacy `medical_records` fixture gained `visum_letter_file_path`. The authenticated HTTP integration test passed against synthetic records and grants.
 
 This is one partial endpoint slice. Private-record create/read/edit/delete flows, grant administration, audit-log writes, Dioxus consumers, and browser QA remain pending. No production database or DNS was accessed.
+
+## Forensic grant administration slice (2026-12-05)
+
+The legacy grant-management flow now has authenticated Rust endpoints for listing, saving/upserting, and revoking forensic access. The mutation handler accepts both JSON for Dioxus and form bodies on the legacy `dashboard/forensic_private_access_action.php` URL, with CSRF middleware and manager authorization. Saves validate the medic ID and require at least one permission; every save writes the complete permission set, so deselected flags are cleared. The manager snapshot and target name snapshot match the legacy table behavior.
+
+A Dioxus page is available at `/forensic/access` and the legacy management URL. It provides active-user autocomplete, all 21 grant toggles, editing, explicit revoke confirmation, refresh, and manager-only dashboard navigation. It uses the project's Rust `Button` component and Rust UI assets. The API and UI use the existing grant migration from the prior slice.
+
+The synthetic MySQL HTTP test passed for Executive, Forensic Head Manager, Vice Director, and Programmer authorization plus denied Staff, cross-site CSRF rejection, legacy form POST, JSON save/update/revoke, empty-permission rejection, persisted grantor snapshot, and replacement clearing old flags. Rust backend checks and Dioxus wasm checks/tests passed. A graphical browser session was unavailable in this environment, so visual interaction QA remains pending. Other forensic record CRUD, patient/visum/archive-specific effective permission enforcement, and forensic audit-log writes are still pending. No production database or DNS was accessed.
 
 ## Rust-only target source scan
 
