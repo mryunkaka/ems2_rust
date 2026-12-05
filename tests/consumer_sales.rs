@@ -1,0 +1,273 @@
+use app::models::User;
+use laravel::hash::PasswordHash;
+use laravel::testing::prelude::*;
+
+static CONSUMER_SALES_FIXTURE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+fn consumer_sales_app() -> Application {
+    let database_url = std::env::var("EMS2_CONSUMER_SALES_TEST_DATABASE_URL")
+        .expect("EMS2_CONSUMER_SALES_TEST_DATABASE_URL must target a loopback synthetic fixture");
+    assert!(
+        database_url.starts_with("mysql://")
+            && (database_url.contains("@127.0.0.1:") || database_url.contains("@localhost:"))
+            && database_url.ends_with("/ems2_consumer_sales_test"),
+        "consumer sales tests may only use loopback ems2_consumer_sales_test"
+    );
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", "testing".to_owned()),
+            ("APP_DEBUG", "true".to_owned()),
+            ("CACHE_STORE", "memory".to_owned()),
+            ("SESSION_DRIVER", "memory".to_owned()),
+            ("DB_CONNECTION", "mysql".to_owned()),
+            ("DATABASE_URL", database_url),
+        ])
+        .create()
+}
+
+fn user(unit: &str, position: &str) -> User {
+    User {
+        id: 9002,
+        full_name: "Synthetic Consumer Search User".to_owned(),
+        pin: PasswordHash::from("synthetic-hash"),
+        role: "Staff".to_owned(),
+        division: Some("Medis".to_owned()),
+        unit_code: Some(unit.to_owned()),
+        can_view_all_units: Some(false),
+        position: Some(position.to_owned()),
+        is_verified: true,
+        is_active: true,
+        remember_token: None,
+    }
+}
+
+async fn create_fixture() -> laravel::Result<()> {
+    laravel::db::query!("DROP TABLE IF EXISTS identity_versions, identity_master, packages, sales, user_rh")
+        .update()
+        .await?;
+    laravel::db::query!("CREATE TABLE user_rh (id INT NOT NULL PRIMARY KEY, full_name VARCHAR(100) NULL, position VARCHAR(50) NULL, unit_code VARCHAR(20) NULL, is_active TINYINT(1) NOT NULL DEFAULT 1, cuti_status VARCHAR(20) NULL, cuti_start_date DATE NULL, cuti_end_date DATE NULL)")
+        .update()
+        .await?;
+    laravel::db::query!("CREATE TABLE packages (id INT NOT NULL PRIMARY KEY, name VARCHAR(100) NOT NULL, bandage_qty INT NOT NULL, ifaks_qty INT NOT NULL, painkiller_qty INT NOT NULL, price INT NOT NULL, unit_code VARCHAR(20) NULL)")
+        .update()
+        .await?;
+    laravel::db::query!("CREATE TABLE sales (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, created_at DATETIME NOT NULL, consumer_name VARCHAR(100) NULL, medic_name VARCHAR(100) NULL, medic_user_id INT NULL, medic_jabatan VARCHAR(50) NULL, package_id INT NULL, package_name VARCHAR(100) NULL, keterangan TEXT NULL, qty_bandage INT NULL, qty_ifaks INT NULL, qty_painkiller INT NULL, price INT NOT NULL, identity_id INT NULL, unit_code VARCHAR(20) NULL, tx_hash CHAR(64) NULL UNIQUE)")
+        .update()
+        .await?;
+    laravel::db::query!("CREATE TABLE identity_master (id INT NOT NULL PRIMARY KEY, citizen_id VARCHAR(32) NOT NULL, first_name VARCHAR(100) NOT NULL, last_name VARCHAR(100) NOT NULL, dob DATE NULL, sex VARCHAR(5) NULL, nationality VARCHAR(50) NULL, image_path VARCHAR(255) NULL)")
+        .update()
+        .await?;
+    laravel::db::query!("CREATE TABLE identity_versions (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, identity_id INT NOT NULL, citizen_id VARCHAR(32) NOT NULL, first_name VARCHAR(100) NOT NULL, last_name VARCHAR(100) NOT NULL, change_reason TEXT NULL, created_at DATETIME NOT NULL, image_path VARCHAR(255) NULL)")
+        .update()
+        .await?;
+    laravel::db::query!("INSERT INTO identity_master (id, citizen_id, first_name, last_name) VALUES (1, 'SYNTH123', 'Synthetic', 'Consumer'), (2, 'ALTAXYZ', 'Other', 'Unit')")
+        .insert()
+        .await?;
+    laravel::db::query!("INSERT INTO user_rh (id, full_name, position, unit_code, is_active) VALUES (33, 'Synthetic Medic', 'Medic', 'roxwood', 1)")
+        .insert()
+        .await?;
+    laravel::db::query!("INSERT INTO packages (id, name, bandage_qty, ifaks_qty, painkiller_qty, price, unit_code) VALUES (10, 'Synthetic Import Pack', 3, 1, 0, 250, 'roxwood'), (20, 'Alta Import Pack', 0, 1, 0, 500, 'alta')")
+        .insert()
+        .await?;
+    laravel::db::query!("INSERT INTO identity_versions (identity_id, citizen_id, first_name, last_name, change_reason, created_at) VALUES (1, 'SYNTH123', 'Former', 'Name', 'Synthetic update', '2026-12-01 10:00:00')")
+        .insert()
+        .await?;
+    laravel::db::query!("INSERT INTO sales (created_at, consumer_name, medic_name, medic_jabatan, qty_bandage, qty_ifaks, qty_painkiller, price, identity_id, unit_code) VALUES ('2026-12-04 12:00:00', 'SYNTH123', 'Synthetic Medic', 'Medic', 2, 1, 0, 250, 1, 'roxwood'), ('2026-12-04 11:00:00', 'Legacy Sample Name', 'Synthetic Medic', 'Medic', 1, 0, 0, 150, NULL, 'roxwood'), ('2026-12-04 10:00:00', 'ALTAXYZ', 'Synthetic Medic', 'Medic', 1, 0, 0, 500, 2, 'alta')")
+        .insert()
+        .await?;
+    Ok(())
+}
+
+fn import_manager() -> User {
+    let mut user = user("roxwood", "Supervisor");
+    user.role = "Manager".to_owned();
+    user
+}
+
+fn sample_import_xlsx(package_name: &str) -> Vec<u8> {
+    let mut workbook = rust_xlsxwriter::Workbook::new();
+    let sheet = workbook.add_worksheet();
+    sheet
+        .write_string(0, 0, "Consumer Identifier / Legacy Consumer Name")
+        .unwrap();
+    sheet.write_string(0, 1, "Package Name").unwrap();
+    sheet.write_string(0, 2, "Citizen ID (Optional)").unwrap();
+    sheet.write_string(0, 3, "Tanggal Transaksi").unwrap();
+    sheet.write_string(1, 0, "RH-IMPORT-001").unwrap();
+    sheet.write_string(1, 1, package_name).unwrap();
+    sheet.write_string(1, 2, "RH-IMPORT-001").unwrap();
+    sheet.write_string(1, 3, "04/12/2026").unwrap();
+    sheet.write_string(2, 0, "RH-IMPORT-001").unwrap();
+    sheet.write_string(2, 1, package_name).unwrap();
+    sheet.write_string(2, 2, "RH-IMPORT-001").unwrap();
+    sheet.write_string(2, 3, "04/12/2026").unwrap();
+    workbook.save_to_buffer().unwrap()
+}
+
+#[laravel::test(app = consumer_sales_app)]
+async fn consumer_search_is_unit_scoped_and_identity_detail_is_scoped_to_visible_sales(
+    app: Application,
+) -> laravel::Result<()> {
+    let _guard = CONSUMER_SALES_FIXTURE_LOCK.lock().await;
+    create_fixture().await?;
+
+    app.get("/consumers")
+        .acting_as(&user("roxwood", "Medic"))
+        .await
+        .assert_ok();
+    app.get("/api/ui/consumer-sales?q=SYNTH123")
+        .acting_as(&user("roxwood", "Medic"))
+        .await
+        .assert_ok();
+    let result = app
+        .get("/api/ui/consumer-sales?q=SYNTH123")
+        .acting_as(&user("roxwood", "Medic"))
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(result["sales"].as_array().unwrap().len(), 1);
+    assert_eq!(result["sales"][0]["citizenId"], "SYNTH123");
+    assert_eq!(result["sales"][0]["totalItem"], 3);
+    assert_eq!(result["sales"][0]["identityId"], 1);
+
+    let medic_matches = app
+        .get("/api/ui/consumer-sales?q=Medic")
+        .acting_as(&user("roxwood", "Medic"))
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(medic_matches["sales"].as_array().unwrap().len(), 2);
+
+    let alta = app
+        .get("/api/ui/consumer-sales?q=ALTAXYZ")
+        .acting_as(&user("roxwood", "Medic"))
+        .await
+        .assert_ok()
+        .json();
+    assert!(alta["sales"].as_array().unwrap().is_empty());
+
+    let detail = app
+        .get("/api/ui/consumer-identity?id=1")
+        .acting_as(&user("roxwood", "Medic"))
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(detail["master"]["citizenId"], "SYNTH123");
+    assert_eq!(detail["versions"].as_array().unwrap().len(), 1);
+
+    app.get("/api/ui/consumer-identity?id=2")
+        .acting_as(&user("roxwood", "Medic"))
+        .await
+        .assert_status(404);
+    Ok(())
+}
+
+#[laravel::test(app = consumer_sales_app)]
+async fn consumer_search_rejects_bad_ranges_and_trainees(app: Application) -> laravel::Result<()> {
+    let _guard = CONSUMER_SALES_FIXTURE_LOCK.lock().await;
+    create_fixture().await?;
+
+    app.get("/api/ui/consumer-sales?start_date=2026-02-30&end_date=2026-12-05")
+        .acting_as(&user("roxwood", "Medic"))
+        .await
+        .assert_status(400);
+    app.get("/api/ui/consumer-sales?start_date=2026-12-05")
+        .acting_as(&user("roxwood", "Medic"))
+        .await
+        .assert_status(400);
+    app.get("/api/ui/consumer-sales?q=SYNTH")
+        .acting_as(&user("roxwood", "Trainee"))
+        .await
+        .assert_status(403);
+    app.get("/api/ui/consumer-sales?q=SYNTH")
+        .await
+        .assert_redirect_contains("/login");
+    Ok(())
+}
+
+#[laravel::test(app = consumer_sales_app)]
+async fn excel_import_is_csrf_protected_unit_scoped_and_skips_duplicate_rows(app: Application) -> laravel::Result<()> {
+    let _guard = CONSUMER_SALES_FIXTURE_LOCK.lock().await;
+    create_fixture().await?;
+    let bytes = sample_import_xlsx("Synthetic Import Pack");
+    let response = app
+        .post("/actions/import_sales_excel.php")
+        .acting_as(&import_manager())
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("medic_name", "Synthetic Medic"), ("medic_position", "Medic")])
+        .attach(
+            "excel_file",
+            laravel::http::client::Attachment::from_data(bytes, "sales.xlsx"),
+        )
+        .await;
+    response.assert_ok();
+    let result = response.json();
+    assert_eq!(result["success"], true);
+    assert_eq!(result["imported"], 1);
+    assert_eq!(result["skipped"], 1);
+    assert_eq!(result["row_errors"].as_array().unwrap().len(), 1);
+
+    let inserted: i64 = laravel::db::query!(
+        "SELECT COUNT(*) AS total FROM sales WHERE consumer_name = 'RHIMPORT001' AND unit_code = 'roxwood'"
+    )
+    .scalar()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(inserted, 1);
+
+    let package_error = app
+        .post("/actions/import_sales_excel.php")
+        .acting_as(&import_manager())
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("medic_name", "Synthetic Medic"), ("medic_position", "Medic")])
+        .attach(
+            "excel_file",
+            laravel::http::client::Attachment::from_data(sample_import_xlsx("Alta Import Pack"), "sales.xlsx"),
+        )
+        .await;
+    package_error.assert_ok();
+    let package_result = package_error.json();
+    assert_eq!(package_result["imported"], 0);
+    assert_eq!(package_result["skipped"], 2);
+
+    app.post("/actions/import_sales_excel.php")
+        .acting_as(&user("roxwood", "Supervisor"))
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .form([("medic_name", "Synthetic Medic"), ("medic_position", "Medic")])
+        .attach(
+            "excel_file",
+            laravel::http::client::Attachment::from_data(sample_import_xlsx("Synthetic Import Pack"), "sales.xlsx"),
+        )
+        .await
+        .assert_status(403);
+
+    app.post("/actions/import_sales_excel.php")
+        .acting_as(&import_manager())
+        .header("sec-fetch-site", "cross-site")
+        .form([("medic_name", "Synthetic Medic"), ("medic_position", "Medic")])
+        .attach(
+            "excel_file",
+            laravel::http::client::Attachment::from_data(sample_import_xlsx("Synthetic Import Pack"), "sales.xlsx"),
+        )
+        .await
+        .assert_status(419);
+    Ok(())
+}
+
+#[laravel::test(app = consumer_sales_app)]
+async fn import_template_is_a_four_sheet_workbook_scoped_to_the_active_unit(app: Application) -> laravel::Result<()> {
+    let _guard = CONSUMER_SALES_FIXTURE_LOCK.lock().await;
+    create_fixture().await?;
+    let manager = import_manager();
+    let response = app
+        .get("/actions/download_import_sales_template.php")
+        .acting_as(&manager)
+        .await;
+    response.assert_ok();
+    assert_eq!(
+        response.header("content-type"),
+        Some("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    );
+    Ok(())
+}

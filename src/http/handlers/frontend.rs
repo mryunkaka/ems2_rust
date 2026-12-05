@@ -294,6 +294,19 @@ pub async fn pharmacy_recap(auth: Auth<User>, session: Session) -> laravel::Resu
     Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
 }
 
+pub async fn consumer_sales_page(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
+    let Some(user) = auth.user().await? else {
+        return Ok(Redirect::to("/login").into_response());
+    };
+    if !can_access_pharmacy_recap(user.position.as_deref()) {
+        laravel::abort!(403, "Posisi Trainee tidak dapat mengakses Data Konsumen.");
+    }
+    if crate::http::handlers::auth::user_is_on_cuti(user.id).await? {
+        laravel::abort!(403, "Akses Data Konsumen ditutup selama masa cuti.");
+    }
+    Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
+}
+
 pub async fn dashboard_data(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<serde_json::Value>> {
     let unit = crate::http::handlers::auth::normalize_unit(user.unit_code.as_deref().unwrap_or("roxwood"));
     let position = crate::http::handlers::auth::normalize_position(user.position.as_deref());

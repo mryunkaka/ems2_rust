@@ -648,6 +648,105 @@ body {
     font-size: 12px;
 }
 
+.consumer-sales-filter {
+    display: grid;
+    grid-template-columns: minmax(220px, 2fr) repeat(2, minmax(150px, 1fr)) auto auto;
+    align-items: end;
+    gap: 12px;
+    margin: 18px 0;
+}
+
+.consumer-sales-filter .field {
+    display: grid;
+    gap: 6px;
+}
+
+.consumer-identity-link {
+    padding: 0;
+    border: 0;
+    color: #0369a1;
+    background: transparent;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.consumer-identity-overlay {
+    position: fixed;
+    z-index: 1000;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 18px;
+    background: rgb(15 23 42 / 58%);
+}
+
+.consumer-identity-modal {
+    width: min(920px, 100%);
+    max-height: min(88vh, 900px);
+    overflow: auto;
+    padding: 22px;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 24px 70px rgb(15 23 42 / 28%);
+}
+
+.consumer-identity-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+}
+
+.consumer-identity-card {
+    padding: 18px;
+    border: 1px solid #dbe4e8;
+    border-radius: 14px;
+    background: #fff;
+}
+
+.consumer-import-modal form {
+    display: grid;
+    gap: 14px;
+    margin-top: 20px;
+}
+
+.consumer-import-errors {
+    max-height: 220px;
+    overflow: auto;
+    margin: 0;
+    padding: 12px 12px 12px 34px;
+    border: 1px solid #fed7aa;
+    border-radius: 10px;
+    background: #fff7ed;
+    color: #9a3412;
+    font-size: 13px;
+}
+
+.consumer-identity-card h3 {
+    margin: 0 0 14px;
+    font-size: 16px;
+}
+
+.consumer-identity-photo {
+    display: block;
+    width: 100%;
+    max-height: 220px;
+    margin: 0 auto 14px;
+    border: 1px solid #dbe4e8;
+    border-radius: 10px;
+    object-fit: contain;
+}
+
+@media (max-width: 760px) {
+    .consumer-sales-filter {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .consumer-sales-filter .field:first-child {
+        grid-column: 1 / -1;
+    }
+}
+
 .pharmacy-medic-card .data-grid {
     margin-top: 14px;
 }

@@ -28,6 +28,8 @@ async-trait = "=0.1.89"
 base64 = "=0.22.1"
 http = "=0.2.12"
 openssl = { version = "=0.10.82", features = ["vendored"] }
+calamine = "=0.39.0"
+rust_xlsxwriter = "=0.105.0"
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
 [profile.dev]

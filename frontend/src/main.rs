@@ -35,13 +35,20 @@ fn four_digit_pin(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::four_digit_pin;
+    use super::{consumer_identifier, consumer_legacy_name, four_digit_pin};
 
     #[test]
     fn pin_input_filters_to_four_ascii_digits_and_preserves_zero_prefixes() {
         assert_eq!(four_digit_pin("0a1-2345"), "0123");
         assert_eq!(four_digit_pin("００42"), "42");
         assert_eq!(four_digit_pin("0007"), "0007");
+    }
+
+    #[test]
+    fn consumer_history_preserves_legacy_name_and_identifier_projection() {
+        assert_eq!(consumer_identifier(Some(" rh-39iqlc "), None), "RH39IQLC");
+        assert_eq!(consumer_legacy_name(Some("RH39IQLC"), None), "-");
+        assert_eq!(consumer_legacy_name(Some(" Mia   Q "), None), "Mia Q");
     }
 }
 
@@ -54,6 +61,7 @@ fn App() -> Element {
     match pathname.as_str() {
         "/dashboard" | "/dashboard/index.php" => rsx! { DashboardPage {} },
         "/pharmacy/recap" | "/dashboard/rekap_farmasi.php" => rsx! { PharmacyRecapPage {} },
+        "/consumers" | "/dashboard/konsumen.php" => rsx! { ConsumerSalesPage {} },
         "/medical-center/monitor" | "/dashboard/medical_center_records_monitor.php" => {
             rsx! { MedicalCenterMonitorPage {} }
         }
@@ -106,6 +114,458 @@ async fn load_pharmacy_sales() -> Result<PharmacySalesData, String> {
         .json::<PharmacySalesData>()
         .await
         .map_err(|_| "Riwayat transaksi belum dapat dimuat.".to_owned())
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct ConsumerSalesData {
+    sales: Vec<ConsumerSale>,
+    query: String,
+    start_date: Option<String>,
+    end_date: Option<String>,
+    searched: bool,
+    import_allowed: bool,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct ConsumerImportResult {
+    success: bool,
+    imported: usize,
+    skipped: usize,
+    row_errors: Vec<String>,
+    message: String,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct ConsumerSale {
+    created_at: String,
+    consumer_name: Option<String>,
+    medic_name: Option<String>,
+    medic_jabatan: Option<String>,
+    qty_bandage: i64,
+    qty_ifaks: i64,
+    qty_painkiller: i64,
+    total_item: i64,
+    price: i64,
+    identity_id: Option<i64>,
+    citizen_id: Option<String>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct ConsumerIdentityData {
+    master: ConsumerIdentityRecord,
+    versions: Vec<ConsumerIdentityVersion>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct ConsumerIdentityRecord {
+    first_name: String,
+    last_name: String,
+    citizen_id: String,
+    dob: Option<String>,
+    sex: Option<String>,
+    nationality: Option<String>,
+    image_path: Option<String>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct ConsumerIdentityVersion {
+    first_name: String,
+    last_name: String,
+    citizen_id: String,
+    change_reason: Option<String>,
+    created_at: String,
+    image_path: Option<String>,
+}
+
+async fn load_consumer_sales() -> Result<ConsumerSalesData, String> {
+    let query = web_sys::window()
+        .and_then(|window| window.location().search().ok())
+        .unwrap_or_default();
+    Request::get(&format!("/api/ui/consumer-sales{query}"))
+        .send()
+        .await
+        .map_err(|_| "Riwayat konsumen belum dapat dimuat.".to_owned())?
+        .json::<ConsumerSalesData>()
+        .await
+        .map_err(|_| "Riwayat konsumen belum dapat dimuat.".to_owned())
+}
+
+fn consumer_identifier(stored: Option<&str>, citizen_id: Option<&str>) -> String {
+    citizen_id
+        .map(normalize_citizen_id)
+        .filter(|value| !value.is_empty())
+        .or_else(|| {
+            stored
+                .filter(|value| looks_like_citizen_id(value))
+                .map(normalize_citizen_id)
+        })
+        .unwrap_or_default()
+}
+
+fn consumer_legacy_name(stored: Option<&str>, citizen_id: Option<&str>) -> String {
+    let stored = stored
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if stored.is_empty() {
+        return "-".to_owned();
+    }
+    let normalized_stored = normalize_citizen_id(&stored);
+    let normalized_citizen_id = normalize_citizen_id(citizen_id.unwrap_or_default());
+    if (!normalized_citizen_id.is_empty() && normalized_stored == normalized_citizen_id)
+        || looks_like_citizen_id(&stored)
+    {
+        "-".to_owned()
+    } else {
+        stored
+    }
+}
+
+fn dash_if_empty(value: Option<&str>) -> &str {
+    value.filter(|value| !value.trim().is_empty()).unwrap_or("-")
+}
+
+fn import_button_label(busy: bool) -> &'static str {
+    if busy { "Memproses…" } else { "Import data" }
+}
+
+fn normalize_citizen_id(value: &str) -> String {
+    value
+        .trim()
+        .to_ascii_uppercase()
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .collect()
+}
+
+fn looks_like_citizen_id(value: &str) -> bool {
+    let normalized = normalize_citizen_id(value);
+    (6..=20).contains(&normalized.len()) && normalized.chars().any(|character| character.is_ascii_alphabetic())
+}
+
+#[component]
+fn ConsumerSalesPage() -> Element {
+    let sales = use_resource(load_consumer_sales);
+    let mut identity = use_signal(|| None::<Result<ConsumerIdentityData, String>>);
+    let mut identity_open = use_signal(|| false);
+    let mut identity_loading = use_signal(|| false);
+    let mut import_open = use_signal(|| false);
+    let mut import_busy = use_signal(|| false);
+    let mut import_result = use_signal(|| None::<Result<ConsumerImportResult, String>>);
+    let mut import_medic_query = use_signal(String::new);
+    let mut import_medics = use_signal(|| None::<Result<Vec<SearchableMedic>, String>>);
+    let mut selected_import_medic = use_signal(|| None::<SearchableMedic>);
+    let transaction_form = use_resource(|| load_json::<PharmacySalesFormData>("/api/ui/pharmacy-sales-form"));
+    let csrf_token = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
+    let import_search_rows = import_medics
+        .read()
+        .as_ref()
+        .and_then(|result| result.as_ref().ok())
+        .cloned()
+        .unwrap_or_default();
+    let import_search_failed = matches!(import_medics.read().as_ref(), Some(Err(_)));
+
+    rsx! {
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page",
+            section { class: "content-card pharmacy-page",
+                header { class: "content-header",
+                    div {
+                        p { class: "login-eyebrow", "OPERASIONAL • FARMASI" }
+                        h1 { "Data Konsumen" }
+                        p { class: "content-copy", "Cari transaksi konsumen di unit aktif. Data lama yang masih tersimpan sebagai nama tetap ditampilkan apa adanya." }
+                    }
+                    a { class: "nav-link", href: "/dashboard", "Kembali ke dashboard" }
+                }
+                if let Some(Ok(data)) = sales.read().as_ref() {
+                    if data.import_allowed {
+                        Button { button_type: "button", variant: ButtonVariant::Outline, onclick: move |_| {
+                            import_open.set(true);
+                            import_result.set(None);
+                        }, "Import / Download Excel" }
+                    }
+                }
+                if let Some(Ok(data)) = transaction_form.read().as_ref() {
+                    if data.manual_entry_allowed {
+                        section { class: "pharmacy-sales-entry",
+                            div { class: "content-header",
+                                h2 { "Input Farmasi Manual" }
+                                p { class: "content-copy", "Input historis hanya tersedia untuk Executive dan General Affair." }
+                            }
+                            ManualPharmacySalesEntry {
+                                packages: data.packages.clone(),
+                                csrf_token: csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default(),
+                                tx_token: data.manual_tx_token.clone().unwrap_or_default(),
+                            }
+                        }
+                    }
+                }
+                if let Some(Err(_)) = transaction_form.read().as_ref() {
+                    p { class: "notice notice--error", role: "alert", "Form input manual belum dapat dimuat." }
+                }
+                section { class: "pharmacy-sales",
+                    div { class: "content-header",
+                        h2 { "Daftar Transaksi Konsumen" }
+                    }
+                    form { class: "pharmacy-sales-filter consumer-sales-filter", method: "get", action: "/consumers",
+                        label { class: "field", "Cari Citizen ID, nama medis, atau data nama lama"
+                            input { name: "q", r#type: "search", value: sales.read().as_ref().and_then(|result| result.as_ref().ok()).map(|data| data.query.clone()).unwrap_or_default(), placeholder: "Contoh: CITIZEN ID atau nama medis" }
+                        }
+                        label { class: "field", "Dari tanggal"
+                            input { name: "start_date", r#type: "date", value: sales.read().as_ref().and_then(|result| result.as_ref().ok()).and_then(|data| data.start_date.clone()).unwrap_or_default() }
+                        }
+                        label { class: "field", "Sampai tanggal"
+                            input { name: "end_date", r#type: "date", value: sales.read().as_ref().and_then(|result| result.as_ref().ok()).and_then(|data| data.end_date.clone()).unwrap_or_default() }
+                        }
+                        Button { button_type: "submit", "Cari" }
+                        a { class: "nav-link", href: "/consumers", "Bersihkan" }
+                    }
+                    if sales.read().is_none() {
+                        p { "Memuat transaksi…" }
+                    }
+                    if let Some(Err(_)) = sales.read().as_ref() {
+                        p { class: "notice notice--error", role: "alert", "Riwayat transaksi belum dapat dimuat." }
+                    }
+                    if let Some(Ok(data)) = sales.read().as_ref() {
+                        if !data.searched {
+                            p { class: "notice", "Masukkan kata kunci atau rentang tanggal untuk mencari transaksi (maksimal 200 hasil)." }
+                        } else if data.sales.is_empty() {
+                            p { class: "notice", "Tidak ada transaksi yang cocok dengan filter." }
+                        } else {
+                            div { class: "pharmacy-sales-table-wrap",
+                                table { class: "pharmacy-sales-table consumer-sales-table",
+                                    thead { tr {
+                                        th { "#" }
+                                        th { "Tanggal" }
+                                        th { "Citizen ID Konsumen" }
+                                        th { "Data Nama Lama" }
+                                        th { "Nama Medis" }
+                                        th { "Jabatan" }
+                                        th { "Bandage" }
+                                        th { "IFAK" }
+                                        th { "Obat" }
+                                        th { "Total Item" }
+                                        th { "Total Harga" }
+                                    } }
+                                    tbody {
+                                        for (index, sale) in data.sales.iter().enumerate() {
+                                            tr {
+                                                td { "{index + 1}" }
+                                                td { "{sale.created_at}" }
+                                                td {
+                                                    if let (Some(identity_id), identifier) = (sale.identity_id, consumer_identifier(sale.consumer_name.as_deref(), sale.citizen_id.as_deref())) {
+                                                        if identifier.is_empty() {
+                                                            "-"
+                                                        } else {
+                                                            button { class: "consumer-identity-link", r#type: "button", onclick: move |_| {
+                                                                identity_open.set(true);
+                                                                identity_loading.set(true);
+                                                                identity.set(None);
+                                                                spawn(async move {
+                                                                    let result = match Request::get(&format!("/api/ui/consumer-identity?id={identity_id}"))
+                                                                        .send().await {
+                                                                        Ok(response) => response.json::<ConsumerIdentityData>().await.map_err(|_| "Data identitas belum dapat dimuat.".to_owned()),
+                                                                        Err(_) => Err("Data identitas belum dapat dimuat.".to_owned()),
+                                                                    };
+                                                                    identity.set(Some(result));
+                                                                    identity_loading.set(false);
+                                                                });
+                                                            }, "{identifier}" }
+                                                        }
+                                                    } else {
+                                                        "{consumer_identifier(sale.consumer_name.as_deref(), sale.citizen_id.as_deref())}"
+                                                    }
+                                                }
+                                                td { "{consumer_legacy_name(sale.consumer_name.as_deref(), sale.citizen_id.as_deref())}" }
+                                                td { "{dash_if_empty(sale.medic_name.as_deref())}" }
+                                                td { "{dash_if_empty(sale.medic_jabatan.as_deref())}" }
+                                                td { "{sale.qty_bandage}" }
+                                                td { "{sale.qty_ifaks}" }
+                                                td { "{sale.qty_painkiller}" }
+                                                td { "{sale.total_item}" }
+                                                td { "{rupiah(sale.price)}" }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if identity_open() {
+                    div { class: "consumer-identity-overlay", role: "presentation", onclick: move |_| identity_open.set(false),
+                        section { class: "consumer-identity-modal", role: "dialog", "aria-modal": "true", "aria-label": "Data konsumen", onclick: move |event| event.stop_propagation(),
+                            header { class: "content-header",
+                                h2 { "Data Konsumen" }
+                                button { class: "nav-link", r#type: "button", onclick: move |_| identity_open.set(false), "Tutup" }
+                            }
+                            if identity_loading() { p { "Memuat data identitas…" } }
+                            if let Some(Err(_)) = identity.read().as_ref() { p { class: "notice notice--error", role: "alert", "Data identitas belum dapat dimuat." } }
+                            if let Some(Ok(data)) = identity.read().as_ref() {
+                                div { class: "consumer-identity-grid",
+                                    ConsumerIdentityCard { record: data.master.clone(), history: false }
+                                    for version in data.versions.iter() {
+                                        ConsumerIdentityVersionCard { record: version.clone() }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if import_open() {
+                    div { class: "consumer-identity-overlay", role: "presentation", onclick: move |_| import_open.set(false),
+                        section { class: "consumer-identity-modal consumer-import-modal", role: "dialog", "aria-modal": "true", "aria-label": "Import data konsumen", onclick: move |event| event.stop_propagation(),
+                            header { class: "content-header",
+                                div { h2 { "Import / Download Excel" } p { class: "content-copy", "Gunakan empat kolom sesuai template. Setiap baris berisi satu transaksi untuk satu paket." } }
+                                button { class: "nav-link", r#type: "button", onclick: move |_| import_open.set(false), "Tutup" }
+                            }
+                            a { class: "nav-link", href: "/actions/download_import_sales_template.php", "Download template XLSX" }
+                            form { id: "consumer-import-form", method: "post", enctype: "multipart/form-data", onsubmit: move |event| {
+                                event.prevent_default();
+                                let csrf = csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default();
+                                let selected = selected_import_medic.read().clone();
+                                if selected.is_none() || csrf.is_empty() { return; }
+                                import_busy.set(true);
+                                import_result.set(None);
+                                spawn(async move {
+                                    use wasm_bindgen::JsCast;
+                                    let result = async {
+                                        let form = web_sys::window()
+                                            .and_then(|window| window.document())
+                                            .and_then(|document| document.get_element_by_id("consumer-import-form"))
+                                            .ok_or_else(|| "Form import tidak tersedia.".to_owned())?
+                                            .dyn_into::<web_sys::HtmlFormElement>()
+                                            .map_err(|_| "Form import tidak valid.".to_owned())?;
+                                        let form_data = web_sys::FormData::new_with_form(&form)
+                                            .map_err(|_| "Data file tidak dapat dibaca.".to_owned())?;
+                                        let request = Request::post("/actions/import_sales_excel.php")
+                                            .header("X-CSRF-TOKEN", &csrf)
+                                            .body(form_data)
+                                            .map_err(|_| "Permintaan import tidak valid.".to_owned())?;
+                                        request.send().await
+                                            .map_err(|_| "Import gagal terhubung ke server.".to_owned())?
+                                            .json::<ConsumerImportResult>().await
+                                            .map_err(|_| "Server mengembalikan hasil import yang tidak valid.".to_owned())
+                                    }.await;
+                                    import_result.set(Some(result));
+                                    import_busy.set(false);
+                                });
+                            },
+                                label { class: "field", "Nama medis yang menginput"
+                                    input { r#type: "search", value: "{import_medic_query}", placeholder: "Ketik minimal dua karakter", autocomplete: "off", oninput: move |event| {
+                                        import_medic_query.set(event.value());
+                                        import_medics.set(None);
+                                        selected_import_medic.set(None);
+                                    } }
+                                }
+                                Button { button_type: "button", variant: ButtonVariant::Outline, disabled: import_medic_query.read().trim().chars().count() < 2, onclick: move |_| {
+                                    let query = import_medic_query.read().trim().to_owned();
+                                    spawn(async move {
+                                        let path = format!("/actions/search_medic.php?q={}", encode_query_component(&query));
+                                        let result = async {
+                                            let response = Request::get(&path).send().await.map_err(|_| "Pencarian medis tidak tersedia.".to_owned())?;
+                                            if !response.ok() { return Err("Pencarian medis tidak tersedia.".to_owned()); }
+                                            let payload = response.json::<MedicSearchResponse>().await.map_err(|_| "Respons pencarian medis tidak valid.".to_owned())?;
+                                            Ok(payload.medics)
+                                        }.await;
+                                        if import_medic_query.read().trim() == query { import_medics.set(Some(result)); }
+                                    });
+                                }, "Cari medis" }
+                                if !import_search_rows.is_empty() {
+                                    div { class: "pharmacy-manual-medic-results", role: "listbox", aria_label: "Hasil pencarian medis import",
+                                        for medic in import_search_rows.clone() {
+                                            button { class: "pharmacy-manual-medic-option", r#type: "button", key: "import-{medic.id}", onclick: move |_| {
+                                                selected_import_medic.set(Some(medic.clone()));
+                                                import_medic_query.set(medic.full_name.clone().unwrap_or_default());
+                                                import_medics.set(None);
+                                            },
+                                                strong { "{medic.full_name.as_deref().unwrap_or_default()}" }
+                                                span { "{medic.position.as_deref().unwrap_or_default()}" }
+                                            }
+                                        }
+                                    }
+                                }
+                                if import_search_failed { p { class: "notice notice--error", role: "alert", "Pencarian medis gagal." } }
+                                if let Some(medic) = selected_import_medic.read().as_ref() {
+                                    input { name: "medic_name", r#type: "hidden", value: "{medic.full_name.as_deref().unwrap_or_default()}" }
+                                    input { name: "medic_position", r#type: "hidden", value: "{medic.position.as_deref().unwrap_or_default()}" }
+                                    p { class: "content-copy", role: "status", "Medis dipilih: {medic.full_name.as_deref().unwrap_or_default()}" }
+                                }
+                                label { class: "field", "File Excel (.xlsx / .xls)"
+                                    input { name: "excel_file", r#type: "file", accept: ".xlsx,.xls", required: true }
+                                }
+                                if let Some(Err(_)) = import_result.read().as_ref() { p { class: "notice notice--error", role: "alert", "Import gagal diproses. Periksa format file dan coba lagi." } }
+                                if let Some(Ok(result)) = import_result.read().as_ref() {
+                                    p { class: if result.success { "notice notice--success" } else { "notice notice--error" }, role: "status", "{result.message}" }
+                                    if !result.row_errors.is_empty() {
+                                        ul { class: "consumer-import-errors",
+                                            for row_error in result.row_errors.iter() { li { "{row_error}" } }
+                                        }
+                                    }
+                                    if result.imported > 0 {
+                                        Button { button_type: "button", onclick: move |_| {
+                                            let _ = web_sys::window().and_then(|window| window.location().reload().ok());
+                                        }, "Muat ulang daftar transaksi" }
+                                    }
+                                }
+                                Button { button_type: "submit", variant: ButtonVariant::Default, disabled: import_busy() || selected_import_medic.read().is_none(), "{import_button_label(import_busy())}" }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn ConsumerIdentityCard(record: ConsumerIdentityRecord, history: bool) -> Element {
+    rsx! {
+        article { class: "consumer-identity-card",
+            h3 { if history { "Riwayat Perubahan" } else { "Data Aktif" } }
+            if let Some(image) = record.image_path.as_deref() {
+                img { class: "consumer-identity-photo", src: "{image}", alt: "Dokumen identitas konsumen" }
+            } else {
+                p { class: "notice", "Tidak ada foto identitas." }
+            }
+            p { strong { "Nama: " } "{record.first_name} {record.last_name}" }
+            p { strong { "NIK: " } "{record.citizen_id}" }
+            p { strong { "Lahir: " } "{dash_if_empty(record.dob.as_deref())}" }
+            p { strong { "Kelamin: " } "{dash_if_empty(record.sex.as_deref())}" }
+            p { strong { "Negara: " } "{dash_if_empty(record.nationality.as_deref())}" }
+        }
+    }
+}
+
+#[component]
+fn ConsumerIdentityVersionCard(record: ConsumerIdentityVersion) -> Element {
+    rsx! {
+        article { class: "consumer-identity-card",
+            h3 { "Riwayat • {record.created_at}" }
+            if let Some(image) = record.image_path.as_deref() {
+                img { class: "consumer-identity-photo", src: "{image}", alt: "Dokumen identitas historis" }
+            } else {
+                p { class: "notice", "Tidak ada foto identitas." }
+            }
+            p { strong { "Nama: " } "{record.first_name} {record.last_name}" }
+            p { strong { "NIK: " } "{record.citizen_id}" }
+            p { strong { "Alasan: " } "{dash_if_empty(record.change_reason.as_deref())}" }
+        }
+    }
 }
 
 #[component]
@@ -401,6 +861,7 @@ fn DashboardPage() -> Element {
                         nav { class: "dashboard-nav", "aria-label": "Farmasi",
                             h2 { "Farmasi" }
                             a { class: "nav-link", href: "/pharmacy/recap", "Rekap Farmasi" }
+                            a { class: "nav-link", href: "/consumers", "Data Konsumen" }
                         }
                     }
                     nav { class: "dashboard-nav", "aria-label": "Sumber daya manusia",
@@ -1970,11 +2431,7 @@ fn encode_query_component(value: &str) -> String {
 }
 
 #[component]
-fn ManualPharmacySalesEntry(
-    packages: Vec<PharmacyPackage>,
-    csrf_token: String,
-    tx_token: String,
-) -> Element {
+fn ManualPharmacySalesEntry(packages: Vec<PharmacyPackage>, csrf_token: String, tx_token: String) -> Element {
     let mut date = use_signal(String::new);
     let mut consumer_id = use_signal(String::new);
     let mut medic_query = use_signal(String::new);
@@ -1989,24 +2446,52 @@ fn ManualPharmacySalesEntry(
     let mut busy = use_signal(|| false);
     let mut notice = use_signal(|| None::<(bool, String)>);
 
-    let combo_packages = packages.iter().filter(|package| {
-        let mut parts = package.name.split_whitespace();
-        parts.next().is_some_and(|word| word.eq_ignore_ascii_case("paket"))
-            && parts.next().is_some_and(|word| word.chars().all(|ch| ch.is_ascii_alphabetic()))
-    }).cloned().collect::<Vec<_>>();
-    let bandage_packages = packages.iter().filter(|package| package.bandage_qty > 0 && package.ifaks_qty == 0 && package.painkiller_qty == 0).cloned().collect::<Vec<_>>();
-    let ifaks_packages = packages.iter().filter(|package| package.ifaks_qty > 0 && package.bandage_qty == 0 && package.painkiller_qty == 0).cloned().collect::<Vec<_>>();
-    let painkiller_packages = packages.iter().filter(|package| package.painkiller_qty > 0 && package.bandage_qty == 0 && package.ifaks_qty == 0).cloned().collect::<Vec<_>>();
+    let combo_packages = packages
+        .iter()
+        .filter(|package| {
+            let mut parts = package.name.split_whitespace();
+            parts.next().is_some_and(|word| word.eq_ignore_ascii_case("paket"))
+                && parts
+                    .next()
+                    .is_some_and(|word| word.chars().all(|ch| ch.is_ascii_alphabetic()))
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    let bandage_packages = packages
+        .iter()
+        .filter(|package| package.bandage_qty > 0 && package.ifaks_qty == 0 && package.painkiller_qty == 0)
+        .cloned()
+        .collect::<Vec<_>>();
+    let ifaks_packages = packages
+        .iter()
+        .filter(|package| package.ifaks_qty > 0 && package.bandage_qty == 0 && package.painkiller_qty == 0)
+        .cloned()
+        .collect::<Vec<_>>();
+    let painkiller_packages = packages
+        .iter()
+        .filter(|package| package.painkiller_qty > 0 && package.bandage_qty == 0 && package.ifaks_qty == 0)
+        .cloned()
+        .collect::<Vec<_>>();
 
-    let search_rows = medics.read().as_ref().and_then(|result| result.as_ref().ok()).cloned().unwrap_or_default();
+    let search_rows = medics
+        .read()
+        .as_ref()
+        .and_then(|result| result.as_ref().ok())
+        .cloned()
+        .unwrap_or_default();
     let error_message = medics.read().as_ref().and_then(|result| result.as_ref().err()).cloned();
     let no_medic_results = matches!(medics.read().as_ref(), Some(Ok(rows)) if rows.is_empty());
     let selected_ids = if custom_package() {
-        [bandage_package(), ifaks_package(), painkiller_package()].into_iter().flatten().collect::<Vec<_>>()
+        [bandage_package(), ifaks_package(), painkiller_package()]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
     } else {
         standard_package().into_iter().collect::<Vec<_>>()
     };
-    let selected_medic_name = selected_medic().and_then(|medic| medic.full_name.clone()).unwrap_or_default();
+    let selected_medic_name = selected_medic()
+        .and_then(|medic| medic.full_name.clone())
+        .unwrap_or_default();
 
     rsx! {
         section { class: "pharmacy-sales-entry",
