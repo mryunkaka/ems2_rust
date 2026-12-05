@@ -288,3 +288,7 @@ Added authenticated Dioxus page `/hr/user-availability` with the legacy page URL
 This slice is not full training parity. Group generation/management screens, preferred mentor selection, the AI-generated group identity step, and complete group administration are not ported. The Dioxus page has not had visual browser QA. Keep the training feature marked `partial` until those workflows and browser acceptance are complete.
 
 Release verification: `cargo build --locked --offline --release` completed successfully for the full application after the availability changes. This is a build check only; it does not satisfy browser QA or the remaining training group workflows.
+
+## Browser smoke check — public login and guest refresh guards
+
+On 2026-12-05, headless Chromium rendered `/login` at a 390×844 viewport and confirmed the Dioxus login form and registration link were present after client boot. A loopback Rust server used `APP_ENV=testing`, memory cache/session, and a placeholder database URL restricted to `127.0.0.1`; no authenticated flow or database-backed page was opened. Direct requests to `/hr/user-availability`, `/dashboard/user_availability.php`, and `/dioxus/dioxus` returned the expected guest redirect to `/login`. Screenshot: [`evidence/qa-login-mobile.png`](evidence/qa-login-mobile.png). This verifies public shell rendering and guest refresh guards only; authenticated availability/training visual QA and input/action testing remain pending. Interactive cloud desktop control was unavailable in this session.
