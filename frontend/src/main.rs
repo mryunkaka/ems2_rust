@@ -7,6 +7,15 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+#[cfg(target_arch = "wasm32")]
+fn main() {
+    dioxus_web::launch::launch_cfg(
+        App,
+        dioxus_web::Config::new().history(std::rc::Rc::new(dioxus_web::WebHistory::new(Some(String::new()), true))),
+    );
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn main() {
     launch(App);
 }
@@ -60,6 +69,7 @@ fn App() -> Element {
 
     match pathname.as_str() {
         "/dashboard" | "/dashboard/index.php" => rsx! { DashboardPage {} },
+        "/inbox" => rsx! { InboxPage {} },
         "/pharmacy/recap" | "/dashboard/rekap_farmasi.php" => rsx! { PharmacyRecapPage {} },
         "/consumers" | "/dashboard/konsumen.php" => rsx! { ConsumerSalesPage {} },
         "/medical-center/attendance" | "/dashboard/laporan_absensi.php" => rsx! { AttendanceReportPage {} },
@@ -83,6 +93,87 @@ async fn load_json<T: DeserializeOwned>(path: &'static str) -> Result<T, String>
         .json::<T>()
         .await
         .map_err(|_| "Data belum dapat dimuat.".to_owned())
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct InboxData {
+    unread: i64,
+    items: Vec<InboxItem>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct InboxItem {
+    item_id: i64,
+    source_type: String,
+    title: String,
+    message: String,
+    is_read: i64,
+    created_at_label: String,
+    delete_label: String,
+    badge: String,
+}
+
+#[derive(Deserialize)]
+struct InboxActionResult {
+    success: bool,
+    message: Option<String>,
+}
+
+async fn load_inbox() -> Result<InboxData, String> {
+    let response = Request::get("/actions/get_inbox.php")
+        .send()
+        .await
+        .map_err(|_| "Kotak masuk belum dapat dimuat.".to_owned())?;
+    if !response.ok() {
+        return Err("Kotak masuk belum dapat dimuat.".to_owned());
+    }
+    response
+        .json::<InboxData>()
+        .await
+        .map_err(|_| "Data kotak masuk tidak valid.".to_owned())
+}
+
+async fn send_inbox_action(
+    path: &'static str,
+    csrf: &str,
+    item: Option<&InboxItem>,
+    bulk_action: Option<&str>,
+) -> Result<(), String> {
+    let form = web_sys::FormData::new().map_err(|_| "Permintaan inbox tidak valid.".to_owned())?;
+    form.append_with_str("_token", csrf)
+        .map_err(|_| "Permintaan inbox tidak valid.".to_owned())?;
+    if let Some(item) = item {
+        form.append_with_str("item_id", &item.item_id.to_string())
+            .map_err(|_| "Permintaan inbox tidak valid.".to_owned())?;
+        form.append_with_str("source_type", &item.source_type)
+            .map_err(|_| "Permintaan inbox tidak valid.".to_owned())?;
+    }
+    if let Some(action) = bulk_action {
+        form.append_with_str("bulk_action", action)
+            .map_err(|_| "Permintaan inbox tidak valid.".to_owned())?;
+    }
+    let request = Request::post(path)
+        .header("X-CSRF-TOKEN", csrf)
+        .body(form)
+        .map_err(|_| "Permintaan inbox tidak valid.".to_owned())?;
+    let response = request
+        .send()
+        .await
+        .map_err(|_| "Aksi inbox gagal terhubung ke server.".to_owned())?;
+    if !response.ok() {
+        return Err("Aksi inbox belum berhasil.".to_owned());
+    }
+    let result = response
+        .json::<InboxActionResult>()
+        .await
+        .map_err(|_| "Respons aksi inbox tidak valid.".to_owned())?;
+    if result.success {
+        Ok(())
+    } else {
+        Err(result
+            .message
+            .unwrap_or_else(|| "Aksi inbox belum berhasil.".to_owned()))
+    }
 }
 
 fn current_search() -> String {
@@ -838,6 +929,202 @@ struct CutiInfo {
 }
 
 #[component]
+fn InboxPage() -> Element {
+    let mut reload = use_signal(|| 0_u64);
+    let inbox = use_resource(move || {
+        let _generation = reload();
+        load_inbox()
+    });
+    let csrf_token = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
+    let mut selected = use_signal(|| None::<InboxItem>);
+    let mut action_error = use_signal(|| None::<String>);
+    let mut busy = use_signal(|| false);
+    let csrf = csrf_token
+        .read()
+        .as_ref()
+        .and_then(|token| token.as_ref().ok())
+        .cloned()
+        .unwrap_or_default();
+    let csrf = std::sync::Arc::new(csrf);
+    let csrf_mark_all = std::sync::Arc::clone(&csrf);
+    let csrf_delete_all = std::sync::Arc::clone(&csrf);
+    let selected_item = selected.read().clone();
+
+    rsx! {
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page",
+            section { class: "content-card inbox-page",
+                header { class: "content-header",
+                    div {
+                        p { class: "login-eyebrow", "EMS2 • NOTIFIKASI" }
+                        h1 { "Kotak Masuk" }
+                        p { class: "content-copy", "Notifikasi akun, surat masuk, dan notulen yang terlihat untuk divisi Anda." }
+                    }
+                    nav { class: "inbox-page-actions", "aria-label": "Aksi kotak masuk",
+                        a { class: "nav-link", href: "/dashboard", "Dashboard" }
+                        Button { button_type: "button", variant: ButtonVariant::Outline, disabled: busy(), onclick: move |_| reload.set(reload() + 1), "Muat ulang" }
+                    }
+                }
+                if let Some(error) = action_error.read().as_ref() {
+                    p { class: "notice notice--error", role: "alert", "{error}" }
+                }
+                if let Some(Ok(data)) = inbox.read().as_ref() {
+                    div { class: "inbox-summary",
+                        strong { "Belum dibaca: {data.unread}" }
+                        div { class: "inbox-page-actions",
+                            Button { button_type: "button", variant: ButtonVariant::Outline, disabled: busy() || data.unread == 0, onclick: move |_| {
+                                busy.set(true);
+                                action_error.set(None);
+                                let csrf = std::sync::Arc::clone(&csrf_mark_all);
+                                spawn(async move {
+                                    match send_inbox_action("/actions/read_inbox.php", &csrf, None, Some("mark_all")).await {
+                                        Ok(()) => reload.set(reload() + 1),
+                                        Err(error) => action_error.set(Some(error)),
+                                    }
+                                    busy.set(false);
+                                });
+                            }, "Baca semua" }
+                            Button { button_type: "button", variant: ButtonVariant::Destructive, disabled: busy() || data.items.is_empty(), onclick: move |_| {
+                                let confirmed = web_sys::window().is_some_and(|window| window.confirm_with_message("Yakin ingin menyembunyikan atau menghapus semua inbox?").unwrap_or(false));
+                                if !confirmed { return; }
+                                busy.set(true);
+                                action_error.set(None);
+                                let csrf = std::sync::Arc::clone(&csrf_delete_all);
+                                spawn(async move {
+                                    match send_inbox_action("/actions/delete_inbox.php", &csrf, None, Some("delete_all")).await {
+                                        Ok(()) => {
+                                            selected.set(None);
+                                            reload.set(reload() + 1);
+                                        },
+                                        Err(error) => action_error.set(Some(error)),
+                                    }
+                                    busy.set(false);
+                                });
+                            }, "Hapus semua" }
+                        }
+                    }
+                    if data.items.is_empty() {
+                        p { class: "notice", "Kotak masuk Anda kosong." }
+                    } else {
+                        div { class: "inbox-list",
+                            for item in data.items.iter() {
+                                {
+                                    let item = item.clone();
+                                    let item_for_open = item.clone();
+                                    let csrf_open_item = std::sync::Arc::clone(&csrf);
+                                    rsx! {
+                                        button { class: if item.is_read == 0 { "inbox-item inbox-item--unread" } else { "inbox-item" }, r#type: "button", onclick: move |_| {
+                                            selected.set(Some(item_for_open.clone()));
+                                            if item_for_open.is_read == 0 {
+                                                busy.set(true);
+                                                action_error.set(None);
+                                                let csrf = std::sync::Arc::clone(&csrf_open_item);
+                                                let current = item_for_open.clone();
+                                                spawn(async move {
+                                                    match send_inbox_action("/actions/read_inbox.php", &csrf, Some(&current), None).await {
+                                                        Ok(()) => reload.set(reload() + 1),
+                                                        Err(error) => action_error.set(Some(error)),
+                                                    }
+                                                    busy.set(false);
+                                                });
+                                            }
+                                        },
+                                            span { class: "inbox-item-heading",
+                                                strong { "{item.title}" }
+                                                span { class: "inbox-badge", "{item.badge}" }
+                                            }
+                                            span { class: "inbox-item-meta", "{item.created_at_label}" }
+                                            if item.source_type == "user_inbox" {
+                                                span { class: "inbox-item-message", "{item.message}" }
+                                            } else {
+                                                span { class: "inbox-item-message", "Buka untuk melihat rincian dan lampiran" }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if inbox.read().is_none() {
+                    p { "Memuat kotak masuk…" }
+                }
+                if let Some(Err(_)) = inbox.read().as_ref() {
+                    p { class: "notice notice--error", role: "alert", "Kotak masuk belum dapat dimuat." }
+                }
+                if let Some(item) = selected_item {
+                    InboxDetailModal {
+                        item,
+                        csrf: std::sync::Arc::clone(&csrf),
+                        selected,
+                        action_error,
+                        busy,
+                        reload,
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn InboxDetailModal(
+    item: InboxItem,
+    csrf: std::sync::Arc<String>,
+    mut selected: Signal<Option<InboxItem>>,
+    mut action_error: Signal<Option<String>>,
+    mut busy: Signal<bool>,
+    mut reload: Signal<u64>,
+) -> Element {
+    let item_for_delete = item.clone();
+    rsx! {
+        div { class: "consumer-identity-overlay", role: "presentation", onclick: move |_| selected.set(None),
+            section { class: "consumer-identity-modal inbox-modal", role: "dialog", "aria-modal": "true", "aria-label": "Detail notifikasi", onclick: move |event| event.stop_propagation(),
+                header { class: "content-header",
+                    div {
+                        h2 { "{item.title}" }
+                        p { class: "content-copy", "{item.badge} • {item.created_at_label}" }
+                    }
+                    button { class: "nav-link", r#type: "button", onclick: move |_| selected.set(None), "Tutup" }
+                }
+                if item.source_type == "user_inbox" {
+                    p { class: "inbox-personal-message", "{item.message}" }
+                } else {
+                    // Shared message markup is generated by Rust from escaped database fields.
+                    div { class: "inbox-shared-message", dangerous_inner_html: "{item.message}" }
+                }
+                footer { class: "inbox-page-actions",
+                    Button { button_type: "button", variant: ButtonVariant::Destructive, disabled: busy(), onclick: move |_| {
+                        busy.set(true);
+                        action_error.set(None);
+                        let csrf = std::sync::Arc::clone(&csrf);
+                        let current = item_for_delete.clone();
+                        spawn(async move {
+                            match send_inbox_action("/actions/delete_inbox.php", &csrf, Some(&current), None).await {
+                                Ok(()) => {
+                                    selected.set(None);
+                                    reload.set(reload() + 1);
+                                },
+                                Err(error) => action_error.set(Some(error)),
+                            }
+                            busy.set(false);
+                        });
+                    }, "{item.delete_label}" }
+                }
+            }
+        }
+    }
+}
+
+#[component]
 fn DashboardPage() -> Element {
     let data = use_resource(|| load_json::<DashboardData>("/api/ui/dashboard"));
     let csrf_token = use_resource(|| async {
@@ -911,6 +1198,7 @@ fn DashboardPage() -> Element {
                     nav { class: "dashboard-nav", "aria-label": "Akun",
                         h2 { "Akun" }
                         a { class: "nav-link", href: "/account/documents", "Dokumen akun" }
+                        a { class: "nav-link", href: "/inbox", "Kotak masuk" }
                     }
                 }
             }

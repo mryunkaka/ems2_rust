@@ -332,12 +332,14 @@ async fn inbox_deletion_is_user_scoped_and_bulk_hides_only_visible_division_item
         .insert()
         .await?;
 
-    let listing = app
-        .get("/actions/get_inbox.php")
-        .acting_as(&user(42, "Medical"))
-        .await
-        .assert_ok()
-        .json();
+    let listing_response = app.get("/actions/get_inbox.php").acting_as(&user(42, "Medical")).await;
+    assert!(
+        listing_response
+            .header("cache-control")
+            .unwrap_or_default()
+            .contains("no-store")
+    );
+    let listing = listing_response.assert_ok().json();
     assert_eq!(listing["unread"], 4);
     assert_eq!(listing["items"].as_array().unwrap().len(), 8);
     let listed_ids: Vec<i64> = listing["items"]

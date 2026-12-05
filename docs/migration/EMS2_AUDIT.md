@@ -5,7 +5,7 @@
 Source: `/mnt/data/projects/workspace/ems2`
 
 Target: this repository, Laravel for Rust `0.2.0` (Cargo.lock pins resolved dependencies).
-Source entrypoint inventory: 356 PHP files in the application tree, excluding vendor, node_modules, storage, logs, and upload data. The source uses PHP file-based entrypoints rather than a Laravel `routes/` and `app/` tree. Target has partial implementations for authentication/session basics, the Programmer Roxwood invariant, the Medical Center monitor and pull flow, and selected framework support. Most of the 356 inventoried source files remain pending or partial; the target is not feature-complete or production-ready.
+Source entrypoint inventory: 356 PHP files in the application tree, excluding vendor, node_modules, storage, logs, and upload data. The source uses PHP file-based entrypoints rather than a Laravel `routes/` and `app/` tree. Target has partial implementations for authentication/session basics, the Programmer Roxwood invariant, the Medical Center monitor and pull flow, and selected framework support. A current classification of the 356 feature-matrix rows has 288 pending, 35 partial, 29 implemented, 2 synthetic behavior verified, and 2 partial audit; the target is not feature-complete or production-ready.
 
 ## Feature inventory and parity status
 
@@ -33,7 +33,7 @@ The source also contains requirements and operational docs under `docs/`, includ
 
 ## Rust-only target source scan
 
-On 2026-12-04, the tracked target tree contained no `.php` files, `composer.json`, or `composer.lock`; no TypeScript/TSX source; no handwritten JavaScript source; and no tracked SQL dump or backup. The generated JavaScript under `public/dioxus/assets/` is Dioxus WebAssembly glue emitted by the Rust frontend build. `.env.example` is the only tracked environment template; `.env` is not tracked. These repository checks do not change the separate deployment finding: the production domain still serves the legacy PHP application, and a PHP/Composer/dependency secret scan remains a release gate.
+On 2026-12-05, a tracked-file scan found no `.php`, TypeScript/TSX, handwritten JavaScript/WGSL files, Composer manifests, npm manifests, SQL dump, or backup. The generated JavaScript under `public/dioxus/assets/` is Dioxus WebAssembly glue emitted by the Rust frontend build and `public/dioxus/` is ignored by Git. A narrow tracked-file pattern scan found no private-key or common cloud/API-token signatures; this is not a substitute for a full secret scanner. `.env.example` is the only tracked environment template; `.env` is not tracked. The public production domain has not been independently reverified in this audit run, and no production changes were made.
 
 ## Authorization invariant
 
@@ -269,5 +269,9 @@ The legacy `actions/get_activities.php` source is now mapped to authenticated Ru
 
 
 Release verification for this slice: `cargo build --locked --offline --release` passed. The new release binary started with synthetic testing configuration on loopback port 18085; unauthenticated pharmacy and activity-feed routes both redirected to `/login`, and `/dioxus/index.html` returned HTTP 200. The server was stopped after the smoke check. This does not verify authenticated DB-backed activity queries or visual rendering.
+
+## Rust inbox page
+
+The inbox API and secure attachment authorization existed in Rust, but the Dioxus frontend had no inbox route even though the legacy global header exposed the notification list and actions. Added authenticated `/inbox`, a dashboard link, list and detail views, unread badges, read-all, per-item delete, delete-all confirmation, and manual refresh using Rust code with CSRF-protected requests. Personal notification messages render as text. Shared letter/minutes markup is assembled by Rust after escaping database fields; attachment links continue through the authorized `/ajax/secure_file.php` handler. The inbox JSON response now uses private no-store headers. Browser QA on 2026-12-05 used a synthetic user and loopback MySQL fixture: clean `/login` and `/inbox` URLs remained unchanged after Dioxus boot, two notices rendered at a 390×844 mobile viewport, the detail modal opened, and deleting one item left one visible. Captures are local at `target/inbox-page-mobile.png` and `target/inbox-detail-mobile.png`. Guest route tests and the isolated MySQL inbox integration test pass. Notification polling and broader navigation parity remain pending.
 
 Headless Chromium rendered and visually checked the Rust login page at desktop viewport. The capture is a generated local artifact at `target/activity-feed-login-preview.png`; it confirms the compiled Dioxus bundle loads, but does not exercise the authenticated pharmacy recap/activity panel.

@@ -255,6 +255,13 @@ pub async fn dashboard(auth: Auth<User>, session: Session) -> laravel::Result<Re
     Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
 }
 
+pub async fn inbox_page(auth: Auth<User>, session: Session) -> laravel::Result<Response> {
+    if auth.user().await?.is_none() {
+        return Ok(Redirect::to("/login").into_response());
+    }
+    Ok(shell(session.get("error"), session.get("success"), session.get("status")).into_response())
+}
+
 pub async fn registration(session: Session) -> laravel::view::Html {
     shell(session.get("error"), session.get("success"), None)
 }

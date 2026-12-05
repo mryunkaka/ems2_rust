@@ -34,6 +34,9 @@ pub fn routes(route: &mut Router) {
         .get("/dashboard", frontend::dashboard)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route
+        .get("/inbox", frontend::inbox_page)
+        .middleware(crate::http::middleware::redirect_unauthenticated);
+    route
         .get("/pharmacy/recap", frontend::pharmacy_recap)
         .middleware(crate::http::middleware::redirect_unauthenticated);
     route

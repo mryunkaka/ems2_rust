@@ -80,9 +80,9 @@ struct InboxAttachmentRow {
     file_name: Option<String>,
 }
 
-pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<InboxListResponse>> {
+pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
     if user.id <= 0 {
-        return Ok(Json(InboxListResponse {
+        return Ok(private_inbox_json(InboxListResponse {
             unread: 0,
             items: Vec::new(),
         }));
@@ -214,7 +214,14 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     items.sort_by(|left, right| right.created_at.cmp(&left.created_at));
     items.truncate(30);
     let unread = items.iter().filter(|item| item.is_read == 0).count() as i64;
-    Ok(Json(InboxListResponse { unread, items }))
+    Ok(private_inbox_json(InboxListResponse { unread, items }))
+}
+
+fn private_inbox_json(body: InboxListResponse) -> Response {
+    Json(body)
+        .into_response()
+        .with_header("cache-control", "private, no-store, max-age=0, must-revalidate")
+        .with_header("pragma", "no-cache")
 }
 
 #[laravel::input]

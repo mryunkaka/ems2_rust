@@ -28,6 +28,11 @@ async fn dioxus_entry_paths_redirect_to_the_clean_rust_login_route(app: Applicat
 }
 
 #[laravel::test]
+async fn inbox_page_requires_an_authenticated_session(app: Application) {
+    app.get("/inbox").await.assert_redirect_contains("/login");
+}
+
+#[laravel::test]
 async fn guest_redirect_keeps_https_when_requested_through_a_trusted_local_proxy(app: Application) {
     app.get("/hr/leave-requests")
         .with_ip([127, 0, 0, 1])
