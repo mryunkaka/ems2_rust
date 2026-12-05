@@ -63,13 +63,17 @@ async fn birthday_notices_match_today_scope_and_self_celebrant_rule(app: Applica
     assert_eq!(payload["success"], true);
     assert!(payload["date_key"].as_str().is_some());
     let items = payload["items"].as_array().expect("items is a JSON array");
-    assert_eq!(items.len(), 1);
-    assert_eq!(items[0]["id"], 3);
-    assert_eq!(items[0]["name"], "Synthetic Celebrant");
-    assert_eq!(items[0]["position"], "Dokter Umum");
-    assert_eq!(items[0]["division"], "Medis");
-    assert!(items[0]["birthday_label"].as_str().is_some());
-    assert!(items[0]["zodiac"].as_str().is_some());
+    assert_eq!(items.len(), 2);
+    assert!(items.iter().all(|item| item["id"] != 4));
+    let celebrant = items
+        .iter()
+        .find(|item| item["id"] == 3)
+        .expect("active celebrant remains visible");
+    assert_eq!(celebrant["name"], "Synthetic Celebrant");
+    assert_eq!(celebrant["position"], "Dokter Umum");
+    assert_eq!(celebrant["division"], "Medis");
+    assert!(celebrant["birthday_label"].as_str().is_some());
+    assert!(celebrant["zodiac"].as_str().is_some());
 
     let celebrating = app
         .get("/actions/birthday_notices.php")

@@ -28,9 +28,11 @@ fn ai_queue_worker_test_app() -> Application {
 async fn provider_worker_processes_only_its_type_and_audits_unsafe_endpoint_failure(
     app: Application,
 ) -> laravel::Result<()> {
-    laravel::db::query!("DROP TABLE IF EXISTS system_ai_request_queue, system_ai_request_logs, system_ai_settings")
-        .update()
-        .await?;
+    laravel::db::query!(
+        "DROP TABLE IF EXISTS system_ai_request_queue, system_ai_request_logs, system_ai_settings, user_inbox, user_rh"
+    )
+    .update()
+    .await?;
     laravel::db::query!("CREATE TABLE system_ai_settings (id INT PRIMARY KEY, is_enabled TINYINT(1) NOT NULL, provider VARCHAR(50) NOT NULL, gemini_api_key TEXT NULL, gemini_base_url VARCHAR(255) NOT NULL, default_model VARCHAR(100) NOT NULL, custom_provider VARCHAR(100) NOT NULL, custom_api_key TEXT NULL, custom_base_url VARCHAR(255) NULL, custom_default_model VARCHAR(100) NULL, temperature DECIMAL(4,2) NOT NULL, top_p DECIMAL(4,2) NOT NULL, max_output_tokens INT NOT NULL, timeout_seconds INT NOT NULL, daily_request_limit INT NOT NULL, ai_max_concurrent_requests TINYINT UNSIGNED NOT NULL)")
         .update()
         .await?;
