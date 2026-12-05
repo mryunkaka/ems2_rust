@@ -232,3 +232,7 @@ The Rust detail endpoint `/api/ui/leave-request-detail` now implements the PHP a
 ## Clean login URL and tunnel smoke check
 
 Laravel Rust's auth middleware sends guests to the route registered by `#[laravel::auth::page(login)]`. That handler is registered at `/login`; the legacy auth route redirects there and preserves unit and active-device confirmation state. See the Dioxus artifact and refresh-path diagnosis above for HTTP results, the test-only MySQL override, and the preview limitation. No production account was used.
+
+## DPJP autocomplete endpoint
+
+`GET /ajax/search_dpjp.php` is ported to `src/http/handlers/search_dpjp.rs`. It requires an authenticated session, returns an empty array for queries shorter than two characters, searches active users in the six legacy position values by case-insensitive full-name substring, sorts by name, returns at most ten results, and maps the legacy position labels. The Rust endpoint applies a 60-request-per-minute throttle and has unit coverage for label mapping. Synthetic MySQL tests for active-user filtering, query matching, ordering, result limits, and authentication remain pending; the Dioxus forms that currently consume this autocomplete are also pending migration.
