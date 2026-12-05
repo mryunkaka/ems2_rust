@@ -1321,6 +1321,16 @@ body {
 .private-patient-notes { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .private-patient-history { display: grid; gap: 10px; margin: 0; padding-left: 20px; }
 .private-patient-history p { margin: 5px 0 0; white-space: pre-wrap; }
+.forensic-form { display: grid; gap: 10px; max-width: 820px; margin-bottom: 18px; }
+.forensic-form h2 { margin: 0 0 4px; }
+.forensic-suggestions { display: grid; gap: 4px; max-height: 220px; overflow: auto; padding: 8px; border: 1px solid #dbe4ed; border-radius: 12px; background: #fff; }
+.forensic-suggestions .nav-link { text-align: left; }
+.forensic-record { display: grid; gap: 8px; padding: 16px 0; border-bottom: 1px solid #e2e8f0; }
+.forensic-record__heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.forensic-record p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.forensic-record details { border-radius: 10px; padding: 10px 12px; background: #f8fafc; }
+.forensic-record details summary { cursor: pointer; font-weight: 650; }
+.forensic-record label { font-size: .85rem; font-weight: 650; }
 
 @media (max-width: 600px) {
     .inbox-summary { align-items: stretch; }

@@ -16,6 +16,7 @@ pub mod deployment_status;
 pub mod document_search;
 pub mod forensic_access;
 pub mod forensic_private_patients;
+pub mod forensic_visum;
 pub mod frontend;
 pub mod heartbeat;
 pub mod inbox;

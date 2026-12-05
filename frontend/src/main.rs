@@ -79,6 +79,7 @@ fn App() -> Element {
         "/forensic/private-patients" | "/dashboard/forensic_private_patients.php" => {
             rsx! { ForensicPrivatePatientsPage {} }
         }
+        "/forensic/visum" | "/dashboard/forensic_visum_results.php" => rsx! { ForensicVisumPage {} },
         "/inbox" => rsx! { InboxPage {} },
         "/hr/user-availability" | "/dashboard/user_availability.php" => rsx! { UserAvailabilityPage {} },
         "/dashboard/ai_queue_wait.php" => rsx! { AiQueueWaitPage {} },
@@ -1250,6 +1251,7 @@ struct DashboardData {
     can_view_ai_queue_monitor: bool,
     can_manage_forensic_access: bool,
     can_view_private_patients: bool,
+    can_view_forensic_visum: bool,
     cuti_info: Option<CutiInfo>,
 }
 
@@ -2267,6 +2269,12 @@ fn DashboardPage() -> Element {
                         nav { class: "dashboard-nav", "aria-label": "Data Forensic",
                             h2 { "Forensic" }
                             a { class: "nav-link", href: "/forensic/private-patients", "Data Pasien Private" }
+                        }
+                    }
+                    if data.can_view_forensic_visum {
+                        nav { class: "dashboard-nav", "aria-label": "Hasil Visum Forensic",
+                            h2 { "Forensic" }
+                            a { class: "nav-link", href: "/forensic/visum", "Hasil Visum" }
                         }
                     }
                     if data.can_view_pharmacy_recap {
@@ -5770,5 +5778,270 @@ fn MedicalCenterMonitorPage() -> Element {
                 }
             }
         },
+    }
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct VisumListResponse {
+    rows: Vec<VisumEntry>,
+    cases: Vec<VisumCaseOption>,
+    can_create: bool,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct VisumEntry {
+    id: i64,
+    visum_code: String,
+    private_patient_id: i64,
+    case_code: String,
+    patient_name: String,
+    case_type: String,
+    examination_date: String,
+    doctor_user_id: i64,
+    doctor_name: String,
+    requesting_party: String,
+    finding_summary: String,
+    conclusion_text: Option<String>,
+    recommendation_text: Option<String>,
+    status: String,
+    created_by: i64,
+    created_by_name: String,
+    created_at: String,
+    can_edit: bool,
+    can_delete: bool,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct VisumCaseOption {
+    id: i64,
+    case_code: String,
+    patient_name: String,
+    case_type: String,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+struct VisumDoctorOption {
+    id: i64,
+    full_name: Option<String>,
+    position: Option<String>,
+    division: Option<String>,
+}
+
+#[derive(Clone, Deserialize)]
+struct VisumActionResponse {
+    success: bool,
+    message: String,
+}
+
+async fn load_forensic_visum() -> Result<VisumListResponse, String> {
+    let response = Request::get("/api/ui/forensic-visum")
+        .send()
+        .await
+        .map_err(|_| "Daftar hasil visum gagal dimuat.".to_owned())?;
+    if !response.ok() {
+        return Err("Akses hasil visum ditolak atau data belum tersedia.".to_owned());
+    }
+    response
+        .json()
+        .await
+        .map_err(|_| "Respons hasil visum tidak valid.".to_owned())
+}
+
+async fn search_visum_doctors(query: String) -> Result<Vec<VisumDoctorOption>, String> {
+    let path = format!(
+        "/ajax/search_user_rh.php?q={}&scope=doctor",
+        encode_query_component(&query)
+    );
+    let response = Request::get(&path)
+        .send()
+        .await
+        .map_err(|_| "Pencarian dokter gagal.".to_owned())?;
+    if !response.ok() {
+        return Err("Pencarian dokter ditolak.".to_owned());
+    }
+    response
+        .json()
+        .await
+        .map_err(|_| "Respons pencarian dokter tidak valid.".to_owned())
+}
+
+async fn submit_visum(csrf: &str, body: serde_json::Value) -> Result<String, String> {
+    let request = Request::post("/api/ui/forensic-visum")
+        .header("X-CSRF-TOKEN", csrf)
+        .json(&body)
+        .map_err(|_| "Permintaan visum tidak valid.".to_owned())?;
+    let response = request
+        .send()
+        .await
+        .map_err(|_| "Koneksi perubahan visum gagal.".to_owned())?;
+    let ok = response.ok();
+    let result = response
+        .json::<VisumActionResponse>()
+        .await
+        .map_err(|_| "Respons perubahan visum tidak valid.".to_owned())?;
+    if !ok || !result.success {
+        return Err(result.message);
+    }
+    Ok(result.message)
+}
+
+#[component]
+fn ForensicVisumPage() -> Element {
+    let mut reload = use_signal(|| 0_u64);
+    let data = use_resource(move || {
+        let _generation = reload();
+        load_forensic_visum()
+    });
+    let csrf = use_resource(|| async {
+        Request::get("/auth/csrf-token")
+            .send()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())?
+            .text()
+            .await
+            .map_err(|_| "Token sesi tidak tersedia.".to_owned())
+    });
+    let csrf = csrf
+        .read()
+        .as_ref()
+        .and_then(|value| value.as_ref().ok())
+        .cloned()
+        .unwrap_or_default();
+    let mut doctor_query = use_signal(String::new);
+    let doctor_results = use_resource(move || {
+        let query = doctor_query.read().trim().to_owned();
+        async move {
+            if query.chars().count() < 2 {
+                Ok(Vec::new())
+            } else {
+                TimeoutFuture::new(250).await;
+                search_visum_doctors(query).await
+            }
+        }
+    });
+    let mut selected_doctor = use_signal(|| None::<VisumDoctorOption>);
+    let mut selected_case = use_signal(|| 0_i64);
+    let mut examination_date = use_signal(String::new);
+    let mut requesting_party = use_signal(String::new);
+    let mut finding_summary = use_signal(String::new);
+    let mut conclusion_text = use_signal(String::new);
+    let mut recommendation_text = use_signal(String::new);
+    let mut status = use_signal(|| "draft".to_owned());
+    let mut busy = use_signal(|| false);
+    let mut notice = use_signal(|| None::<(bool, String)>);
+    let csrf_create = csrf.clone();
+    let csrf_rows = csrf.clone();
+    rsx! {
+        document::Title { "Hasil Visum" }
+        document::Link { rel: "stylesheet", href: asset!("/assets/main.css") }
+        main { class: "content-page",
+            header { class: "content-header",
+                div { h1 { "Hasil Visum Forensic" } p { class: "content-copy", "Catat dan pantau hasil pemeriksaan yang terhubung ke kasus private." } }
+                a { class: "nav-link", href: "/dashboard", "Kembali ke dashboard" }
+            }
+            if let Some((success, message)) = notice() {
+                div { class: if success { "alert alert-success" } else { "alert alert-error" }, "{message}" }
+            }
+            match data.read().as_ref() {
+                Some(Ok(response)) => rsx! {
+                    if response.can_create {
+                        section { class: "content-card forensic-form",
+                            h2 { "Input Hasil Visum" }
+                            label { "Kasus forensic" }
+                            select { value: "{selected_case}", onchange: move |event| selected_case.set(event.value().parse().unwrap_or_default()),
+                                option { value: "0", "Pilih kasus" }
+                                for case in &response.cases { option { value: "{case.id}", "{case.case_code} — {case.patient_name} ({case.case_type})" } }
+                            }
+                            label { "Dokter pemeriksa" }
+                            input { value: "{doctor_query}", placeholder: "Cari nama dokter pemeriksa", autocomplete: "off", oninput: move |event| { doctor_query.set(event.value()); selected_doctor.set(None); } }
+                            if let Some(Ok(options)) = doctor_results.read().as_ref() {
+                                if !options.is_empty() {
+                                    div { class: "forensic-suggestions",
+                                        for doctor in options.iter().take(8) {
+                                            button { r#type: "button", class: "nav-link", onclick: { let doctor = doctor.clone(); move |_| { let name = doctor.full_name.clone().unwrap_or_default(); doctor_query.set(name); selected_doctor.set(Some(doctor.clone())); } },
+                                                "{doctor.full_name.as_deref().unwrap_or_default()} · {doctor.position.as_deref().unwrap_or_default()}"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            label { "Tanggal pemeriksaan" }
+                            input { r#type: "date", value: "{examination_date}", oninput: move |event| examination_date.set(event.value()) }
+                            label { "Pihak peminta" }
+                            input { value: "{requesting_party}", maxlength: "180", oninput: move |event| requesting_party.set(event.value()) }
+                            label { "Ringkasan temuan" }
+                            textarea { rows: "4", value: "{finding_summary}", oninput: move |event| finding_summary.set(event.value()) }
+                            label { "Kesimpulan" }
+                            textarea { rows: "3", value: "{conclusion_text}", oninput: move |event| conclusion_text.set(event.value()) }
+                            label { "Rekomendasi" }
+                            textarea { rows: "3", value: "{recommendation_text}", oninput: move |event| recommendation_text.set(event.value()) }
+                            label { "Status" }
+                            select { value: "{status}", onchange: move |event| status.set(event.value()),
+                                option { value: "draft", "Draft" } option { value: "issued", "Issued" } option { value: "revised", "Revised" } option { value: "archived", "Archived" }
+                            }
+                            Button { disabled: busy() || selected_case() <= 0 || selected_doctor().is_none() || csrf_create.is_empty(), variant: ButtonVariant::Default, onclick: move |_| {
+                                let csrf = csrf_create.clone();
+                                let body = serde_json::json!({ "action": "save_visum", "private_patient_id": selected_case(), "doctor_user_id": selected_doctor().map(|doctor| doctor.id), "examination_date": examination_date(), "requesting_party": requesting_party(), "finding_summary": finding_summary(), "conclusion_text": conclusion_text(), "recommendation_text": recommendation_text(), "status": status() });
+                                busy.set(true);
+                                spawn(async move {
+                                    match submit_visum(&csrf, body).await {
+                                        Ok(message) => { notice.set(Some((true, message))); examination_date.set(String::new()); requesting_party.set(String::new()); finding_summary.set(String::new()); conclusion_text.set(String::new()); recommendation_text.set(String::new()); selected_case.set(0); selected_doctor.set(None); doctor_query.set(String::new()); reload += 1; }
+                                        Err(message) => notice.set(Some((false, message))),
+                                    }
+                                    busy.set(false);
+                                });
+                            }, "Simpan Visum" }
+                        }
+                    }
+                    section { class: "content-card",
+                        h2 { "Daftar Hasil Visum" }
+                        if response.rows.is_empty() { p { class: "content-copy", "Belum ada hasil visum yang dapat ditampilkan." } }
+                        for row in &response.rows {
+                            article { class: "forensic-record",
+                                div { class: "forensic-record__heading", strong { "{row.visum_code}" } span { class: "badge", "{row.status}" } }
+                                p { "{row.case_code} · {row.patient_name} · {row.case_type}" }
+                                p { "Dokter: {row.doctor_name} · {row.examination_date} · Peminta: {row.requesting_party}" }
+                                details { summary { "Lihat temuan dan kesimpulan" }
+                                    p { "{row.finding_summary}" }
+                                    if let Some(conclusion) = &row.conclusion_text { p { "Kesimpulan: {conclusion}" } }
+                                    if let Some(recommendation) = &row.recommendation_text { p { "Rekomendasi: {recommendation}" } }
+                                }
+                                if row.can_edit {
+                                    label { "Status" }
+                                    select { value: "{row.status}", onchange: { let row = row.clone(); let csrf = csrf_rows.clone(); move |event| {
+                                        let value = event.value();
+                                        let csrf = csrf.clone();
+                                        spawn(async move {
+                                            match submit_visum(&csrf, serde_json::json!({"action":"update_visum_status", "visum_id":row.id, "status":value})).await {
+                                                Ok(message) => { notice.set(Some((true, message))); reload += 1; }
+                                                Err(message) => notice.set(Some((false, message))),
+                                            }
+                                        });
+                                    } },
+                                        option { value: "draft", "Draft" } option { value: "issued", "Issued" } option { value: "revised", "Revised" } option { value: "archived", "Archived" }
+                                    }
+                                }
+                                if row.can_delete {
+                                    Button { variant: ButtonVariant::Destructive, onclick: { let row = row.clone(); let csrf = csrf_rows.clone(); move |_| {
+                                        let confirmed = web_sys::window().is_some_and(|window| window.confirm_with_message("Hapus permanen hasil visum ini?").unwrap_or(false));
+                                        if confirmed {
+                                            let csrf = csrf.clone();
+                                            spawn(async move {
+                                                match submit_visum(&csrf, serde_json::json!({"action":"delete_visum", "visum_id":row.id})).await {
+                                                    Ok(message) => { notice.set(Some((true, message))); reload += 1; }
+                                                    Err(message) => notice.set(Some((false, message))),
+                                                }
+                                            });
+                                        }
+                                    } }, "Hapus" }
+                                }
+                            }
+                        }
+                    }
+                },
+                Some(Err(message)) => rsx! { p { class: "alert alert-error", "{message}" } },
+                None => rsx! { p { class: "content-copy", "Memuat hasil visum…" } },
+            }
+        }
     }
 }
