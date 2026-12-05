@@ -1,3 +1,4 @@
+use laravel::auth::Auth;
 use laravel::prelude::*;
 use serde::Serialize;
 
@@ -21,13 +22,19 @@ pub struct DpjpResult {
     position_label: String,
 }
 
-pub async fn search(
-    _user: Authenticated<User>,
-    Query(query): Query<DpjpSearchQuery>,
-) -> laravel::Result<Json<Vec<DpjpResult>>> {
+pub async fn search(auth: Auth<User>, Query(query): Query<DpjpSearchQuery>) -> laravel::Result<Response> {
+    if auth.user().await?.is_none() {
+        return Ok(Json(serde_json::json!({
+            "success": false,
+            "message": "Unauthorized",
+        }))
+        .into_response()
+        .with_status(401));
+    }
+
     let search = query.q.unwrap_or_default().trim().to_owned();
     if search.chars().count() < 2 {
-        return Ok(Json(Vec::new()));
+        return Ok(Json(Vec::<DpjpResult>::new()).into_response());
     }
 
     let pattern = format!("%{search}%");
@@ -44,8 +51,9 @@ pub async fn search(
                 position_label: position_label(&row.position).to_owned(),
                 position: row.position,
             })
-            .collect(),
-    ))
+            .collect::<Vec<_>>(),
+    )
+    .into_response())
 }
 
 fn position_label(position: &str) -> &str {

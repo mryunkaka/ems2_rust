@@ -127,8 +127,7 @@ pub fn routes(route: &mut Router) {
     route.get("/ajax/ai_queue_status.php", ai_queue_status::show);
     route
         .get("/ajax/search_dpjp.php", search_dpjp::search)
-        .middleware(Throttle::per_minute(60).bucket("dpjp-search"))
-        .middleware(crate::http::middleware::redirect_unauthenticated);
+        .middleware(Throttle::per_minute(60).bucket("dpjp-search"));
     route
         .get(
             "/ajax/get_cooperation_member_status.php",
