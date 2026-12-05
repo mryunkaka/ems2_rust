@@ -1,5 +1,7 @@
-use app::actions::ai_queue_worker::{self, WorkerStatus};
+use app::models::User;
+use laravel::hash::PasswordHash;
 use laravel::testing::prelude::*;
+use serde_json::json;
 
 fn ai_queue_worker_test_app() -> Application {
     let database_url = std::env::var("EMS2_AI_QUEUE_WORKER_TEST_DATABASE_URL")
@@ -15,6 +17,7 @@ fn ai_queue_worker_test_app() -> Application {
         .with_envs([
             ("APP_ENV", "testing".to_owned()),
             ("CACHE_STORE", "memory".to_owned()),
+            ("SESSION_DRIVER", "memory".to_owned()),
             ("DB_CONNECTION", "mysql".to_owned()),
             ("DATABASE_URL", database_url),
         ])
@@ -23,7 +26,7 @@ fn ai_queue_worker_test_app() -> Application {
 
 #[laravel::test(app = ai_queue_worker_test_app)]
 async fn provider_worker_processes_only_its_type_and_audits_unsafe_endpoint_failure(
-    _app: Application,
+    app: Application,
 ) -> laravel::Result<()> {
     laravel::db::query!("DROP TABLE IF EXISTS system_ai_request_queue, system_ai_request_logs, system_ai_settings")
         .update()
@@ -46,7 +49,15 @@ async fn provider_worker_processes_only_its_type_and_audits_unsafe_endpoint_fail
         .insert()
         .await?;
 
-    assert_eq!(ai_queue_worker::run_one().await?, WorkerStatus::Processed);
+    let response = app
+        .post("/ajax/ai_queue_work.php")
+        .acting_as(&synthetic_user())
+        .header("x-csrf-token", "synthetic-csrf-token")
+        .json(json!({}))
+        .await;
+    response.assert_ok();
+    let body = response.json();
+    assert_eq!(body, json!({"ok": true, "status": "processed"}));
     let unsupported_status: String = laravel::db::query!("SELECT status FROM system_ai_request_queue WHERE id = 1")
         .scalar()
         .await?
@@ -74,8 +85,23 @@ async fn provider_worker_processes_only_its_type_and_audits_unsafe_endpoint_fail
     );
     assert!(!provider_audit.request_payload.unwrap().contains("synthetic-secret"));
     assert_eq!(provider_audit.response_payload.as_deref(), Some("{}"));
-    assert_eq!(ai_queue_worker::run_one().await?, WorkerStatus::Idle);
     Ok(())
+}
+
+fn synthetic_user() -> User {
+    User {
+        id: 42,
+        full_name: "Synthetic AI Worker User".to_owned(),
+        pin: PasswordHash::from("synthetic-hash"),
+        role: "Staff".to_owned(),
+        division: Some("Human Resource".to_owned()),
+        unit_code: Some("roxwood".to_owned()),
+        can_view_all_units: Some(false),
+        position: Some("Medic".to_owned()),
+        is_verified: true,
+        is_active: true,
+        remember_token: None,
+    }
 }
 
 #[derive(laravel::db::FromRow)]

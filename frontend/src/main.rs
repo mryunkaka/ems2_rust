@@ -958,6 +958,12 @@ struct AiQueueWaitEntry {
     running_seconds: Option<i64>,
 }
 
+#[derive(Deserialize)]
+struct AiQueueWorkerResponse {
+    ok: bool,
+    status: Option<String>,
+}
+
 #[derive(Clone, Deserialize, PartialEq)]
 struct AiQueueMonitorData {
     available: bool,
@@ -1041,6 +1047,41 @@ async fn load_ai_queue_wait_status(job_id: i64) -> Result<AiQueueWaitStatus, Str
         .map_err(|_| "Respons status antrean tidak valid.".to_owned())
 }
 
+async fn load_ai_queue_worker_token() -> Result<String, String> {
+    let response = Request::get("/auth/csrf-token")
+        .send()
+        .await
+        .map_err(|_| "Token keamanan antrean belum dapat dimuat.".to_owned())?;
+    if !response.ok() {
+        return Err("Token keamanan antrean belum dapat dimuat.".to_owned());
+    }
+    response
+        .text()
+        .await
+        .map(|token| token.trim().to_owned())
+        .map_err(|_| "Token keamanan antrean belum dapat dimuat.".to_owned())
+}
+
+async fn trigger_ai_queue_worker(token: &str) -> Result<(), String> {
+    let response = Request::post("/ajax/ai_queue_work.php")
+        .header("X-CSRF-TOKEN", token)
+        .send()
+        .await
+        .map_err(|_| "Worker antrean belum dapat dijangkau.".to_owned())?;
+    if !response.ok() {
+        return Err("Worker antrean belum dapat memproses pekerjaan.".to_owned());
+    }
+    let response = response
+        .json::<AiQueueWorkerResponse>()
+        .await
+        .map_err(|_| "Respons worker antrean tidak valid.".to_owned())?;
+    if response.ok && matches!(response.status.as_deref(), Some("processed" | "idle")) {
+        Ok(())
+    } else {
+        Err("Worker antrean belum dapat memproses pekerjaan.".to_owned())
+    }
+}
+
 async fn load_ai_usage_queue_monitor() -> Result<AiQueueMonitorData, String> {
     let response = Request::get("/ajax/ai_usage_queue_status.php")
         .send()
@@ -1099,10 +1140,15 @@ fn AiQueueWaitPage() -> Element {
         .unwrap_or_default();
     let next_url = page_message("ems2-ai-queue-next").unwrap_or_default();
     let mut status = use_signal(|| None::<Result<AiQueueWaitStatus, String>>);
+    let mut worker_active = use_signal(|| false);
     let _polling = use_future(move || async move {
         let mut delay = 1_800;
+        let mut worker_token = None;
         loop {
             let result = load_ai_queue_wait_status(job_id).await;
+            let should_trigger_worker = result.as_ref().is_ok_and(|job| {
+                job.status == "queued" && job.active.is_empty()
+            });
             let terminal = result
                 .as_ref()
                 .is_ok_and(|value| matches!(value.status.as_str(), "completed" | "failed"))
@@ -1117,6 +1163,17 @@ fn AiQueueWaitPage() -> Element {
             status.set(Some(result));
             if terminal {
                 return;
+            }
+            if should_trigger_worker && worker_token.is_none() {
+                worker_token = load_ai_queue_worker_token().await.ok();
+            }
+            if should_trigger_worker && !worker_active() && let Some(token) = worker_token.clone() {
+                worker_active.set(true);
+                let mut worker_active = worker_active;
+                spawn(async move {
+                    let _ = trigger_ai_queue_worker(&token).await;
+                    worker_active.set(false);
+                });
             }
             TimeoutFuture::new(delay).await;
             delay = (delay as f64 * 1.35).round().min(8_000.0) as u32;
@@ -1138,6 +1195,9 @@ fn AiQueueWaitPage() -> Element {
                         match job.status.as_str() {
                             "queued" => rsx! {
                                 p { class: "ai-queue-state", role: "status", "Menunggu giliran di antrean…" }
+                                if job.worker_delayed {
+                                    p { class: "notice notice--warning", role: "status", "Worker belum mengambil pekerjaan. Halaman sedang mencoba mengaktifkan worker Rust; cron worker tetap menjadi cadangan." }
+                                }
                                 if let Some(position) = job.position {
                                     p { class: "content-copy", "Posisi antrean: {position}" }
                                 }

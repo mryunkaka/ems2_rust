@@ -3,7 +3,7 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_pin, account_profile, activity_feed, ai_queue_status, ai_queue_submit, ai_usage_monitoring,
+    account_pin, account_profile, activity_feed, ai_queue_status, ai_queue_submit, ai_queue_work, ai_usage_monitoring,
     attendance_report, auth, consumer_import, consumer_name_corrections, consumer_sales, cooperation_member_status,
     deployment_status, document_search, frontend, heartbeat, inbox, leave_requests, medical_center_pulls,
     pharmacy_manual_sales, pharmacy_quiz, pharmacy_sales, profile_documents, push_subscriptions, registration,
@@ -211,6 +211,10 @@ pub fn routes(route: &mut Router) {
     route
         .post("/ajax/ai_queue_submit.php", ai_queue_submit::store)
         .middleware(PreventRequestForgery::new());
+    route
+        .post("/ajax/ai_queue_work.php", ai_queue_work::store)
+        .middleware(PreventRequestForgery::new())
+        .middleware(Throttle::per_minute(30).bucket("ai-queue-browser-worker"));
     route.get("/actions/heartbeat.php", heartbeat::show);
     route
         .get("/actions/get_farmasi_deadline.php", frontend::farmasi_deadline)
