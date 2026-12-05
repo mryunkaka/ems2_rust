@@ -5,7 +5,7 @@
 Source: `/mnt/data/projects/workspace/ems2`
 
 Target: this repository, Laravel for Rust `0.2.0` (Cargo.lock pins resolved dependencies).
-Source entrypoint inventory: 356 PHP files in the application tree, excluding vendor, node_modules, storage, logs, and upload data. The source uses PHP file-based entrypoints rather than a Laravel `routes/` and `app/` tree. Target has partial implementations for authentication/session basics, the Programmer Roxwood invariant, the Medical Center monitor and pull flow, and selected framework support. Recounting the 356 feature-matrix status cells by their final status field on 2026-12-05 yields 265 pending, 56 partial, 33 implemented, and 2 synthetic behavior verified; the target is not feature-complete or production-ready.
+Source entrypoint inventory: 356 PHP files in the application tree, excluding vendor, node_modules, storage, logs, and upload data. The source uses PHP file-based entrypoints rather than a Laravel `routes/` and `app/` tree. Target has partial implementations for authentication/session basics, the Programmer Roxwood invariant, the Medical Center monitor and pull flow, and selected framework support. Recounting the 356 feature-matrix status cells by their final status field on 2026-12-05 yields 264 pending, 57 partial, 33 implemented, and 2 synthetic behavior verified; the target is not feature-complete or production-ready.
 
 ## Feature inventory and parity status
 
@@ -30,6 +30,14 @@ The complete filename-level inventory is in [`EMS2_FEATURE_MATRIX.tsv`](EMS2_FEA
 | `migrations/` | 2 | Legacy schema changes; compare against restored baseline before porting | Pending |
 
 The source also contains requirements and operational docs under `docs/`, including medical records, recruitment, integrations, AI queues, and shared-hosting deployment. These and each row in the matrix still need behavior-level review. Counts are based on `.php` source files only; this is not a feature-complete matrix.
+
+## Forensic private search slice (2026-12-05)
+
+`GET /ajax/search_private_medical_records.php` now has an authenticated Rust handler. Access matches the legacy effective-permission model: native Forensic access and Programmer Roxwood can search all `forensic_private` records; other users require `can_create`, with `created_by` ownership applied unless `can_view_all` is granted. Search accepts `q`, returns at most 10 newest matches for patient name, citizen ID, or record code, and sets private no-store headers. Permission denials are JSON 403; database failures return generic responses without logging PHI.
+
+The forward-only migration creates the forensic access-grant and record-log tables, adds missing grant columns and the resource audit index, and adds `medical_records.visum_letter_file_path` when `medical_records` exists. The migration ran successfully on isolated MySQL 8.0.46 databases with both an empty schema and a synthetic legacy-shaped schema. The resulting grant table matched all 31 audited columns; the audit table had 8 columns and its resource index; the legacy `medical_records` fixture gained `visum_letter_file_path`. The authenticated HTTP integration test passed against synthetic records and grants.
+
+This is one partial endpoint slice. Private-record create/read/edit/delete flows, grant administration, audit-log writes, Dioxus consumers, and browser QA remain pending. No production database or DNS was accessed.
 
 ## Rust-only target source scan
 

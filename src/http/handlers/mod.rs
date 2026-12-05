@@ -23,6 +23,7 @@ pub mod medical_service_preview;
 pub mod pharmacy_manual_sales;
 pub mod pharmacy_quiz;
 pub mod pharmacy_sales;
+pub mod private_medical_search;
 pub mod profile_documents;
 pub mod push_subscriptions;
 pub mod registration;

@@ -331,7 +331,7 @@ async fn medical_record_row_allowed(record: MedicalRecordFile, user: &User, divi
     }
 }
 
-fn native_forensic_access(user: &User, division: &str) -> bool {
+pub(crate) fn native_forensic_access(user: &User, division: &str) -> bool {
     let role = user
         .role
         .split_whitespace()
@@ -341,7 +341,7 @@ fn native_forensic_access(user: &User, division: &str) -> bool {
     matches!(division, "Executive" | "Secretary" | "Forensic")
         || matches!(role.as_str(), "director" | "vice director")
         || (division == "Forensic" && role == "head manager")
-        || (crate::authorization::is_programmer_roxwood(Some(&user.full_name)) && !division.is_empty())
+        || crate::authorization::is_programmer_roxwood(Some(&user.full_name))
 }
 
 async fn user_document_allowed(path: &str, user_id: i64, staff: bool) -> laravel::Result<bool> {
@@ -538,7 +538,7 @@ async fn disciplinary_attachment_allowed(
     Ok(permitted.is_some())
 }
 
-fn normalize_division(value: &str) -> String {
+pub(crate) fn normalize_division(value: &str) -> String {
     let raw = value.split_whitespace().collect::<Vec<_>>().join(" ");
     match raw.to_ascii_lowercase().as_str() {
         "medis" | "medical" | "devisi medis" | "divisi medis" | "division medis" => "Medis".to_owned(),
