@@ -52,7 +52,7 @@ async fn create_fixture() -> laravel::Result<()> {
         .update().await?;
     laravel::db::query!("CREATE TABLE medical_record_assistants (id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, medical_record_id BIGINT NOT NULL, assistant_user_id BIGINT NOT NULL, sort_order INT NOT NULL DEFAULT 1)")
         .update().await?;
-    laravel::db::query!("CREATE TABLE medical_records (id BIGINT NOT NULL PRIMARY KEY, record_code VARCHAR(80) NULL, patient_name VARCHAR(150) NULL, patient_citizen_id VARCHAR(80) NULL, patient_dob DATE NULL, patient_gender VARCHAR(40) NULL, patient_blood_type VARCHAR(20) NULL, patient_phone VARCHAR(20) NULL, patient_address VARCHAR(255) NULL, patient_status VARCHAR(50) NULL, patient_occupation VARCHAR(80) NULL, jenis_operasi VARCHAR(120) NULL, operasi_type VARCHAR(30) NULL, medical_result_html TEXT NULL, ktp_file_path VARCHAR(255) NULL, mri_file_path VARCHAR(255) NULL, visum_letter_file_path VARCHAR(255) NULL, doctor_id BIGINT NULL, assistant_id BIGINT NULL, source_provider VARCHAR(50) NULL, visibility_scope VARCHAR(40) NOT NULL DEFAULT 'standard', created_by BIGINT NULL, created_at DATETIME NOT NULL)")
+    laravel::db::query!("CREATE TABLE medical_records (id BIGINT NOT NULL PRIMARY KEY, record_code VARCHAR(80) NULL, patient_name VARCHAR(150) NULL, patient_citizen_id VARCHAR(80) NULL, patient_dob DATE NULL, patient_gender VARCHAR(40) NULL, patient_blood_type VARCHAR(20) NULL, patient_phone VARCHAR(20) NULL, patient_address VARCHAR(255) NULL, patient_status VARCHAR(50) NULL, patient_occupation VARCHAR(80) NULL, jenis_operasi VARCHAR(120) NULL, operasi_type VARCHAR(30) NULL, medical_result_html TEXT NULL, ktp_file_path VARCHAR(255) NULL, mri_file_path VARCHAR(255) NULL, visum_letter_file_path VARCHAR(255) NULL, doctor_id BIGINT NULL, assistant_id BIGINT NULL, source_provider VARCHAR(50) NULL, visibility_scope VARCHAR(40) NOT NULL DEFAULT 'standard', created_by BIGINT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NULL, remote_record_number VARCHAR(100) NULL, remote_location VARCHAR(255) NULL, remote_anamnesis LONGTEXT NULL, remote_diagnosis TEXT NULL, remote_past_medical_history TEXT NULL, remote_family_history TEXT NULL, remote_allergy_history TEXT NULL, remote_medication_history TEXT NULL, remote_general_condition VARCHAR(255) NULL, remote_gcs VARCHAR(100) NULL, remote_blood_pressure VARCHAR(100) NULL, remote_pulse VARCHAR(100) NULL, remote_respiratory_rate VARCHAR(100) NULL, remote_temperature VARCHAR(100) NULL, remote_oxygen_saturation VARCHAR(100) NULL, remote_operation_name VARCHAR(500) NULL, remote_operation_start_at VARCHAR(100) NULL, remote_operation_end_at VARCHAR(100) NULL, remote_operation_steps LONGTEXT NULL, remote_operation_result LONGTEXT NULL, remote_anesthesia_type VARCHAR(255) NULL, remote_anesthesia_officer VARCHAR(255) NULL, remote_preop_medications LONGTEXT NULL, remote_postop_medications LONGTEXT NULL, remote_aldrete LONGTEXT NULL, remote_laboratory_result LONGTEXT NULL, remote_radiology_result LONGTEXT NULL, remote_postop_advice LONGTEXT NULL, remote_photos_json LONGTEXT NULL, remote_dpjp_json LONGTEXT NULL, remote_assistants_json LONGTEXT NULL, remote_payload_json LONGTEXT NULL, remote_medical_details_json LONGTEXT NULL)")
         .update().await?;
     laravel::db::query!("CREATE TABLE medical_record_supporting_images (id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, medical_record_id BIGINT NOT NULL, file_path VARCHAR(255) NOT NULL, sort_order INT NOT NULL DEFAULT 1)")
         .update().await?;
@@ -70,6 +70,13 @@ async fn create_fixture() -> laravel::Result<()> {
         .update().await?;
     laravel::db::query!("UPDATE medical_records SET medical_result_html = '<p>Hasil sintetis</p><script>alert(1)</script>', ktp_file_path = 'storage/medical_records/ktp/synthetic-ktp.jpg', mri_file_path = 'storage/medical_records/mri/synthetic-mri.jpg' WHERE id = 1")
         .update().await?;
+    let remote_dpjp_json = r#"{"local_name":"Synthetic Remote Doctor","local_citizen_id":"SYN-STAFF-5"}"#;
+    let remote_assistants_json = r#"[{"local_name":"Synthetic Assistant","local_citizen_id":"SYN-STAFF-6"}]"#;
+    let remote_photos_json =
+        r#"["https://medicalcenterime.my.id/photos/synthetic.jpg","https://evil.example/phish.jpg"]"#;
+    let remote_medical_details_json = r#"{"obat_obatan":["Synthetic medicine","Synthetic medicine"]}"#;
+    laravel::db::query!("INSERT INTO medical_records (id, record_code, patient_name, patient_citizen_id, patient_dob, source_provider, visibility_scope, created_by, created_at, updated_at, remote_record_number, remote_location, remote_anamnesis, remote_diagnosis, remote_dpjp_json, remote_assistants_json, remote_photos_json, remote_medical_details_json) VALUES (5, 'SYN-MC-005', 'Synthetic Medical Center Epsilon', 'SYN-CITIZEN-005', '2004-05-06', 'medical_center', 'standard', 42, '2026-12-05 14:00:00', '2026-12-05 14:30:00', 'MC-SYN-005', 'Synthetic Unit', 'Synthetic complaint', 'Synthetic diagnosis', {remote_dpjp_json}, {remote_assistants_json}, {remote_photos_json}, {remote_medical_details_json})")
+        .insert().await?;
     laravel::db::query!(
         "INSERT INTO medical_record_assistants (medical_record_id, assistant_user_id, sort_order) VALUES (1, 2, 1)"
     )
@@ -140,6 +147,25 @@ async fn medical_record_list_scopes_modes_grants_search_and_actions(app: Applica
         .await
         .assert_status(403);
 
+    let remote_detail = app
+        .get("/api/ui/medical-records/5")
+        .acting_as(&user(42, "Synthetic Forensic Medic", "Staff", Some("Forensic")))
+        .await;
+    remote_detail.assert_ok();
+    let remote_body = remote_detail.json();
+    let remote = &remote_body["record"]["remote"];
+    assert_eq!(remote["recordNumber"], "MC-SYN-005");
+    assert_eq!(remote["dpjp"]["name"], "Synthetic Remote Doctor");
+    assert_eq!(remote["dpjp"]["identifier"], "SYN-STAFF-5");
+    assert_eq!(remote["assistants"][0]["identifier"], "SYN-STAFF-6");
+    assert_eq!(remote["sections"][0]["fields"][0]["value"], "Synthetic complaint");
+    assert_eq!(remote["sections"][4]["fields"][3]["value"], "Synthetic medicine");
+    assert_eq!(remote["photos"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        remote["photos"][0],
+        "https://medicalcenterime.my.id/photos/synthetic.jpg"
+    );
+
     let private_all = app
         .get("/api/ui/medical-records?mode=forensic_private&search=Alpha")
         .acting_as(&user(46, "Synthetic Granted Viewer", "Staff", Some("Medis")))
@@ -161,7 +187,7 @@ async fn medical_record_list_scopes_modes_grants_search_and_actions(app: Applica
         .assert_status(403);
 
     let standard = app
-        .get("/api/ui/medical-records?mode=standard&search=SYNTHETIC")
+        .get("/api/ui/medical-records?mode=standard&search=SYN-STANDARD-003")
         .acting_as(&user(42, "Synthetic Forensic Medic", "Staff", Some("Forensic")))
         .await;
     standard.assert_ok();
@@ -174,7 +200,7 @@ async fn medical_record_list_scopes_modes_grants_search_and_actions(app: Applica
         .acting_as(&user(43, "Synthetic Standard Medic", "Staff", Some("Medis")))
         .await;
     standard_other.assert_ok();
-    assert_eq!(standard_other.json()["total"], 1);
+    assert_eq!(standard_other.json()["total"], 2);
     assert_eq!(standard_other.json()["items"][0]["canEdit"], false);
 
     let standard_programmer = app
@@ -182,14 +208,20 @@ async fn medical_record_list_scopes_modes_grants_search_and_actions(app: Applica
         .acting_as(&user(48, "Programmer Roxwood", "Staff", None))
         .await;
     standard_programmer.assert_ok();
-    assert_eq!(standard_programmer.json()["items"][0]["canEdit"], true);
+    assert!(
+        standard_programmer.json()["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["id"] == 3 && item["canEdit"].as_bool() == Some(true))
+    );
 
     let custom_range = app
         .get("/api/ui/medical-records?mode=standard&date_from=2026-12-05&date_to=2026-12-05")
         .acting_as(&user(43, "Synthetic Standard Medic", "Staff", Some("Medis")))
         .await;
     custom_range.assert_ok();
-    assert_eq!(custom_range.json()["total"], 1);
+    assert_eq!(custom_range.json()["total"], 2);
 
     app.get("/api/ui/medical-records?mode=standard")
         .acting_as(&user(50, "Synthetic Medic on Leave", "Staff", Some("Medis")))

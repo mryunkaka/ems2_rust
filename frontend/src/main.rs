@@ -583,6 +583,41 @@ struct MedicalRecordDetailData {
     visibility_scope: String,
     attachments: Vec<MedicalRecordAttachmentData>,
     history: Vec<MedicalRecordHistoryData>,
+    remote: Option<RemoteMedicalRecordDetailData>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct RemoteMedicalRecordDetailData {
+    record_number: Option<String>,
+    location: Option<String>,
+    dpjp: MedicalRecordPersonData,
+    assistants: Vec<MedicalRecordPersonData>,
+    created_by: Option<String>,
+    updated_at: Option<String>,
+    sections: Vec<MedicalRecordDetailSectionData>,
+    photos: Vec<String>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct MedicalRecordPersonData {
+    name: String,
+    identifier: Option<String>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct MedicalRecordDetailSectionData {
+    title: String,
+    fields: Vec<MedicalRecordDetailFieldData>,
+}
+
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct MedicalRecordDetailFieldData {
+    label: String,
+    value: String,
 }
 
 #[derive(Clone, Deserialize, PartialEq)]
@@ -6105,15 +6140,51 @@ fn MedicalRecordDetailContent(record: MedicalRecordDetailData) -> Element {
     let blood_type = record.patient_blood_type.as_deref().unwrap_or("-");
     let address = record.patient_address.as_deref().unwrap_or("-");
     let patient_status = record.patient_status.as_deref().unwrap_or("-");
-    let doctor = record.doctor_name.as_deref().unwrap_or("-");
-    let assistants = record.assistant_names.as_deref().unwrap_or("-");
-    let creator = record.created_by_name.as_deref().unwrap_or("-");
+    let doctor = record
+        .remote
+        .as_ref()
+        .map(|remote| remote.dpjp.name.as_str())
+        .or(record.doctor_name.as_deref())
+        .unwrap_or("-");
+    let assistants = record
+        .remote
+        .as_ref()
+        .map(|remote| {
+            remote
+                .assistants
+                .iter()
+                .map(|person| match person.identifier.as_deref() {
+                    Some(identifier) => format!("{} ({identifier})", person.name),
+                    None => person.name.clone(),
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+        .unwrap_or_else(|| record.assistant_names.clone().unwrap_or_else(|| "-".to_owned()));
+    let creator = record
+        .created_by_name
+        .as_deref()
+        .or_else(|| record.remote.as_ref().and_then(|remote| remote.created_by.as_deref()))
+        .unwrap_or("-");
     let operation = record.jenis_operasi.as_deref().unwrap_or("-");
+    let remote_record_number = record
+        .remote
+        .as_ref()
+        .and_then(|remote| remote.record_number.as_deref())
+        .unwrap_or("-");
+    let remote_location = record
+        .remote
+        .as_ref()
+        .and_then(|remote| remote.location.as_deref())
+        .unwrap_or("-");
     rsx! {
         section { class: "medical-record-detail__hero",
             p { class: "medical-record-detail__eyebrow", "{record.record_code} · {record.created_at}" }
             h2 { "{record.patient_name}" }
             p { class: "content-copy", "{gender} · {occupation} · Scope {record.visibility_scope}" }
+            if record.remote.is_some() {
+                p { class: "content-copy", "Medical Center · {remote_record_number} · {remote_location}" }
+            }
         }
         section { class: "medical-record-detail__section",
             h3 { "Identitas pasien" }
@@ -6131,16 +6202,39 @@ fn MedicalRecordDetailContent(record: MedicalRecordDetailData) -> Element {
             dl { class: "medical-record-detail__grid",
                 div { dt { "Dokter DPJP" } dd { "{doctor}" } }
                 div { dt { "Asisten" } dd { "{assistants}" } }
+                if let Some(identifier) = record.remote.as_ref().and_then(|remote| remote.dpjp.identifier.as_deref()) {
+                    div { dt { "Citizen ID DPJP" } dd { "{identifier}" } }
+                }
                 div { dt { "Jenis operasi" } dd { "{operation} · {record.operasi_type}" } }
                 div { dt { "Dibuat oleh" } dd { "{creator}" } }
+                if let Some(updated_at) = record.remote.as_ref().and_then(|remote| remote.updated_at.as_deref()) {
+                    div { dt { "Pembaruan terakhir" } dd { "{updated_at}" } }
+                }
                 if let Some(provider) = &record.source_provider {
                     div { dt { "Sumber" } dd { "{provider}" } }
                 }
             }
         }
-        section { class: "medical-record-detail__section",
-            h3 { "Hasil rekam medis" }
-            pre { class: "medical-record-clinical-text", "{record.medical_result_text}" }
+        if let Some(remote) = &record.remote {
+            for (section_index, section) in remote.sections.iter().enumerate() {
+                section { class: "medical-record-detail__section",
+                    key: "medical-center-section-{section_index}",
+                    h3 { "{section.title}" }
+                    dl { class: "medical-record-detail__grid",
+                        for (field_index, field) in section.fields.iter().enumerate() {
+                            div { key: "medical-center-field-{section_index}-{field_index}",
+                                dt { "{field.label}" }
+                                dd { "{field.value}" }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            section { class: "medical-record-detail__section",
+                h3 { "Hasil rekam medis" }
+                pre { class: "medical-record-clinical-text", "{record.medical_result_text}" }
+            }
         }
         section { class: "medical-record-detail__section",
             h3 { "Lampiran" }
@@ -6150,6 +6244,18 @@ fn MedicalRecordDetailContent(record: MedicalRecordDetailData) -> Element {
                 div { class: "medical-record-attachments",
                     for (index, attachment) in record.attachments.iter().enumerate() {
                         MedicalRecordAttachmentView { key: "{record.id}-{index}", attachment: attachment.clone() }
+                    }
+                }
+            }
+            if let Some(remote) = &record.remote {
+                if !remote.photos.is_empty() {
+                    h4 { "Foto dari Medical Center" }
+                    div { class: "medical-record-attachments",
+                        for (index, photo) in remote.photos.iter().enumerate() {
+                            a { key: "remote-photo-{index}", href: "{photo}", target: "_blank", rel: "noopener noreferrer",
+                                img { src: "{photo}", alt: "Foto remote Medical Center", loading: "lazy" }
+                            }
+                        }
                     }
                 }
             }
@@ -6180,7 +6286,10 @@ fn MedicalRecordHistoryRow(item: MedicalRecordHistoryData) -> Element {
 
 #[component]
 fn MedicalRecordAttachmentView(attachment: MedicalRecordAttachmentData) -> Element {
-    let url = format!("/ajax/secure_file.php?path={}", encode_query_component(&attachment.path));
+    let url = format!(
+        "/ajax/secure_file.php?path={}",
+        encode_query_component(&attachment.path)
+    );
     rsx! {
         article { class: "medical-record-attachment",
             a { href: "{url}", target: "_blank", rel: "noopener noreferrer", "{attachment.label} · Buka file" }

@@ -90,6 +90,7 @@ struct MedicalRecordDetail {
     can_delete: bool,
     attachments: Vec<MedicalRecordAttachment>,
     history: Vec<MedicalRecordHistory>,
+    remote: Option<RemoteMedicalRecordDetail>,
 }
 
 #[derive(laravel::db::FromRow)]
@@ -118,6 +119,78 @@ struct MedicalRecordDetailRow {
     ktp_file_path: Option<String>,
     mri_file_path: Option<String>,
     visum_letter_file_path: Option<String>,
+}
+
+#[derive(laravel::db::FromRow)]
+struct MedicalCenterDetailRow {
+    remote_record_number: Option<String>,
+    remote_location: Option<String>,
+    remote_anamnesis: Option<String>,
+    remote_diagnosis: Option<String>,
+    remote_past_medical_history: Option<String>,
+    remote_family_history: Option<String>,
+    remote_allergy_history: Option<String>,
+    remote_medication_history: Option<String>,
+    remote_general_condition: Option<String>,
+    remote_gcs: Option<String>,
+    remote_blood_pressure: Option<String>,
+    remote_pulse: Option<String>,
+    remote_respiratory_rate: Option<String>,
+    remote_temperature: Option<String>,
+    remote_oxygen_saturation: Option<String>,
+    remote_operation_name: Option<String>,
+    remote_operation_start_at: Option<String>,
+    remote_operation_end_at: Option<String>,
+    remote_operation_steps: Option<String>,
+    remote_operation_result: Option<String>,
+    remote_anesthesia_type: Option<String>,
+    remote_anesthesia_officer: Option<String>,
+    remote_preop_medications: Option<String>,
+    remote_postop_medications: Option<String>,
+    remote_aldrete: Option<String>,
+    remote_laboratory_result: Option<String>,
+    remote_radiology_result: Option<String>,
+    remote_postop_advice: Option<String>,
+    remote_photos_json: Option<String>,
+    remote_dpjp_json: Option<String>,
+    remote_assistants_json: Option<String>,
+    remote_payload_json: Option<String>,
+    remote_medical_details_json: Option<String>,
+    updated_at: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MedicalRecordDetailField {
+    label: String,
+    value: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MedicalRecordDetailSection {
+    title: String,
+    fields: Vec<MedicalRecordDetailField>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MedicalRecordPerson {
+    name: String,
+    identifier: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RemoteMedicalRecordDetail {
+    record_number: Option<String>,
+    location: Option<String>,
+    dpjp: MedicalRecordPerson,
+    assistants: Vec<MedicalRecordPerson>,
+    created_by: Option<String>,
+    updated_at: Option<String>,
+    sections: Vec<MedicalRecordDetailSection>,
+    photos: Vec<String>,
 }
 
 pub async fn index(Authenticated(user): Authenticated<User>, Query(query): Query<MedicalRecordListQuery>) -> Response {
@@ -361,6 +434,28 @@ async fn detail(user: User, record_id: i64, requested_mode: Option<&str>) -> Res
     } else {
         Vec::new()
     };
+    let remote = if row.source_provider.as_deref() == Some("medical_center") {
+        let remote_row: MedicalCenterDetailRow = match laravel::db::query!(
+            "SELECT remote_record_number, remote_location, remote_anamnesis, remote_diagnosis, remote_past_medical_history, remote_family_history, remote_allergy_history, remote_medication_history, remote_general_condition, remote_gcs, remote_blood_pressure, remote_pulse, remote_respiratory_rate, remote_temperature, remote_oxygen_saturation, remote_operation_name, remote_operation_start_at, remote_operation_end_at, remote_operation_steps, remote_operation_result, remote_anesthesia_type, remote_anesthesia_officer, remote_preop_medications, remote_postop_medications, remote_aldrete, remote_laboratory_result, remote_radiology_result, remote_postop_advice, remote_photos_json, remote_dpjp_json, remote_assistants_json, remote_payload_json, remote_medical_details_json, DATE_FORMAT(updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at FROM medical_records WHERE id = {record_id} AND source_provider = 'medical_center' LIMIT 1"
+        )
+        .select_one_as()
+        .await
+        {
+            Ok(Some(remote_row)) => remote_row,
+            Ok(None) => return not_found(),
+            Err(_) => {
+                tracing::error!("Medical Center detail projection failed; details redacted");
+                return unavailable();
+            }
+        };
+        Some(build_remote_detail(
+            remote_row,
+            row.doctor_name.as_deref(),
+            row.assistant_names.as_deref(),
+        ))
+    } else {
+        None
+    };
     let standard_owner_or_admin = standard_admin || row.created_by == Some(user_id);
     let imported_standard =
         row.source_provider.as_deref() == Some("medical_center") && row.visibility_scope != "forensic_private";
@@ -399,12 +494,289 @@ async fn detail(user: User, record_id: i64, requested_mode: Option<&str>) -> Res
         can_delete,
         attachments,
         history,
+        remote,
     };
     Json(serde_json::json!({"success": true, "record": detail}))
         .into_response()
         .with_header("cache-control", no_store())
         .with_header("pragma", "no-cache")
         .with_header("x-content-type-options", "nosniff")
+}
+
+fn build_remote_detail(
+    row: MedicalCenterDetailRow,
+    doctor_name: Option<&str>,
+    assistant_names: Option<&str>,
+) -> RemoteMedicalRecordDetail {
+    let details = parse_json_object(row.remote_medical_details_json.as_deref());
+    let payload = parse_json_object(row.remote_payload_json.as_deref());
+    let mut dpjp = parse_remote_person(row.remote_dpjp_json.as_deref());
+    if dpjp.name == "-" {
+        let payload_details = payload.get("details");
+        let fallback = payload
+            .get("dpjp")
+            .or_else(|| payload_details.and_then(|value| value.get("dpjp")))
+            .or_else(|| {
+                ["dokter_dpjp", "doctor_dpjp", "dokter", "doctor", "dpjp_name"]
+                    .iter()
+                    .find_map(|key| {
+                        payload
+                            .get(*key)
+                            .or_else(|| payload_details.and_then(|value| value.get(*key)))
+                    })
+            });
+        dpjp = fallback
+            .map(parse_remote_person_value)
+            .filter(|person| person.name != "-")
+            .unwrap_or_else(|| MedicalRecordPerson {
+                name: display_value(doctor_name),
+                identifier: None,
+            });
+    }
+    let mut assistants_value = row
+        .remote_assistants_json
+        .as_deref()
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|value| value.as_array().cloned());
+    if assistants_value.as_ref().is_none_or(Vec::is_empty) {
+        let payload_details = payload.get("details");
+        assistants_value = ["assistants", "asisten", "assistant"]
+            .iter()
+            .find_map(|key| {
+                payload
+                    .get(*key)
+                    .or_else(|| payload_details.and_then(|value| value.get(*key)))
+            })
+            .and_then(serde_json::Value::as_array)
+            .cloned();
+    }
+    let mut assistants = assistants_value
+        .unwrap_or_default()
+        .iter()
+        .map(parse_remote_person_value)
+        .filter(|person| person.name != "-")
+        .collect::<Vec<_>>();
+    if assistants.is_empty() {
+        assistants = assistant_names
+            .unwrap_or_default()
+            .split(',')
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(|name| MedicalRecordPerson {
+                name: name.to_owned(),
+                identifier: None,
+            })
+            .collect();
+    }
+    let postoperative_medications = Some(remote_list_text(details.get("obat_obatan")));
+
+    let sections = vec![
+        remote_section(
+            "Anamnesis & Riwayat Kesehatan",
+            &[
+                ("Anamnesis / Keluhan Utama", &row.remote_anamnesis),
+                ("Diagnosis Utama", &row.remote_diagnosis),
+                ("Riwayat Penyakit Dahulu", &row.remote_past_medical_history),
+                ("Riwayat Penyakit Keluarga", &row.remote_family_history),
+                ("Riwayat Alergi", &row.remote_allergy_history),
+                ("Riwayat Pengobatan", &row.remote_medication_history),
+            ],
+        ),
+        remote_section(
+            "Pemeriksaan Fisik & Tanda Vital",
+            &[
+                ("Keadaan Umum", &row.remote_general_condition),
+                ("Kesadaran / GCS", &row.remote_gcs),
+                ("Tekanan Darah", &row.remote_blood_pressure),
+                ("Nadi", &row.remote_pulse),
+                ("Respirasi (RR)", &row.remote_respiratory_rate),
+                ("Suhu", &row.remote_temperature),
+                ("Saturasi O2", &row.remote_oxygen_saturation),
+            ],
+        ),
+        remote_section(
+            "Tindakan / Operasi",
+            &[
+                ("Nama Tindakan", &row.remote_operation_name),
+                ("Waktu Mulai", &row.remote_operation_start_at),
+                ("Waktu Selesai", &row.remote_operation_end_at),
+                ("Langkah Tindakan", &row.remote_operation_steps),
+                ("Hasil Operasi", &row.remote_operation_result),
+            ],
+        ),
+        remote_section(
+            "Manajemen Anestesi & Score",
+            &[
+                ("Jenis Anestesi", &row.remote_anesthesia_type),
+                ("Petugas Anestesi", &row.remote_anesthesia_officer),
+                ("Obat Pra-Operasi", &row.remote_preop_medications),
+                ("Obat Pasca-Operasi", &row.remote_postop_medications),
+                ("Aldrete Score", &row.remote_aldrete),
+            ],
+        ),
+        remote_section(
+            "Penunjang & Saran",
+            &[
+                ("Hasil Laboratorium", &row.remote_laboratory_result),
+                ("Hasil Radiologi / X-Ray", &row.remote_radiology_result),
+                ("Saran dan Anjuran Dokter", &row.remote_postop_advice),
+                ("Obat-Obatan Post Operasi", &postoperative_medications),
+            ],
+        ),
+    ];
+    let creator = payload
+        .get("creator")
+        .or_else(|| details.get("creator"))
+        .or_else(|| details.get("tim").and_then(|team| team.get("first_responder")));
+    let creator_name = creator
+        .map(parse_remote_person_value)
+        .filter(|person| person.name != "-")
+        .map(|person| person.name);
+    let photos = parse_remote_photos(row.remote_photos_json.as_deref());
+
+    RemoteMedicalRecordDetail {
+        record_number: nonempty_option(row.remote_record_number),
+        location: nonempty_option(row.remote_location),
+        dpjp,
+        assistants,
+        created_by: creator_name,
+        updated_at: nonempty_option(row.updated_at),
+        sections,
+        photos,
+    }
+}
+
+fn remote_section(title: &str, values: &[(&str, &Option<String>)]) -> MedicalRecordDetailSection {
+    MedicalRecordDetailSection {
+        title: title.to_owned(),
+        fields: values
+            .iter()
+            .map(|(label, value)| MedicalRecordDetailField {
+                label: (*label).to_owned(),
+                value: display_value(value.as_deref()),
+            })
+            .collect(),
+    }
+}
+
+fn display_value(value: Option<&str>) -> String {
+    value
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or("-")
+        .to_owned()
+}
+
+fn nonempty_option(value: Option<String>) -> Option<String> {
+    value
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+}
+
+fn parse_json_object(value: Option<&str>) -> serde_json::Value {
+    value
+        .and_then(|raw| serde_json::from_str(raw).ok())
+        .filter(serde_json::Value::is_object)
+        .unwrap_or_else(|| serde_json::json!({}))
+}
+
+fn parse_remote_person(value: Option<&str>) -> MedicalRecordPerson {
+    value
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .map(|value| parse_remote_person_value(&value))
+        .unwrap_or(MedicalRecordPerson {
+            name: "-".to_owned(),
+            identifier: None,
+        })
+}
+
+fn parse_remote_person_value(value: &serde_json::Value) -> MedicalRecordPerson {
+    let nested = value.get("user").or_else(|| value.get("staff"));
+    let name = json_text(
+        value,
+        &[
+            "local_name",
+            "name",
+            "full_name",
+            "nama",
+            "staff_name",
+            "nama_staff",
+            "remote_name",
+        ],
+    )
+    .or_else(|| nested.and_then(|person| json_text(person, &["name", "full_name", "nama"])))
+    .or_else(|| value.as_str().map(str::to_owned));
+    let identifier = json_text(value, &["local_citizen_id", "citizen_id", "staff_id", "kode_medis"])
+        .or_else(|| nested.and_then(|person| json_text(person, &["citizen_id", "staff_id", "kode_medis"])));
+    MedicalRecordPerson {
+        name: name
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or_else(|| "-".to_owned()),
+        identifier: identifier.filter(|identifier| !identifier.trim().is_empty()),
+    }
+}
+
+fn json_text(value: &serde_json::Value, keys: &[&str]) -> Option<String> {
+    keys.iter().find_map(|key| {
+        value
+            .get(*key)
+            .and_then(|value| {
+                value
+                    .as_str()
+                    .map(str::to_owned)
+                    .or_else(|| value.as_i64().map(|number| number.to_string()))
+            })
+            .map(|text| text.trim().to_owned())
+            .filter(|text| !text.is_empty())
+    })
+}
+
+fn parse_remote_photos(value: Option<&str>) -> Vec<String> {
+    let photos = value
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|value| value.as_array().cloned())
+        .unwrap_or_default();
+    let mut result = Vec::new();
+    for photo in photos {
+        let url = photo
+            .as_str()
+            .map(str::to_owned)
+            .or_else(|| json_text(&photo, &["url", "photo_url", "image_url", "path", "src"]));
+        let Some(url) = url else { continue };
+        let Ok(parsed) = url::Url::parse(&url) else { continue };
+        if parsed.scheme() == "https"
+            && parsed.host_str() == Some("medicalcenterime.my.id")
+            && parsed.username().is_empty()
+            && parsed.password().is_none()
+            && matches!(parsed.port(), None | Some(443))
+            && !result.contains(&url)
+        {
+            result.push(url);
+        }
+    }
+    result
+}
+
+fn remote_list_text(value: Option<&serde_json::Value>) -> String {
+    fn collect(value: &serde_json::Value, out: &mut Vec<String>) {
+        match value {
+            serde_json::Value::String(text) => {
+                let text = text.trim();
+                if !text.is_empty() && !out.iter().any(|existing| existing == text) {
+                    out.push(text.to_owned());
+                }
+            }
+            serde_json::Value::Number(number) => out.push(number.to_string()),
+            serde_json::Value::Array(items) => items.iter().for_each(|item| collect(item, out)),
+            serde_json::Value::Object(items) => items.values().for_each(|item| collect(item, out)),
+            _ => {}
+        }
+    }
+    let mut values = Vec::new();
+    if let Some(value) = value {
+        collect(value, &mut values);
+    }
+    values.join("\n")
 }
 
 pub(crate) async fn private_permissions(user: &User) -> laravel::Result<Option<(bool, bool, bool, bool)>> {
