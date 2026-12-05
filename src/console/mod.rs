@@ -7,6 +7,7 @@ mod cleanup_farmasi;
 mod cleanup_identity_temp;
 mod expire_leave;
 mod finalize_farmasi_quiz;
+mod generate_weekly_salary;
 mod inspire;
 mod medical_center_pull;
 
@@ -36,6 +37,10 @@ fn schedule(schedule: &mut Schedule) {
         .command("hr:expire-leave")
         .daily_at("17:00")
         .without_overlapping_for(2.hours());
+    schedule
+        .command("salary:generate-weekly")
+        .weekly_on(Weekday::Sunday, "17:00")
+        .without_overlapping_for(24.hours());
     schedule
         .command("medical-center:pull")
         .every_five_minutes()
