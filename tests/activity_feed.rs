@@ -157,10 +157,38 @@ async fn activity_feed_auth_unit_filtering_redaction_and_alta_recruitment_scope(
             .await
             .assert_ok();
     }
+    let limited = app
+        .get("/api/ui/activity-feed")
+        .acting_as(&user(101, "roxwood", false))
+        .await;
+    limited.assert_status(429);
+    assert!(
+        limited
+            .header("retry-after")
+            .and_then(|value| value.parse::<u64>().ok())
+            .is_some_and(|seconds| seconds > 0)
+    );
+    let rate_limit_body = limited.json();
+    assert_eq!(rate_limit_body["success"], false);
+    assert_eq!(
+        rate_limit_body["message"],
+        "Aktivitas dipanggil terlalu sering. Coba lagi sebentar."
+    );
+    assert!(
+        rate_limit_body["retry_after"]
+            .as_u64()
+            .is_some_and(|seconds| seconds > 0)
+    );
+
     app.get("/api/ui/activity-feed")
         .acting_as(&user(101, "roxwood", false))
+        .with_ip([127, 0, 0, 2])
         .await
-        .assert_status(429);
+        .assert_ok();
+    app.get("/api/ui/activity-feed")
+        .acting_as(&user(103, "roxwood", false))
+        .await
+        .assert_ok();
 
     let alta_response = app
         .get("/api/ui/activity-feed?unit=alta")

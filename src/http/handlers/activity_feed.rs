@@ -56,12 +56,39 @@ pub async fn index(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<ActivityQuery>,
     session: Session,
+    request: Request,
 ) -> laravel::Result<Response> {
     let unit = effective_unit(&user, &session, query.unit.as_deref());
-    let key = format!("ems2:activity-feed:{}", user.id);
+    let key = format!("ems2:request:get_activities:user:{}:ip:{}", user.id, request.ip());
     let limit = Limit::per(30, Duration::from_secs(60));
-    rate_limit::check(&key, limit).await??;
-    rate_limit::hit(&key, limit).await?;
+    match rate_limit::attempt(&key, limit).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(blocked)) => {
+            let retry_after: Duration = blocked.retry_after().into();
+            let retry_after = retry_after.as_secs().max(1);
+            return Ok(Json(serde_json::json!({
+                "success": false,
+                "message": "Aktivitas dipanggil terlalu sering. Coba lagi sebentar.",
+                "retry_after": retry_after,
+            }))
+            .into_response()
+            .with_status(429)
+            .with_header("retry-after", retry_after.to_string())
+            .with_header("cache-control", "private, no-store, max-age=0, must-revalidate")
+            .with_header("pragma", "no-cache"));
+        }
+        Err(_) => {
+            tracing::error!("Activity feed rate-limit check failed; details redacted.");
+            return Ok(Json(serde_json::json!({
+                "success": false,
+                "message": "Aktivitas sementara tidak tersedia.",
+            }))
+            .into_response()
+            .with_status(503)
+            .with_header("cache-control", "private, no-store, max-age=0, must-revalidate")
+            .with_header("pragma", "no-cache"));
+        }
+    }
 
     match collect_activities(unit).await {
         Ok(activities) => Ok(Json(activities)
