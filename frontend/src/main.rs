@@ -43,15 +43,18 @@ fn four_digit_pin(value: &str) -> String {
     value.chars().filter(char::is_ascii_digit).take(4).collect()
 }
 
+const FOUR_DIGIT_PIN_PATTERN: &str = "[0-9][0-9][0-9][0-9]";
+
 #[cfg(test)]
 mod tests {
-    use super::{consumer_identifier, consumer_legacy_name, four_digit_pin};
+    use super::{FOUR_DIGIT_PIN_PATTERN, consumer_identifier, consumer_legacy_name, four_digit_pin};
 
     #[test]
     fn pin_input_filters_to_four_ascii_digits_and_preserves_zero_prefixes() {
         assert_eq!(four_digit_pin("0a1-2345"), "0123");
         assert_eq!(four_digit_pin("００42"), "42");
         assert_eq!(four_digit_pin("0007"), "0007");
+        assert_eq!(FOUR_DIGIT_PIN_PATTERN, "[0-9][0-9][0-9][0-9]");
     }
 
     #[test]
@@ -1093,7 +1096,7 @@ fn LoginPage() -> Element {
                             r#type: "password",
                             placeholder: "PIN angka",
                             inputmode: "numeric",
-                            pattern: "[0-9]{4}",
+                            pattern: FOUR_DIGIT_PIN_PATTERN,
                             minlength: "4",
                             autocapitalize: "off",
                             autocorrect: "off",
@@ -1160,7 +1163,7 @@ fn RegistrationPage() -> Element {
                                 required: true,
                                 maxlength: "4",
                                 inputmode: "numeric",
-                                pattern: "[0-9]{4}",
+                                pattern: FOUR_DIGIT_PIN_PATTERN,
                                 minlength: "4",
                                 autocapitalize: "off",
                                 autocorrect: "off",
@@ -3365,15 +3368,15 @@ fn ProfileDocumentsPage() -> Element {
                 form { class: "registration-form", method: "post", action: "/account/pin",
                     input { name: "_token", r#type: "hidden", value: "{csrf_token.read().as_ref().and_then(|token| token.as_ref().ok()).cloned().unwrap_or_default()}" }
                     label { class: "field", "PIN lama"
-                        input { name: "current_pin", r#type: "password", inputmode: "numeric", pattern: "[0-9]{4}", minlength: "4", maxlength: "4", autocomplete: "current-password", required: true,
+                        input { name: "current_pin", r#type: "password", inputmode: "numeric", pattern: FOUR_DIGIT_PIN_PATTERN, minlength: "4", maxlength: "4", autocomplete: "current-password", required: true,
                             value: "{current_pin.read()}", oninput: move |event| current_pin.set(four_digit_pin(&event.value())) }
                     }
                     label { class: "field", "PIN baru"
-                        input { name: "new_pin", r#type: "password", inputmode: "numeric", pattern: "[0-9]{4}", minlength: "4", maxlength: "4", autocomplete: "new-password", required: true,
+                        input { name: "new_pin", r#type: "password", inputmode: "numeric", pattern: FOUR_DIGIT_PIN_PATTERN, minlength: "4", maxlength: "4", autocomplete: "new-password", required: true,
                             value: "{new_pin.read()}", oninput: move |event| new_pin.set(four_digit_pin(&event.value())) }
                     }
                     label { class: "field", "Konfirmasi PIN baru"
-                        input { name: "confirm_pin", r#type: "password", inputmode: "numeric", pattern: "[0-9]{4}", minlength: "4", maxlength: "4", autocomplete: "new-password", required: true,
+                        input { name: "confirm_pin", r#type: "password", inputmode: "numeric", pattern: FOUR_DIGIT_PIN_PATTERN, minlength: "4", maxlength: "4", autocomplete: "new-password", required: true,
                             value: "{confirm_pin.read()}", oninput: move |event| confirm_pin.set(four_digit_pin(&event.value())) }
                     }
                     Button { button_type: "submit", variant: ButtonVariant::Default, "Simpan PIN" }
