@@ -1,0 +1,10 @@
+[Unit]
+Description=Check ems2-rust health every minute
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=60s
+Unit=ems2-rust-watchdog.service
+
+[Install]
+WantedBy=timers.target

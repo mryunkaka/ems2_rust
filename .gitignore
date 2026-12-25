@@ -1,0 +1,55 @@
+# Rust
+/target
+
+# Node and Vite
+/node_modules
+/.vite
+
+# Vite build output and dev server hot file
+/public/build
+/public/hot
+
+# Vite SSR bundle
+/bootstrap/ssr
+
+# Local environment
+.env
+/.cargo/config.local.toml
+
+# PostgreSQL persistent data
+/storage/postgres/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Private deployment monitoring history
+/storage/app/private/deployment-monitor/
+/storage/app/private/medical-backups/
+
+# Generated local OCR language data
+/public/ocr-data/
+
+# Local configuration, production exports and operational notes
+.env.*
+!.env.example
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+*.dump
+*.bak
+*.sql.gz
+/*.sql
+/*.csv
+/*.zip
+/storage/framework/
+/storage/app/*
+!/storage/app/.gitignore
+/storage/logs/*
+!/storage/logs/.gitignore
+/HANDOFF*.md
+/MIGRATION*.md
+/QA_*.md
+/AUDIT*

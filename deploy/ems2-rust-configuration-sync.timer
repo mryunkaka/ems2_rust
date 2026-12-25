@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh EMS2 configuration every 30 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=30min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

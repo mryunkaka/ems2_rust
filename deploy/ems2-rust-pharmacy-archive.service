@@ -1,0 +1,10 @@
+[Unit]
+Description=Archive old EMS2 pharmacy activity without discarding history
+
+[Service]
+Type=oneshot
+WorkingDirectory=/mnt/project/ems2-rust
+Environment=APP_ENV=production
+Environment=APP_DEBUG=false
+ExecStart=/mnt/project/ems2-rust/target/release/ems2-rust pharmacy:archive-activity
+TimeoutStartSec=300

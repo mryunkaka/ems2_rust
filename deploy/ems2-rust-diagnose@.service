@@ -1,0 +1,7 @@
+[Unit]
+Description=AI diagnosis for failed service %I
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/ems2-rust/ai.env
+ExecStart=/usr/bin/python3 /mnt/project/ems2-rust/scripts/diagnose.py %I

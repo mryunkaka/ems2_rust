@@ -1,0 +1,13 @@
+[Unit]
+Description=Expire stale EMS2 Rust pharmacy sessions
+After=network-online.target
+
+[Service]
+Type=oneshot
+StandardOutput=null
+WorkingDirectory=/mnt/project/ems2-rust
+Environment=APP_ENV=production
+Environment=APP_DEBUG=false
+ExecStartPre=/mnt/project/ems2-rust/scripts/wait-for-postgres.sh
+ExecStart=/mnt/project/ems2-rust/target/release/ems2-rust pharmacy:check-presence
+TimeoutStartSec=120

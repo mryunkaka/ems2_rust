@@ -1,0 +1,14 @@
+[Unit]
+Description=Roxwood idle MDT profile backfill
+After=graphical-session.target
+
+[Service]
+WorkingDirectory=/mnt/project/ems2-rust
+ExecStart=/usr/bin/python3 /mnt/project/ems2-rust/scripts/mdt-backfill.py
+Restart=on-failure
+RestartSec=45
+Nice=15
+UMask=0077
+
+[Install]
+WantedBy=default.target

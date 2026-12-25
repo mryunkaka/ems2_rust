@@ -1,0 +1,17 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MDT pribadi · EMS2</title>
+<style>body{max-width:640px;margin:6vh auto;padding:0 20px 48px;color:#20262d;font:16px/1.6 system-ui}h1,h2{line-height:1.35}h2{font-size:20px;margin-top:32px}a{color:#a00033}button,.download{display:inline-block;background:#a00033;color:white;padding:12px 18px;border:none;border-radius:24px;font:inherit;text-decoration:none;cursor:pointer}li{margin:10px 0}textarea{width:100%;height:80px}aside{background:#f6f6f7;padding:16px;border-radius:16px}</style>
+<main><a href="/dashboard/pharmacy-summary">← Rekap Farmasi</a>
+<h1>MDT pribadi</h1>
+<p>Login ke EMS2 dan MDT di browser yang sama. Periksa unit aktif dan identitas konsumen sebelum mengirim. Nama, tanggal lahir dan jenis kelamin yang tersedia akan disimpan langsung berdasarkan Citizen ID. Kolom kosong mempertahankan data lama.</p>
+<aside>Tab MDT tetap terbuka. Periksa tulisan “Profil MDT pribadi tersimpan” di Rekap Farmasi. Pengiriman profil tidak membuat transaksi obat. Blacklist dan batas pembelian tetap berlaku.</aside>
+<h2>Laptop · Chrome dan Edge</h2>
+<a class="download" href="EMS2-MDT-1.4.zip" download>Unduh ekstensi ZIP</a>
+<ol><li>Hapus versi lama ekstensi pribadi. Ekstrak ZIP 1.4 ke folder khusus. Biarkan folder tersebut di laptop.</li><li>Buka <code>chrome://extensions</code> atau <code>edge://extensions</code>. Aktifkan mode pengembang dan pilih <b>Load unpacked</b>. Pilih folder berisi manifest.json.</li><li>Muat ulang <a href="https://mdt.imeroleplay.com/">MDT</a>, buka profil, lalu pilih <b>Kirim ke EMS2</b>.</li></ol>
+<h2>Android dan iPhone · Bookmark</h2>
+<p>Gunakan bookmark ini di browser yang mengizinkan JavaScript pada bookmark. ZIP laptop tidak bisa dipasang langsung di Safari iPhone atau Firefox Android.</p>
+<ol><li>Tambahkan halaman ini ke bookmark dengan nama <b>Kirim MDT</b>.</li><li>Salin kode di bawah. Edit bookmark tadi dan ganti alamatnya dengan seluruh kode, termasuk awalan <code>javascript:</code>.</li><li>Login di <a href="https://mdt.imeroleplay.com/">MDT</a> dan buka profil. Jalankan bookmark baru pada tab profil. Izinkan pop-up dari MDT agar Rekap Farmasi terbuka di tab baru dan menyimpan profil. Ganti kode bookmark lama jika sudah pernah memasangnya. Di Chrome Android, ketik nama bookmark di bilah alamat lalu pilih hasil bookmark. Di Safari, pilih dari daftar penanda.</li></ol>
+<button id="copy">Salin kode bookmark</button>
+<p id="status" role="status"></p><textarea readonly aria-label="Kode bookmark" id="code"></textarea>
+<p>Jika browser memblokir bookmark, masukkan Citizen ID secara manual. Jangan membagikan teks profil ke pihak lain.</p>
+</main><script src="bookmark-1.4.js"></script></html>

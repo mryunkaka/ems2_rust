@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "EMS2 \u2022 MDT Pribadi",
+  "version": "1.4.0",
+  "description": "Simpan profil karakter aktif ke Rekap Farmasi dengan satu klik.",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://mdt.imeroleplay.com/*"
+      ],
+      "js": [
+        "copy.js",
+        "button.js"
+      ]
+    }
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "host_permissions": [
+    "https://roxwoodhospitalime.my.id/*"
+  ],
+  "permissions": [
+    "scripting"
+  ]
+}

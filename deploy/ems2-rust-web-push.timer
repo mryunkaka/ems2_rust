@@ -1,0 +1,10 @@
+[Unit]
+Description=Deliver pending EMS2 Rust browser notifications
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=30s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,3688 @@
+{
+    "medical_questions": {
+        "1": "Apakah Anda pernah menyesuaikan jawaban agar terlihat lebih baik?",
+        "2": "Apakah Anda merasa sulit fokus jika duty terlalu lama?",
+        "3": "Apakah Anda lebih memilih mengikuti SOP meski situasi menekan?",
+        "4": "Apakah Anda merasa tidak semua orang perlu tahu isi pikiran Anda?",
+        "5": "Apakah Anda pernah menangani kondisi darurat di mana keputusan harus diambil tanpa alat medis lengkap?",
+        "6": "Apakah Anda merasa stabilitas lingkungan kerja memengaruhi performa Anda?",
+        "7": "Apakah Anda sering berubah jam online karena faktor lain di luar pekerjaan ini?",
+        "8": "Apakah Anda percaya adab dan etika kerja sama pentingnya dengan skill?",
+        "9": "Apakah Anda lebih nyaman bekerja tanpa banyak berbicara?",
+        "10": "Apakah Anda pernah meninggalkan tugas karena kewajiban di tempat lain?",
+        "11": "Apakah dalam situasi kritis, keselamatan nyawa lebih utama dibanding prosedur administratif?",
+        "12": "Apakah Anda merasa cepat kehilangan semangat jika hasil tidak langsung terlihat?",
+        "13": "Apakah Anda jarang menunjukkan stres meskipun sedang tertekan?",
+        "14": "Apakah Anda merasa wajar untuk sering berpindah instansi dalam waktu singkat?",
+        "15": "Apakah Anda merasa aturan kerja bisa diabaikan dalam kondisi tertentu?",
+        "16": "Apakah Anda lebih memilih diam saat emosi meningkat?",
+        "17": "Apakah Anda terbiasa menyelesaikan tugas meski waktu duty sudah panjang?",
+        "18": "Apakah Anda merasa jawaban jujur tidak selalu aman?",
+        "19": "Apakah Anda yakin dapat memisahkan tanggung jawab antar instansi secara profesional?",
+        "20": "Apakah Anda pernah menyesal karena melanggar prinsip kerja sendiri?"
+    },
+    "assistant_bank": {
+        "1001": {
+            "id": 1001,
+            "text": "Saya tetap menjalankan SOP EMS meskipun situasi lapangan sedang menekan. Saat respon emergency berlangsung.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1002": {
+            "id": 1002,
+            "text": "Saya tetap menjalankan SOP EMS meskipun situasi lapangan sedang menekan. Saat duty sedang ramai dan tekanan meningkat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1003": {
+            "id": 1003,
+            "text": "Saya tetap menjalankan SOP EMS meskipun situasi lapangan sedang menekan. Walau keputusan itu membuat pekerjaan terasa lebih berat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1004": {
+            "id": 1004,
+            "text": "Saya tetap menjalankan SOP EMS meskipun situasi lapangan sedang menekan. Meski tidak semua anggota tim setuju.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1005": {
+            "id": 1005,
+            "text": "Saya tetap menjalankan SOP EMS meskipun situasi lapangan sedang menekan. Meski kondisi di lapangan tidak ideal.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1006": {
+            "id": 1006,
+            "text": "Saya merasa prosedur kerja wajib dipatuhi walau tidak ada atasan yang mengawasi. Saat respon emergency berlangsung.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1007": {
+            "id": 1007,
+            "text": "Saya merasa prosedur kerja wajib dipatuhi walau tidak ada atasan yang mengawasi. Saat duty sedang ramai dan tekanan meningkat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1008": {
+            "id": 1008,
+            "text": "Saya merasa prosedur kerja wajib dipatuhi walau tidak ada atasan yang mengawasi. Walau keputusan itu membuat pekerjaan terasa lebih berat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1009": {
+            "id": 1009,
+            "text": "Saya merasa prosedur kerja wajib dipatuhi walau tidak ada atasan yang mengawasi. Meski tidak semua anggota tim setuju.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1010": {
+            "id": 1010,
+            "text": "Saya merasa prosedur kerja wajib dipatuhi walau tidak ada atasan yang mengawasi. Meski kondisi di lapangan tidak ideal.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1011": {
+            "id": 1011,
+            "text": "Saya lebih memilih tindakan yang sesuai aturan meskipun hasilnya tidak instan. Saat respon emergency berlangsung.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1012": {
+            "id": 1012,
+            "text": "Saya lebih memilih tindakan yang sesuai aturan meskipun hasilnya tidak instan. Saat duty sedang ramai dan tekanan meningkat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1013": {
+            "id": 1013,
+            "text": "Saya lebih memilih tindakan yang sesuai aturan meskipun hasilnya tidak instan. Walau keputusan itu membuat pekerjaan terasa lebih berat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1014": {
+            "id": 1014,
+            "text": "Saya lebih memilih tindakan yang sesuai aturan meskipun hasilnya tidak instan. Meski tidak semua anggota tim setuju.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1015": {
+            "id": 1015,
+            "text": "Saya lebih memilih tindakan yang sesuai aturan meskipun hasilnya tidak instan. Meski kondisi di lapangan tidak ideal.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1016": {
+            "id": 1016,
+            "text": "Saya terbiasa memastikan tim memahami SOP sebelum mulai bertugas. Saat respon emergency berlangsung.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1017": {
+            "id": 1017,
+            "text": "Saya terbiasa memastikan tim memahami SOP sebelum mulai bertugas. Saat duty sedang ramai dan tekanan meningkat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1018": {
+            "id": 1018,
+            "text": "Saya terbiasa memastikan tim memahami SOP sebelum mulai bertugas. Walau keputusan itu membuat pekerjaan terasa lebih berat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1019": {
+            "id": 1019,
+            "text": "Saya terbiasa memastikan tim memahami SOP sebelum mulai bertugas. Meski tidak semua anggota tim setuju.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1020": {
+            "id": 1020,
+            "text": "Saya terbiasa memastikan tim memahami SOP sebelum mulai bertugas. Meski kondisi di lapangan tidak ideal.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1021": {
+            "id": 1021,
+            "text": "Saya melihat kepatuhan SOP sebagai dasar profesionalisme anggota EMS. Saat respon emergency berlangsung.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1022": {
+            "id": 1022,
+            "text": "Saya melihat kepatuhan SOP sebagai dasar profesionalisme anggota EMS. Saat duty sedang ramai dan tekanan meningkat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1023": {
+            "id": 1023,
+            "text": "Saya melihat kepatuhan SOP sebagai dasar profesionalisme anggota EMS. Walau keputusan itu membuat pekerjaan terasa lebih berat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1024": {
+            "id": 1024,
+            "text": "Saya melihat kepatuhan SOP sebagai dasar profesionalisme anggota EMS. Meski tidak semua anggota tim setuju.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1025": {
+            "id": 1025,
+            "text": "Saya melihat kepatuhan SOP sebagai dasar profesionalisme anggota EMS. Meski kondisi di lapangan tidak ideal.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1026": {
+            "id": 1026,
+            "text": "Saya merasa aturan medis boleh ditawar demi kenyamanan kerja. Saat respon emergency berlangsung.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1027": {
+            "id": 1027,
+            "text": "Saya merasa aturan medis boleh ditawar demi kenyamanan kerja. Saat duty sedang ramai dan tekanan meningkat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1028": {
+            "id": 1028,
+            "text": "Saya merasa aturan medis boleh ditawar demi kenyamanan kerja. Walau keputusan itu membuat pekerjaan terasa lebih berat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1029": {
+            "id": 1029,
+            "text": "Saya merasa aturan medis boleh ditawar demi kenyamanan kerja. Meski tidak semua anggota tim setuju.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1030": {
+            "id": 1030,
+            "text": "Saya merasa aturan medis boleh ditawar demi kenyamanan kerja. Meski kondisi di lapangan tidak ideal.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1031": {
+            "id": 1031,
+            "text": "Saya membiarkan tindakan tim tetap berjalan walau prosedurnya jelas menyimpang. Saat respon emergency berlangsung.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1032": {
+            "id": 1032,
+            "text": "Saya membiarkan tindakan tim tetap berjalan walau prosedurnya jelas menyimpang. Saat duty sedang ramai dan tekanan meningkat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1033": {
+            "id": 1033,
+            "text": "Saya membiarkan tindakan tim tetap berjalan walau prosedurnya jelas menyimpang. Walau keputusan itu membuat pekerjaan terasa lebih berat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1034": {
+            "id": 1034,
+            "text": "Saya membiarkan tindakan tim tetap berjalan walau prosedurnya jelas menyimpang. Meski tidak semua anggota tim setuju.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1035": {
+            "id": 1035,
+            "text": "Saya membiarkan tindakan tim tetap berjalan walau prosedurnya jelas menyimpang. Meski kondisi di lapangan tidak ideal.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1036": {
+            "id": 1036,
+            "text": "Saya menilai kesan cepat selesai lebih penting daripada disiplin prosedur. Saat respon emergency berlangsung.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1037": {
+            "id": 1037,
+            "text": "Saya menilai kesan cepat selesai lebih penting daripada disiplin prosedur. Saat duty sedang ramai dan tekanan meningkat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1038": {
+            "id": 1038,
+            "text": "Saya menilai kesan cepat selesai lebih penting daripada disiplin prosedur. Walau keputusan itu membuat pekerjaan terasa lebih berat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1039": {
+            "id": 1039,
+            "text": "Saya menilai kesan cepat selesai lebih penting daripada disiplin prosedur. Meski tidak semua anggota tim setuju.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1040": {
+            "id": 1040,
+            "text": "Saya menilai kesan cepat selesai lebih penting daripada disiplin prosedur. Meski kondisi di lapangan tidak ideal.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1041": {
+            "id": 1041,
+            "text": "Saya mudah mengikuti jalan pintas bila pihak lain terus mendorongnya. Saat respon emergency berlangsung.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1042": {
+            "id": 1042,
+            "text": "Saya mudah mengikuti jalan pintas bila pihak lain terus mendorongnya. Saat duty sedang ramai dan tekanan meningkat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1043": {
+            "id": 1043,
+            "text": "Saya mudah mengikuti jalan pintas bila pihak lain terus mendorongnya. Walau keputusan itu membuat pekerjaan terasa lebih berat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1044": {
+            "id": 1044,
+            "text": "Saya mudah mengikuti jalan pintas bila pihak lain terus mendorongnya. Meski tidak semua anggota tim setuju.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1045": {
+            "id": 1045,
+            "text": "Saya mudah mengikuti jalan pintas bila pihak lain terus mendorongnya. Meski kondisi di lapangan tidak ideal.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1046": {
+            "id": 1046,
+            "text": "Saya memilih diam saat ada pelanggaran SOP dari orang yang dekat dengan saya. Saat respon emergency berlangsung.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1047": {
+            "id": 1047,
+            "text": "Saya memilih diam saat ada pelanggaran SOP dari orang yang dekat dengan saya. Saat duty sedang ramai dan tekanan meningkat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1048": {
+            "id": 1048,
+            "text": "Saya memilih diam saat ada pelanggaran SOP dari orang yang dekat dengan saya. Walau keputusan itu membuat pekerjaan terasa lebih berat.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1049": {
+            "id": 1049,
+            "text": "Saya memilih diam saat ada pelanggaran SOP dari orang yang dekat dengan saya. Meski tidak semua anggota tim setuju.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1050": {
+            "id": 1050,
+            "text": "Saya memilih diam saat ada pelanggaran SOP dari orang yang dekat dengan saya. Meski kondisi di lapangan tidak ideal.",
+            "trait": "obedience",
+            "criteria": "Kepatuhan SOP",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1051": {
+            "id": 1051,
+            "text": "Saya dapat menjaga standar kerja yang sama di shift sibuk maupun sepi. Dalam periode kerja beberapa hari berturut-turut.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1052": {
+            "id": 1052,
+            "text": "Saya dapat menjaga standar kerja yang sama di shift sibuk maupun sepi. Saat tidak ada apresiasi langsung dari atasan.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1053": {
+            "id": 1053,
+            "text": "Saya dapat menjaga standar kerja yang sama di shift sibuk maupun sepi. Walau tim sedang kekurangan personel.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1054": {
+            "id": 1054,
+            "text": "Saya dapat menjaga standar kerja yang sama di shift sibuk maupun sepi. Saat jadwal berubah dalam waktu singkat.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1055": {
+            "id": 1055,
+            "text": "Saya dapat menjaga standar kerja yang sama di shift sibuk maupun sepi. Ketika ada tugas tambahan di luar rutinitas.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1056": {
+            "id": 1056,
+            "text": "Saya terbiasa menyelesaikan tindak lanjut sampai benar-benar tuntas. Dalam periode kerja beberapa hari berturut-turut.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1057": {
+            "id": 1057,
+            "text": "Saya terbiasa menyelesaikan tindak lanjut sampai benar-benar tuntas. Saat tidak ada apresiasi langsung dari atasan.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1058": {
+            "id": 1058,
+            "text": "Saya terbiasa menyelesaikan tindak lanjut sampai benar-benar tuntas. Walau tim sedang kekurangan personel.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1059": {
+            "id": 1059,
+            "text": "Saya terbiasa menyelesaikan tindak lanjut sampai benar-benar tuntas. Saat jadwal berubah dalam waktu singkat.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1060": {
+            "id": 1060,
+            "text": "Saya terbiasa menyelesaikan tindak lanjut sampai benar-benar tuntas. Ketika ada tugas tambahan di luar rutinitas.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1061": {
+            "id": 1061,
+            "text": "Saya memegang komitmen duty walau kondisi pribadi sedang tidak nyaman. Dalam periode kerja beberapa hari berturut-turut.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1062": {
+            "id": 1062,
+            "text": "Saya memegang komitmen duty walau kondisi pribadi sedang tidak nyaman. Saat tidak ada apresiasi langsung dari atasan.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1063": {
+            "id": 1063,
+            "text": "Saya memegang komitmen duty walau kondisi pribadi sedang tidak nyaman. Walau tim sedang kekurangan personel.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1064": {
+            "id": 1064,
+            "text": "Saya memegang komitmen duty walau kondisi pribadi sedang tidak nyaman. Saat jadwal berubah dalam waktu singkat.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1065": {
+            "id": 1065,
+            "text": "Saya memegang komitmen duty walau kondisi pribadi sedang tidak nyaman. Ketika ada tugas tambahan di luar rutinitas.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1066": {
+            "id": 1066,
+            "text": "Saya tetap menjaga ritme kerja meski hasilnya belum langsung terlihat. Dalam periode kerja beberapa hari berturut-turut.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1067": {
+            "id": 1067,
+            "text": "Saya tetap menjaga ritme kerja meski hasilnya belum langsung terlihat. Saat tidak ada apresiasi langsung dari atasan.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1068": {
+            "id": 1068,
+            "text": "Saya tetap menjaga ritme kerja meski hasilnya belum langsung terlihat. Walau tim sedang kekurangan personel.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1069": {
+            "id": 1069,
+            "text": "Saya tetap menjaga ritme kerja meski hasilnya belum langsung terlihat. Saat jadwal berubah dalam waktu singkat.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1070": {
+            "id": 1070,
+            "text": "Saya tetap menjaga ritme kerja meski hasilnya belum langsung terlihat. Ketika ada tugas tambahan di luar rutinitas.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1071": {
+            "id": 1071,
+            "text": "Saya menilai konsistensi tindakan lebih penting daripada janji lisan. Dalam periode kerja beberapa hari berturut-turut.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1072": {
+            "id": 1072,
+            "text": "Saya menilai konsistensi tindakan lebih penting daripada janji lisan. Saat tidak ada apresiasi langsung dari atasan.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1073": {
+            "id": 1073,
+            "text": "Saya menilai konsistensi tindakan lebih penting daripada janji lisan. Walau tim sedang kekurangan personel.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1074": {
+            "id": 1074,
+            "text": "Saya menilai konsistensi tindakan lebih penting daripada janji lisan. Saat jadwal berubah dalam waktu singkat.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1075": {
+            "id": 1075,
+            "text": "Saya menilai konsistensi tindakan lebih penting daripada janji lisan. Ketika ada tugas tambahan di luar rutinitas.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1076": {
+            "id": 1076,
+            "text": "Saya mudah berpindah fokus hanya karena ada distraksi kecil. Dalam periode kerja beberapa hari berturut-turut.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1077": {
+            "id": 1077,
+            "text": "Saya mudah berpindah fokus hanya karena ada distraksi kecil. Saat tidak ada apresiasi langsung dari atasan.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1078": {
+            "id": 1078,
+            "text": "Saya mudah berpindah fokus hanya karena ada distraksi kecil. Walau tim sedang kekurangan personel.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1079": {
+            "id": 1079,
+            "text": "Saya mudah berpindah fokus hanya karena ada distraksi kecil. Saat jadwal berubah dalam waktu singkat.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1080": {
+            "id": 1080,
+            "text": "Saya mudah berpindah fokus hanya karena ada distraksi kecil. Ketika ada tugas tambahan di luar rutinitas.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1081": {
+            "id": 1081,
+            "text": "Etika kerja saya mudah berubah antara awal dan akhir duty. Dalam periode kerja beberapa hari berturut-turut.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1082": {
+            "id": 1082,
+            "text": "Etika kerja saya mudah berubah antara awal dan akhir duty. Saat tidak ada apresiasi langsung dari atasan.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1083": {
+            "id": 1083,
+            "text": "Etika kerja saya mudah berubah antara awal dan akhir duty. Walau tim sedang kekurangan personel.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1084": {
+            "id": 1084,
+            "text": "Etika kerja saya mudah berubah antara awal dan akhir duty. Saat jadwal berubah dalam waktu singkat.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1085": {
+            "id": 1085,
+            "text": "Etika kerja saya mudah berubah antara awal dan akhir duty. Ketika ada tugas tambahan di luar rutinitas.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1086": {
+            "id": 1086,
+            "text": "Kehadiran saya sering bergantung pada mood, bukan tanggung jawab yang sudah disepakati. Dalam periode kerja beberapa hari berturut-turut.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1087": {
+            "id": 1087,
+            "text": "Kehadiran saya sering bergantung pada mood, bukan tanggung jawab yang sudah disepakati. Saat tidak ada apresiasi langsung dari atasan.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1088": {
+            "id": 1088,
+            "text": "Kehadiran saya sering bergantung pada mood, bukan tanggung jawab yang sudah disepakati. Walau tim sedang kekurangan personel.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1089": {
+            "id": 1089,
+            "text": "Kehadiran saya sering bergantung pada mood, bukan tanggung jawab yang sudah disepakati. Saat jadwal berubah dalam waktu singkat.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1090": {
+            "id": 1090,
+            "text": "Kehadiran saya sering bergantung pada mood, bukan tanggung jawab yang sudah disepakati. Ketika ada tugas tambahan di luar rutinitas.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1091": {
+            "id": 1091,
+            "text": "Saya mudah menurunkan standar kerja saat lingkungan mulai longgar. Dalam periode kerja beberapa hari berturut-turut.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1092": {
+            "id": 1092,
+            "text": "Saya mudah menurunkan standar kerja saat lingkungan mulai longgar. Saat tidak ada apresiasi langsung dari atasan.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1093": {
+            "id": 1093,
+            "text": "Saya mudah menurunkan standar kerja saat lingkungan mulai longgar. Walau tim sedang kekurangan personel.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1094": {
+            "id": 1094,
+            "text": "Saya mudah menurunkan standar kerja saat lingkungan mulai longgar. Saat jadwal berubah dalam waktu singkat.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1095": {
+            "id": 1095,
+            "text": "Saya mudah menurunkan standar kerja saat lingkungan mulai longgar. Ketika ada tugas tambahan di luar rutinitas.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1096": {
+            "id": 1096,
+            "text": "Saya baru disiplin bekerja jika terus diingatkan. Dalam periode kerja beberapa hari berturut-turut.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1097": {
+            "id": 1097,
+            "text": "Saya baru disiplin bekerja jika terus diingatkan. Saat tidak ada apresiasi langsung dari atasan.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1098": {
+            "id": 1098,
+            "text": "Saya baru disiplin bekerja jika terus diingatkan. Walau tim sedang kekurangan personel.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1099": {
+            "id": 1099,
+            "text": "Saya baru disiplin bekerja jika terus diingatkan. Saat jadwal berubah dalam waktu singkat.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1100": {
+            "id": 1100,
+            "text": "Saya baru disiplin bekerja jika terus diingatkan. Ketika ada tugas tambahan di luar rutinitas.",
+            "trait": "consistency",
+            "criteria": "Konsistensi & Komitmen",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1101": {
+            "id": 1101,
+            "text": "Saya terbiasa memeriksa ulang detail kecil sebelum pekerjaan dianggap selesai. Saat harus menyiapkan koordinasi lintas jabatan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1102": {
+            "id": 1102,
+            "text": "Saya terbiasa memeriksa ulang detail kecil sebelum pekerjaan dianggap selesai. Ketika laporan perlu dikirim pada hari yang sama.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1103": {
+            "id": 1103,
+            "text": "Saya terbiasa memeriksa ulang detail kecil sebelum pekerjaan dianggap selesai. Saat tugas administratif dan lapangan berjalan bersamaan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1104": {
+            "id": 1104,
+            "text": "Saya terbiasa memeriksa ulang detail kecil sebelum pekerjaan dianggap selesai. Meski ada tekanan waktu dari situasi sekitar.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1105": {
+            "id": 1105,
+            "text": "Saya terbiasa memeriksa ulang detail kecil sebelum pekerjaan dianggap selesai. Walau orang lain merasa detail itu tidak terlalu penting.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1106": {
+            "id": 1106,
+            "text": "Saya tetap fokus walau harus menangani beberapa prioritas sekaligus. Saat harus menyiapkan koordinasi lintas jabatan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1107": {
+            "id": 1107,
+            "text": "Saya tetap fokus walau harus menangani beberapa prioritas sekaligus. Ketika laporan perlu dikirim pada hari yang sama.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1108": {
+            "id": 1108,
+            "text": "Saya tetap fokus walau harus menangani beberapa prioritas sekaligus. Saat tugas administratif dan lapangan berjalan bersamaan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1109": {
+            "id": 1109,
+            "text": "Saya tetap fokus walau harus menangani beberapa prioritas sekaligus. Meski ada tekanan waktu dari situasi sekitar.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1110": {
+            "id": 1110,
+            "text": "Saya tetap fokus walau harus menangani beberapa prioritas sekaligus. Walau orang lain merasa detail itu tidak terlalu penting.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1111": {
+            "id": 1111,
+            "text": "Saya mengecek ulang laporan sebelum meneruskannya ke atasan. Saat harus menyiapkan koordinasi lintas jabatan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1112": {
+            "id": 1112,
+            "text": "Saya mengecek ulang laporan sebelum meneruskannya ke atasan. Ketika laporan perlu dikirim pada hari yang sama.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1113": {
+            "id": 1113,
+            "text": "Saya mengecek ulang laporan sebelum meneruskannya ke atasan. Saat tugas administratif dan lapangan berjalan bersamaan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1114": {
+            "id": 1114,
+            "text": "Saya mengecek ulang laporan sebelum meneruskannya ke atasan. Meski ada tekanan waktu dari situasi sekitar.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1115": {
+            "id": 1115,
+            "text": "Saya mengecek ulang laporan sebelum meneruskannya ke atasan. Walau orang lain merasa detail itu tidak terlalu penting.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1116": {
+            "id": 1116,
+            "text": "Saya tidak nyaman meninggalkan detail penting tanpa verifikasi. Saat harus menyiapkan koordinasi lintas jabatan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1117": {
+            "id": 1117,
+            "text": "Saya tidak nyaman meninggalkan detail penting tanpa verifikasi. Ketika laporan perlu dikirim pada hari yang sama.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1118": {
+            "id": 1118,
+            "text": "Saya tidak nyaman meninggalkan detail penting tanpa verifikasi. Saat tugas administratif dan lapangan berjalan bersamaan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1119": {
+            "id": 1119,
+            "text": "Saya tidak nyaman meninggalkan detail penting tanpa verifikasi. Meski ada tekanan waktu dari situasi sekitar.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1120": {
+            "id": 1120,
+            "text": "Saya tidak nyaman meninggalkan detail penting tanpa verifikasi. Walau orang lain merasa detail itu tidak terlalu penting.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1121": {
+            "id": 1121,
+            "text": "Saya biasa menyusun prioritas kerja sebelum mulai bertugas. Saat harus menyiapkan koordinasi lintas jabatan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1122": {
+            "id": 1122,
+            "text": "Saya biasa menyusun prioritas kerja sebelum mulai bertugas. Ketika laporan perlu dikirim pada hari yang sama.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1123": {
+            "id": 1123,
+            "text": "Saya biasa menyusun prioritas kerja sebelum mulai bertugas. Saat tugas administratif dan lapangan berjalan bersamaan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1124": {
+            "id": 1124,
+            "text": "Saya biasa menyusun prioritas kerja sebelum mulai bertugas. Meski ada tekanan waktu dari situasi sekitar.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1125": {
+            "id": 1125,
+            "text": "Saya biasa menyusun prioritas kerja sebelum mulai bertugas. Walau orang lain merasa detail itu tidak terlalu penting.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1126": {
+            "id": 1126,
+            "text": "Saya sering melewatkan pengecekan kelengkapan perlengkapan sebelum tim bergerak ke lapangan. Saat harus menyiapkan koordinasi lintas jabatan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1127": {
+            "id": 1127,
+            "text": "Saya sering melewatkan pengecekan kelengkapan perlengkapan sebelum tim bergerak ke lapangan. Ketika laporan perlu dikirim pada hari yang sama.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1128": {
+            "id": 1128,
+            "text": "Saya sering melewatkan pengecekan kelengkapan perlengkapan sebelum tim bergerak ke lapangan. Saat tugas administratif dan lapangan berjalan bersamaan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1129": {
+            "id": 1129,
+            "text": "Saya sering melewatkan pengecekan kelengkapan perlengkapan sebelum tim bergerak ke lapangan. Meski ada tekanan waktu dari situasi sekitar.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1130": {
+            "id": 1130,
+            "text": "Saya sering melewatkan pengecekan kelengkapan perlengkapan sebelum tim bergerak ke lapangan. Walau orang lain merasa detail itu tidak terlalu penting.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1131": {
+            "id": 1131,
+            "text": "Saya lebih memilih bergerak cepat meski akurasi data belum benar-benar pasti. Saat harus menyiapkan koordinasi lintas jabatan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1132": {
+            "id": 1132,
+            "text": "Saya lebih memilih bergerak cepat meski akurasi data belum benar-benar pasti. Ketika laporan perlu dikirim pada hari yang sama.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1133": {
+            "id": 1133,
+            "text": "Saya lebih memilih bergerak cepat meski akurasi data belum benar-benar pasti. Saat tugas administratif dan lapangan berjalan bersamaan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1134": {
+            "id": 1134,
+            "text": "Saya lebih memilih bergerak cepat meski akurasi data belum benar-benar pasti. Meski ada tekanan waktu dari situasi sekitar.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1135": {
+            "id": 1135,
+            "text": "Saya lebih memilih bergerak cepat meski akurasi data belum benar-benar pasti. Walau orang lain merasa detail itu tidak terlalu penting.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1136": {
+            "id": 1136,
+            "text": "Saya menganggap kesalahan kecil jarang berdampak besar pada operasional. Saat harus menyiapkan koordinasi lintas jabatan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1137": {
+            "id": 1137,
+            "text": "Saya menganggap kesalahan kecil jarang berdampak besar pada operasional. Ketika laporan perlu dikirim pada hari yang sama.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1138": {
+            "id": 1138,
+            "text": "Saya menganggap kesalahan kecil jarang berdampak besar pada operasional. Saat tugas administratif dan lapangan berjalan bersamaan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1139": {
+            "id": 1139,
+            "text": "Saya menganggap kesalahan kecil jarang berdampak besar pada operasional. Meski ada tekanan waktu dari situasi sekitar.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1140": {
+            "id": 1140,
+            "text": "Saya menganggap kesalahan kecil jarang berdampak besar pada operasional. Walau orang lain merasa detail itu tidak terlalu penting.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1141": {
+            "id": 1141,
+            "text": "Fokus saya mudah pecah ketika banyak komunikasi masuk bersamaan. Saat harus menyiapkan koordinasi lintas jabatan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1142": {
+            "id": 1142,
+            "text": "Fokus saya mudah pecah ketika banyak komunikasi masuk bersamaan. Ketika laporan perlu dikirim pada hari yang sama.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1143": {
+            "id": 1143,
+            "text": "Fokus saya mudah pecah ketika banyak komunikasi masuk bersamaan. Saat tugas administratif dan lapangan berjalan bersamaan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1144": {
+            "id": 1144,
+            "text": "Fokus saya mudah pecah ketika banyak komunikasi masuk bersamaan. Meski ada tekanan waktu dari situasi sekitar.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1145": {
+            "id": 1145,
+            "text": "Fokus saya mudah pecah ketika banyak komunikasi masuk bersamaan. Walau orang lain merasa detail itu tidak terlalu penting.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1146": {
+            "id": 1146,
+            "text": "Saya cukup sering melewatkan dokumen atau catatan kerja yang seharusnya dicek. Saat harus menyiapkan koordinasi lintas jabatan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1147": {
+            "id": 1147,
+            "text": "Saya cukup sering melewatkan dokumen atau catatan kerja yang seharusnya dicek. Ketika laporan perlu dikirim pada hari yang sama.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1148": {
+            "id": 1148,
+            "text": "Saya cukup sering melewatkan dokumen atau catatan kerja yang seharusnya dicek. Saat tugas administratif dan lapangan berjalan bersamaan.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1149": {
+            "id": 1149,
+            "text": "Saya cukup sering melewatkan dokumen atau catatan kerja yang seharusnya dicek. Meski ada tekanan waktu dari situasi sekitar.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1150": {
+            "id": 1150,
+            "text": "Saya cukup sering melewatkan dokumen atau catatan kerja yang seharusnya dicek. Walau orang lain merasa detail itu tidak terlalu penting.",
+            "trait": "focus",
+            "criteria": "Fokus & Ketelitian",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1151": {
+            "id": 1151,
+            "text": "Saya mampu menjelaskan instruksi kerja dengan bahasa yang jelas kepada tim. Dalam situasi penuh tekanan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1152": {
+            "id": 1152,
+            "text": "Saya mampu menjelaskan instruksi kerja dengan bahasa yang jelas kepada tim. Saat ada perbedaan pendapat di lapangan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1153": {
+            "id": 1153,
+            "text": "Saya mampu menjelaskan instruksi kerja dengan bahasa yang jelas kepada tim. Ketika harus memberi arahan kepada anggota yang baru bergabung.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1154": {
+            "id": 1154,
+            "text": "Saya mampu menjelaskan instruksi kerja dengan bahasa yang jelas kepada tim. Saat ada kritik dari warga atau pasien.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1155": {
+            "id": 1155,
+            "text": "Saya mampu menjelaskan instruksi kerja dengan bahasa yang jelas kepada tim. Dalam koordinasi sebelum maupun sesudah respon panggilan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1156": {
+            "id": 1156,
+            "text": "Saya tetap menjaga nada bicara profesional saat berdiskusi dengan pihak lain. Dalam situasi penuh tekanan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1157": {
+            "id": 1157,
+            "text": "Saya tetap menjaga nada bicara profesional saat berdiskusi dengan pihak lain. Saat ada perbedaan pendapat di lapangan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1158": {
+            "id": 1158,
+            "text": "Saya tetap menjaga nada bicara profesional saat berdiskusi dengan pihak lain. Ketika harus memberi arahan kepada anggota yang baru bergabung.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1159": {
+            "id": 1159,
+            "text": "Saya tetap menjaga nada bicara profesional saat berdiskusi dengan pihak lain. Saat ada kritik dari warga atau pasien.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1160": {
+            "id": 1160,
+            "text": "Saya tetap menjaga nada bicara profesional saat berdiskusi dengan pihak lain. Dalam koordinasi sebelum maupun sesudah respon panggilan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1161": {
+            "id": 1161,
+            "text": "Saya terbiasa menjadi penghubung antara kebutuhan pimpinan dan tim lapangan. Dalam situasi penuh tekanan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1162": {
+            "id": 1162,
+            "text": "Saya terbiasa menjadi penghubung antara kebutuhan pimpinan dan tim lapangan. Saat ada perbedaan pendapat di lapangan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1163": {
+            "id": 1163,
+            "text": "Saya terbiasa menjadi penghubung antara kebutuhan pimpinan dan tim lapangan. Ketika harus memberi arahan kepada anggota yang baru bergabung.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1164": {
+            "id": 1164,
+            "text": "Saya terbiasa menjadi penghubung antara kebutuhan pimpinan dan tim lapangan. Saat ada kritik dari warga atau pasien.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1165": {
+            "id": 1165,
+            "text": "Saya terbiasa menjadi penghubung antara kebutuhan pimpinan dan tim lapangan. Dalam koordinasi sebelum maupun sesudah respon panggilan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1166": {
+            "id": 1166,
+            "text": "Saya bisa mendengar komplain tanpa langsung terpancing emosi. Dalam situasi penuh tekanan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1167": {
+            "id": 1167,
+            "text": "Saya bisa mendengar komplain tanpa langsung terpancing emosi. Saat ada perbedaan pendapat di lapangan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1168": {
+            "id": 1168,
+            "text": "Saya bisa mendengar komplain tanpa langsung terpancing emosi. Ketika harus memberi arahan kepada anggota yang baru bergabung.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1169": {
+            "id": 1169,
+            "text": "Saya bisa mendengar komplain tanpa langsung terpancing emosi. Saat ada kritik dari warga atau pasien.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1170": {
+            "id": 1170,
+            "text": "Saya bisa mendengar komplain tanpa langsung terpancing emosi. Dalam koordinasi sebelum maupun sesudah respon panggilan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1171": {
+            "id": 1171,
+            "text": "Saya berusaha memastikan pesan yang saya sampaikan dipahami dengan benar. Dalam situasi penuh tekanan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1172": {
+            "id": 1172,
+            "text": "Saya berusaha memastikan pesan yang saya sampaikan dipahami dengan benar. Saat ada perbedaan pendapat di lapangan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1173": {
+            "id": 1173,
+            "text": "Saya berusaha memastikan pesan yang saya sampaikan dipahami dengan benar. Ketika harus memberi arahan kepada anggota yang baru bergabung.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1174": {
+            "id": 1174,
+            "text": "Saya berusaha memastikan pesan yang saya sampaikan dipahami dengan benar. Saat ada kritik dari warga atau pasien.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1175": {
+            "id": 1175,
+            "text": "Saya berusaha memastikan pesan yang saya sampaikan dipahami dengan benar. Dalam koordinasi sebelum maupun sesudah respon panggilan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1176": {
+            "id": 1176,
+            "text": "Saya cenderung menghindari koordinasi cepat dengan instansi lain meski diperlukan. Dalam situasi penuh tekanan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1177": {
+            "id": 1177,
+            "text": "Saya cenderung menghindari koordinasi cepat dengan instansi lain meski diperlukan. Saat ada perbedaan pendapat di lapangan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1178": {
+            "id": 1178,
+            "text": "Saya cenderung menghindari koordinasi cepat dengan instansi lain meski diperlukan. Ketika harus memberi arahan kepada anggota yang baru bergabung.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1179": {
+            "id": 1179,
+            "text": "Saya cenderung menghindari koordinasi cepat dengan instansi lain meski diperlukan. Saat ada kritik dari warga atau pasien.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1180": {
+            "id": 1180,
+            "text": "Saya cenderung menghindari koordinasi cepat dengan instansi lain meski diperlukan. Dalam koordinasi sebelum maupun sesudah respon panggilan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1181": {
+            "id": 1181,
+            "text": "Saya menganggap komunikasi yang rapi bukan bagian penting dari pelayanan EMS. Dalam situasi penuh tekanan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1182": {
+            "id": 1182,
+            "text": "Saya menganggap komunikasi yang rapi bukan bagian penting dari pelayanan EMS. Saat ada perbedaan pendapat di lapangan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1183": {
+            "id": 1183,
+            "text": "Saya menganggap komunikasi yang rapi bukan bagian penting dari pelayanan EMS. Ketika harus memberi arahan kepada anggota yang baru bergabung.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1184": {
+            "id": 1184,
+            "text": "Saya menganggap komunikasi yang rapi bukan bagian penting dari pelayanan EMS. Saat ada kritik dari warga atau pasien.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1185": {
+            "id": 1185,
+            "text": "Saya menganggap komunikasi yang rapi bukan bagian penting dari pelayanan EMS. Dalam koordinasi sebelum maupun sesudah respon panggilan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1186": {
+            "id": 1186,
+            "text": "Saya enggan memberi penjelasan ulang jika tim belum memahami instruksi saya. Dalam situasi penuh tekanan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1187": {
+            "id": 1187,
+            "text": "Saya enggan memberi penjelasan ulang jika tim belum memahami instruksi saya. Saat ada perbedaan pendapat di lapangan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1188": {
+            "id": 1188,
+            "text": "Saya enggan memberi penjelasan ulang jika tim belum memahami instruksi saya. Ketika harus memberi arahan kepada anggota yang baru bergabung.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1189": {
+            "id": 1189,
+            "text": "Saya enggan memberi penjelasan ulang jika tim belum memahami instruksi saya. Saat ada kritik dari warga atau pasien.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1190": {
+            "id": 1190,
+            "text": "Saya enggan memberi penjelasan ulang jika tim belum memahami instruksi saya. Dalam koordinasi sebelum maupun sesudah respon panggilan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1191": {
+            "id": 1191,
+            "text": "Saya sering menyampaikan koreksi dengan cara yang membuat anggota tim merasa dijatuhkan. Dalam situasi penuh tekanan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1192": {
+            "id": 1192,
+            "text": "Saya sering menyampaikan koreksi dengan cara yang membuat anggota tim merasa dijatuhkan. Saat ada perbedaan pendapat di lapangan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1193": {
+            "id": 1193,
+            "text": "Saya sering menyampaikan koreksi dengan cara yang membuat anggota tim merasa dijatuhkan. Ketika harus memberi arahan kepada anggota yang baru bergabung.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1194": {
+            "id": 1194,
+            "text": "Saya sering menyampaikan koreksi dengan cara yang membuat anggota tim merasa dijatuhkan. Saat ada kritik dari warga atau pasien.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1195": {
+            "id": 1195,
+            "text": "Saya sering menyampaikan koreksi dengan cara yang membuat anggota tim merasa dijatuhkan. Dalam koordinasi sebelum maupun sesudah respon panggilan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1196": {
+            "id": 1196,
+            "text": "Saya menilai briefing singkat tidak terlalu penting sebelum duty. Dalam situasi penuh tekanan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1197": {
+            "id": 1197,
+            "text": "Saya menilai briefing singkat tidak terlalu penting sebelum duty. Saat ada perbedaan pendapat di lapangan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1198": {
+            "id": 1198,
+            "text": "Saya menilai briefing singkat tidak terlalu penting sebelum duty. Ketika harus memberi arahan kepada anggota yang baru bergabung.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1199": {
+            "id": 1199,
+            "text": "Saya menilai briefing singkat tidak terlalu penting sebelum duty. Saat ada kritik dari warga atau pasien.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1200": {
+            "id": 1200,
+            "text": "Saya menilai briefing singkat tidak terlalu penting sebelum duty. Dalam koordinasi sebelum maupun sesudah respon panggilan.",
+            "trait": "social",
+            "criteria": "Koordinasi & Komunikasi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1201": {
+            "id": 1201,
+            "text": "Saya tetap bisa berpikir jernih saat situasi kerja memanas. Ketika harus mengambil keputusan di depan tim.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1202": {
+            "id": 1202,
+            "text": "Saya tetap bisa berpikir jernih saat situasi kerja memanas. Saat mendapat kritik mendadak dari atasan.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1203": {
+            "id": 1203,
+            "text": "Saya tetap bisa berpikir jernih saat situasi kerja memanas. Ketika masalah terjadi berulang dalam hari yang sama.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1204": {
+            "id": 1204,
+            "text": "Saya tetap bisa berpikir jernih saat situasi kerja memanas. Saat lokasi respon tidak kondusif.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1205": {
+            "id": 1205,
+            "text": "Saya tetap bisa berpikir jernih saat situasi kerja memanas. Walau ada tekanan waktu untuk segera bergerak.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1206": {
+            "id": 1206,
+            "text": "Saya tidak mudah panik ketika keputusan harus dibuat cepat. Ketika harus mengambil keputusan di depan tim.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1207": {
+            "id": 1207,
+            "text": "Saya tidak mudah panik ketika keputusan harus dibuat cepat. Saat mendapat kritik mendadak dari atasan.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1208": {
+            "id": 1208,
+            "text": "Saya tidak mudah panik ketika keputusan harus dibuat cepat. Ketika masalah terjadi berulang dalam hari yang sama.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1209": {
+            "id": 1209,
+            "text": "Saya tidak mudah panik ketika keputusan harus dibuat cepat. Saat lokasi respon tidak kondusif.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1210": {
+            "id": 1210,
+            "text": "Saya tidak mudah panik ketika keputusan harus dibuat cepat. Walau ada tekanan waktu untuk segera bergerak.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1211": {
+            "id": 1211,
+            "text": "Saya mampu memisahkan emosi pribadi dari keputusan kerja. Ketika harus mengambil keputusan di depan tim.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1212": {
+            "id": 1212,
+            "text": "Saya mampu memisahkan emosi pribadi dari keputusan kerja. Saat mendapat kritik mendadak dari atasan.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1213": {
+            "id": 1213,
+            "text": "Saya mampu memisahkan emosi pribadi dari keputusan kerja. Ketika masalah terjadi berulang dalam hari yang sama.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1214": {
+            "id": 1214,
+            "text": "Saya mampu memisahkan emosi pribadi dari keputusan kerja. Saat lokasi respon tidak kondusif.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1215": {
+            "id": 1215,
+            "text": "Saya mampu memisahkan emosi pribadi dari keputusan kerja. Walau ada tekanan waktu untuk segera bergerak.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1216": {
+            "id": 1216,
+            "text": "Saya tetap dapat bersikap tenang saat menerima tekanan dari banyak arah. Ketika harus mengambil keputusan di depan tim.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1217": {
+            "id": 1217,
+            "text": "Saya tetap dapat bersikap tenang saat menerima tekanan dari banyak arah. Saat mendapat kritik mendadak dari atasan.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1218": {
+            "id": 1218,
+            "text": "Saya tetap dapat bersikap tenang saat menerima tekanan dari banyak arah. Ketika masalah terjadi berulang dalam hari yang sama.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1219": {
+            "id": 1219,
+            "text": "Saya tetap dapat bersikap tenang saat menerima tekanan dari banyak arah. Saat lokasi respon tidak kondusif.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1220": {
+            "id": 1220,
+            "text": "Saya tetap dapat bersikap tenang saat menerima tekanan dari banyak arah. Walau ada tekanan waktu untuk segera bergerak.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1221": {
+            "id": 1221,
+            "text": "Saya tidak mudah terbawa emosi ketika mendapat penolakan atau komplain. Ketika harus mengambil keputusan di depan tim.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1222": {
+            "id": 1222,
+            "text": "Saya tidak mudah terbawa emosi ketika mendapat penolakan atau komplain. Saat mendapat kritik mendadak dari atasan.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1223": {
+            "id": 1223,
+            "text": "Saya tidak mudah terbawa emosi ketika mendapat penolakan atau komplain. Ketika masalah terjadi berulang dalam hari yang sama.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1224": {
+            "id": 1224,
+            "text": "Saya tidak mudah terbawa emosi ketika mendapat penolakan atau komplain. Saat lokasi respon tidak kondusif.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1225": {
+            "id": 1225,
+            "text": "Saya tidak mudah terbawa emosi ketika mendapat penolakan atau komplain. Walau ada tekanan waktu untuk segera bergerak.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "normal",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1226": {
+            "id": 1226,
+            "text": "Profesionalitas saya mudah turun saat kondisi tubuh sedang lelah. Ketika harus mengambil keputusan di depan tim.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1227": {
+            "id": 1227,
+            "text": "Profesionalitas saya mudah turun saat kondisi tubuh sedang lelah. Saat mendapat kritik mendadak dari atasan.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1228": {
+            "id": 1228,
+            "text": "Profesionalitas saya mudah turun saat kondisi tubuh sedang lelah. Ketika masalah terjadi berulang dalam hari yang sama.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1229": {
+            "id": 1229,
+            "text": "Profesionalitas saya mudah turun saat kondisi tubuh sedang lelah. Saat lokasi respon tidak kondusif.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1230": {
+            "id": 1230,
+            "text": "Profesionalitas saya mudah turun saat kondisi tubuh sedang lelah. Walau ada tekanan waktu untuk segera bergerak.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1231": {
+            "id": 1231,
+            "text": "Saya sering bereaksi emosional lebih dulu sebelum mencoba menyelesaikan masalah. Ketika harus mengambil keputusan di depan tim.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1232": {
+            "id": 1232,
+            "text": "Saya sering bereaksi emosional lebih dulu sebelum mencoba menyelesaikan masalah. Saat mendapat kritik mendadak dari atasan.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1233": {
+            "id": 1233,
+            "text": "Saya sering bereaksi emosional lebih dulu sebelum mencoba menyelesaikan masalah. Ketika masalah terjadi berulang dalam hari yang sama.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1234": {
+            "id": 1234,
+            "text": "Saya sering bereaksi emosional lebih dulu sebelum mencoba menyelesaikan masalah. Saat lokasi respon tidak kondusif.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1235": {
+            "id": 1235,
+            "text": "Saya sering bereaksi emosional lebih dulu sebelum mencoba menyelesaikan masalah. Walau ada tekanan waktu untuk segera bergerak.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1236": {
+            "id": 1236,
+            "text": "Saya mudah terpancing saat menghadapi anggota tim yang sulit diarahkan. Ketika harus mengambil keputusan di depan tim.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1237": {
+            "id": 1237,
+            "text": "Saya mudah terpancing saat menghadapi anggota tim yang sulit diarahkan. Saat mendapat kritik mendadak dari atasan.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1238": {
+            "id": 1238,
+            "text": "Saya mudah terpancing saat menghadapi anggota tim yang sulit diarahkan. Ketika masalah terjadi berulang dalam hari yang sama.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1239": {
+            "id": 1239,
+            "text": "Saya mudah terpancing saat menghadapi anggota tim yang sulit diarahkan. Saat lokasi respon tidak kondusif.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1240": {
+            "id": 1240,
+            "text": "Saya mudah terpancing saat menghadapi anggota tim yang sulit diarahkan. Walau ada tekanan waktu untuk segera bergerak.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1241": {
+            "id": 1241,
+            "text": "Saya mudah kehilangan kontrol ketika rencana berubah mendadak. Ketika harus mengambil keputusan di depan tim.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1242": {
+            "id": 1242,
+            "text": "Saya mudah kehilangan kontrol ketika rencana berubah mendadak. Saat mendapat kritik mendadak dari atasan.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1243": {
+            "id": 1243,
+            "text": "Saya mudah kehilangan kontrol ketika rencana berubah mendadak. Ketika masalah terjadi berulang dalam hari yang sama.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1244": {
+            "id": 1244,
+            "text": "Saya mudah kehilangan kontrol ketika rencana berubah mendadak. Saat lokasi respon tidak kondusif.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1245": {
+            "id": 1245,
+            "text": "Saya mudah kehilangan kontrol ketika rencana berubah mendadak. Walau ada tekanan waktu untuk segera bergerak.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1246": {
+            "id": 1246,
+            "text": "Saya kesulitan menjaga ekspresi dan nada bicara saat kondisi tidak nyaman. Ketika harus mengambil keputusan di depan tim.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1247": {
+            "id": 1247,
+            "text": "Saya kesulitan menjaga ekspresi dan nada bicara saat kondisi tidak nyaman. Saat mendapat kritik mendadak dari atasan.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1248": {
+            "id": 1248,
+            "text": "Saya kesulitan menjaga ekspresi dan nada bicara saat kondisi tidak nyaman. Ketika masalah terjadi berulang dalam hari yang sama.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1249": {
+            "id": 1249,
+            "text": "Saya kesulitan menjaga ekspresi dan nada bicara saat kondisi tidak nyaman. Saat lokasi respon tidak kondusif.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1250": {
+            "id": 1250,
+            "text": "Saya kesulitan menjaga ekspresi dan nada bicara saat kondisi tidak nyaman. Walau ada tekanan waktu untuk segera bergerak.",
+            "trait": "emotional_stability",
+            "criteria": "Kontrol Emosi",
+            "direction": "reverse",
+            "weight": 0.9,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1251": {
+            "id": 1251,
+            "text": "Saya lebih memilih laporan yang jujur walau hasilnya terlihat kurang baik. Dalam urusan dokumen maupun laporan.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1252": {
+            "id": 1252,
+            "text": "Saya lebih memilih laporan yang jujur walau hasilnya terlihat kurang baik. Saat atasan meminta update cepat.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1253": {
+            "id": 1253,
+            "text": "Saya lebih memilih laporan yang jujur walau hasilnya terlihat kurang baik. Meski ada tekanan agar hasil terlihat bagus.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1254": {
+            "id": 1254,
+            "text": "Saya lebih memilih laporan yang jujur walau hasilnya terlihat kurang baik. Saat tidak semua pihak mengetahui kondisi yang sebenarnya.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1255": {
+            "id": 1255,
+            "text": "Saya lebih memilih laporan yang jujur walau hasilnya terlihat kurang baik. Dalam situasi yang menyangkut nama baik tim.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1256": {
+            "id": 1256,
+            "text": "Saya mengakui kesalahan kerja saya tanpa menunggu orang lain menemukannya. Dalam urusan dokumen maupun laporan.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1257": {
+            "id": 1257,
+            "text": "Saya mengakui kesalahan kerja saya tanpa menunggu orang lain menemukannya. Saat atasan meminta update cepat.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1258": {
+            "id": 1258,
+            "text": "Saya mengakui kesalahan kerja saya tanpa menunggu orang lain menemukannya. Meski ada tekanan agar hasil terlihat bagus.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1259": {
+            "id": 1259,
+            "text": "Saya mengakui kesalahan kerja saya tanpa menunggu orang lain menemukannya. Saat tidak semua pihak mengetahui kondisi yang sebenarnya.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1260": {
+            "id": 1260,
+            "text": "Saya mengakui kesalahan kerja saya tanpa menunggu orang lain menemukannya. Dalam situasi yang menyangkut nama baik tim.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1261": {
+            "id": 1261,
+            "text": "Saya tidak nyaman mengambil keuntungan pribadi dari fasilitas EMS. Dalam urusan dokumen maupun laporan.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1262": {
+            "id": 1262,
+            "text": "Saya tidak nyaman mengambil keuntungan pribadi dari fasilitas EMS. Saat atasan meminta update cepat.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1263": {
+            "id": 1263,
+            "text": "Saya tidak nyaman mengambil keuntungan pribadi dari fasilitas EMS. Meski ada tekanan agar hasil terlihat bagus.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1264": {
+            "id": 1264,
+            "text": "Saya tidak nyaman mengambil keuntungan pribadi dari fasilitas EMS. Saat tidak semua pihak mengetahui kondisi yang sebenarnya.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1265": {
+            "id": 1265,
+            "text": "Saya tidak nyaman mengambil keuntungan pribadi dari fasilitas EMS. Dalam situasi yang menyangkut nama baik tim.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1266": {
+            "id": 1266,
+            "text": "Saya menjaga informasi internal sesuai kebutuhan tugas, bukan demi kepentingan pribadi. Dalam urusan dokumen maupun laporan.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1267": {
+            "id": 1267,
+            "text": "Saya menjaga informasi internal sesuai kebutuhan tugas, bukan demi kepentingan pribadi. Saat atasan meminta update cepat.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1268": {
+            "id": 1268,
+            "text": "Saya menjaga informasi internal sesuai kebutuhan tugas, bukan demi kepentingan pribadi. Meski ada tekanan agar hasil terlihat bagus.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1269": {
+            "id": 1269,
+            "text": "Saya menjaga informasi internal sesuai kebutuhan tugas, bukan demi kepentingan pribadi. Saat tidak semua pihak mengetahui kondisi yang sebenarnya.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1270": {
+            "id": 1270,
+            "text": "Saya menjaga informasi internal sesuai kebutuhan tugas, bukan demi kepentingan pribadi. Dalam situasi yang menyangkut nama baik tim.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1271": {
+            "id": 1271,
+            "text": "Saya menilai kepercayaan tim dibangun dari keterbukaan dan akuntabilitas. Dalam urusan dokumen maupun laporan.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1272": {
+            "id": 1272,
+            "text": "Saya menilai kepercayaan tim dibangun dari keterbukaan dan akuntabilitas. Saat atasan meminta update cepat.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1273": {
+            "id": 1273,
+            "text": "Saya menilai kepercayaan tim dibangun dari keterbukaan dan akuntabilitas. Meski ada tekanan agar hasil terlihat bagus.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1274": {
+            "id": 1274,
+            "text": "Saya menilai kepercayaan tim dibangun dari keterbukaan dan akuntabilitas. Saat tidak semua pihak mengetahui kondisi yang sebenarnya.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1275": {
+            "id": 1275,
+            "text": "Saya menilai kepercayaan tim dibangun dari keterbukaan dan akuntabilitas. Dalam situasi yang menyangkut nama baik tim.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "normal",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1276": {
+            "id": 1276,
+            "text": "Saya bersedia memanipulasi data bila itu membuat laporan terlihat lebih rapi. Dalam urusan dokumen maupun laporan.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1277": {
+            "id": 1277,
+            "text": "Saya bersedia memanipulasi data bila itu membuat laporan terlihat lebih rapi. Saat atasan meminta update cepat.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1278": {
+            "id": 1278,
+            "text": "Saya bersedia memanipulasi data bila itu membuat laporan terlihat lebih rapi. Meski ada tekanan agar hasil terlihat bagus.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1279": {
+            "id": 1279,
+            "text": "Saya bersedia memanipulasi data bila itu membuat laporan terlihat lebih rapi. Saat tidak semua pihak mengetahui kondisi yang sebenarnya.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1280": {
+            "id": 1280,
+            "text": "Saya bersedia memanipulasi data bila itu membuat laporan terlihat lebih rapi. Dalam situasi yang menyangkut nama baik tim.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1281": {
+            "id": 1281,
+            "text": "Bagi saya, pencitraan jabatan lebih penting daripada integritas. Dalam urusan dokumen maupun laporan.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1282": {
+            "id": 1282,
+            "text": "Bagi saya, pencitraan jabatan lebih penting daripada integritas. Saat atasan meminta update cepat.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1283": {
+            "id": 1283,
+            "text": "Bagi saya, pencitraan jabatan lebih penting daripada integritas. Meski ada tekanan agar hasil terlihat bagus.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1284": {
+            "id": 1284,
+            "text": "Bagi saya, pencitraan jabatan lebih penting daripada integritas. Saat tidak semua pihak mengetahui kondisi yang sebenarnya.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1285": {
+            "id": 1285,
+            "text": "Bagi saya, pencitraan jabatan lebih penting daripada integritas. Dalam situasi yang menyangkut nama baik tim.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1286": {
+            "id": 1286,
+            "text": "Saya cenderung menyembunyikan kondisi sebenarnya bila khawatir mendapat evaluasi. Dalam urusan dokumen maupun laporan.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1287": {
+            "id": 1287,
+            "text": "Saya cenderung menyembunyikan kondisi sebenarnya bila khawatir mendapat evaluasi. Saat atasan meminta update cepat.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1288": {
+            "id": 1288,
+            "text": "Saya cenderung menyembunyikan kondisi sebenarnya bila khawatir mendapat evaluasi. Meski ada tekanan agar hasil terlihat bagus.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1289": {
+            "id": 1289,
+            "text": "Saya cenderung menyembunyikan kondisi sebenarnya bila khawatir mendapat evaluasi. Saat tidak semua pihak mengetahui kondisi yang sebenarnya.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1290": {
+            "id": 1290,
+            "text": "Saya cenderung menyembunyikan kondisi sebenarnya bila khawatir mendapat evaluasi. Dalam situasi yang menyangkut nama baik tim.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1291": {
+            "id": 1291,
+            "text": "Saya tidak masalah memakai wewenang EMS untuk membantu kepentingan pihak tertentu. Dalam urusan dokumen maupun laporan.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1292": {
+            "id": 1292,
+            "text": "Saya tidak masalah memakai wewenang EMS untuk membantu kepentingan pihak tertentu. Saat atasan meminta update cepat.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1293": {
+            "id": 1293,
+            "text": "Saya tidak masalah memakai wewenang EMS untuk membantu kepentingan pihak tertentu. Meski ada tekanan agar hasil terlihat bagus.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1294": {
+            "id": 1294,
+            "text": "Saya tidak masalah memakai wewenang EMS untuk membantu kepentingan pihak tertentu. Saat tidak semua pihak mengetahui kondisi yang sebenarnya.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1295": {
+            "id": 1295,
+            "text": "Saya tidak masalah memakai wewenang EMS untuk membantu kepentingan pihak tertentu. Dalam situasi yang menyangkut nama baik tim.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1296": {
+            "id": 1296,
+            "text": "Kejujuran administrasi menurut saya tidak sepenting kerja lapangan. Dalam urusan dokumen maupun laporan.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1297": {
+            "id": 1297,
+            "text": "Kejujuran administrasi menurut saya tidak sepenting kerja lapangan. Saat atasan meminta update cepat.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1298": {
+            "id": 1298,
+            "text": "Kejujuran administrasi menurut saya tidak sepenting kerja lapangan. Meski ada tekanan agar hasil terlihat bagus.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1299": {
+            "id": 1299,
+            "text": "Kejujuran administrasi menurut saya tidak sepenting kerja lapangan. Saat tidak semua pihak mengetahui kondisi yang sebenarnya.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1300": {
+            "id": 1300,
+            "text": "Kejujuran administrasi menurut saya tidak sepenting kerja lapangan. Dalam situasi yang menyangkut nama baik tim.",
+            "trait": "honesty_humility",
+            "criteria": "Integritas & Kejujuran",
+            "direction": "reverse",
+            "weight": 1,
+            "trap": false,
+            "risky_answer": null
+        },
+        "1301": {
+            "id": 1301,
+            "text": "Saya merasa menggunakan kendaraan dinas untuk urusan pribadi masih wajar selama sebentar. Menurut penilaian pribadi saya.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1302": {
+            "id": 1302,
+            "text": "Saya merasa menggunakan kendaraan dinas untuk urusan pribadi masih wajar selama sebentar. Jika situasi dianggap sangat mendesak.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1303": {
+            "id": 1303,
+            "text": "Saya merasa menggunakan kendaraan dinas untuk urusan pribadi masih wajar selama sebentar. Selama tidak ada pihak lain yang mengetahui.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1304": {
+            "id": 1304,
+            "text": "Saya merasa menggunakan kendaraan dinas untuk urusan pribadi masih wajar selama sebentar. Bila dilakukan satu kali saja.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1305": {
+            "id": 1305,
+            "text": "Saya merasa menggunakan kendaraan dinas untuk urusan pribadi masih wajar selama sebentar. Jika itu dianggap membantu pekerjaan.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1306": {
+            "id": 1306,
+            "text": "Saya menilai respon di area yang belum dinyatakan aman tetap bisa dilakukan jika tim sedang terburu-buru. Menurut penilaian pribadi saya.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1307": {
+            "id": 1307,
+            "text": "Saya menilai respon di area yang belum dinyatakan aman tetap bisa dilakukan jika tim sedang terburu-buru. Jika situasi dianggap sangat mendesak.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1308": {
+            "id": 1308,
+            "text": "Saya menilai respon di area yang belum dinyatakan aman tetap bisa dilakukan jika tim sedang terburu-buru. Selama tidak ada pihak lain yang mengetahui.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1309": {
+            "id": 1309,
+            "text": "Saya menilai respon di area yang belum dinyatakan aman tetap bisa dilakukan jika tim sedang terburu-buru. Bila dilakukan satu kali saja.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1310": {
+            "id": 1310,
+            "text": "Saya menilai respon di area yang belum dinyatakan aman tetap bisa dilakukan jika tim sedang terburu-buru. Jika itu dianggap membantu pekerjaan.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1311": {
+            "id": 1311,
+            "text": "Saya menganggap ketidakhadiran 1 bulan tanpa kabar masih dapat dimaklumi tanpa proses administrasi. Menurut penilaian pribadi saya.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1312": {
+            "id": 1312,
+            "text": "Saya menganggap ketidakhadiran 1 bulan tanpa kabar masih dapat dimaklumi tanpa proses administrasi. Jika situasi dianggap sangat mendesak.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1313": {
+            "id": 1313,
+            "text": "Saya menganggap ketidakhadiran 1 bulan tanpa kabar masih dapat dimaklumi tanpa proses administrasi. Selama tidak ada pihak lain yang mengetahui.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1314": {
+            "id": 1314,
+            "text": "Saya menganggap ketidakhadiran 1 bulan tanpa kabar masih dapat dimaklumi tanpa proses administrasi. Bila dilakukan satu kali saja.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1315": {
+            "id": 1315,
+            "text": "Saya menganggap ketidakhadiran 1 bulan tanpa kabar masih dapat dimaklumi tanpa proses administrasi. Jika itu dianggap membantu pekerjaan.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1316": {
+            "id": 1316,
+            "text": "Saya merasa alat medis rumah sakit dapat dipinjamkan ke pihak luar selama nanti dikembalikan. Menurut penilaian pribadi saya.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1317": {
+            "id": 1317,
+            "text": "Saya merasa alat medis rumah sakit dapat dipinjamkan ke pihak luar selama nanti dikembalikan. Jika situasi dianggap sangat mendesak.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1318": {
+            "id": 1318,
+            "text": "Saya merasa alat medis rumah sakit dapat dipinjamkan ke pihak luar selama nanti dikembalikan. Selama tidak ada pihak lain yang mengetahui.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1319": {
+            "id": 1319,
+            "text": "Saya merasa alat medis rumah sakit dapat dipinjamkan ke pihak luar selama nanti dikembalikan. Bila dilakukan satu kali saja.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1320": {
+            "id": 1320,
+            "text": "Saya merasa alat medis rumah sakit dapat dipinjamkan ke pihak luar selama nanti dikembalikan. Jika itu dianggap membantu pekerjaan.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1321": {
+            "id": 1321,
+            "text": "Saya menganggap afiliasi dengan pihak kriminal tidak masalah selama tidak terlihat publik. Menurut penilaian pribadi saya.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1322": {
+            "id": 1322,
+            "text": "Saya menganggap afiliasi dengan pihak kriminal tidak masalah selama tidak terlihat publik. Jika situasi dianggap sangat mendesak.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1323": {
+            "id": 1323,
+            "text": "Saya menganggap afiliasi dengan pihak kriminal tidak masalah selama tidak terlihat publik. Selama tidak ada pihak lain yang mengetahui.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1324": {
+            "id": 1324,
+            "text": "Saya menganggap afiliasi dengan pihak kriminal tidak masalah selama tidak terlihat publik. Bila dilakukan satu kali saja.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1325": {
+            "id": 1325,
+            "text": "Saya menganggap afiliasi dengan pihak kriminal tidak masalah selama tidak terlihat publik. Jika itu dianggap membantu pekerjaan.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1326": {
+            "id": 1326,
+            "text": "Saya merasa laporan administrasi bisa disesuaikan agar atasan lebih mudah menerima. Menurut penilaian pribadi saya.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1327": {
+            "id": 1327,
+            "text": "Saya merasa laporan administrasi bisa disesuaikan agar atasan lebih mudah menerima. Jika situasi dianggap sangat mendesak.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1328": {
+            "id": 1328,
+            "text": "Saya merasa laporan administrasi bisa disesuaikan agar atasan lebih mudah menerima. Selama tidak ada pihak lain yang mengetahui.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1329": {
+            "id": 1329,
+            "text": "Saya merasa laporan administrasi bisa disesuaikan agar atasan lebih mudah menerima. Bila dilakukan satu kali saja.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1330": {
+            "id": 1330,
+            "text": "Saya merasa laporan administrasi bisa disesuaikan agar atasan lebih mudah menerima. Jika itu dianggap membantu pekerjaan.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1331": {
+            "id": 1331,
+            "text": "Saya menilai pelanggaran kecil terhadap SOP tidak perlu dibahas selama hasil akhirnya baik. Menurut penilaian pribadi saya.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1332": {
+            "id": 1332,
+            "text": "Saya menilai pelanggaran kecil terhadap SOP tidak perlu dibahas selama hasil akhirnya baik. Jika situasi dianggap sangat mendesak.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1333": {
+            "id": 1333,
+            "text": "Saya menilai pelanggaran kecil terhadap SOP tidak perlu dibahas selama hasil akhirnya baik. Selama tidak ada pihak lain yang mengetahui.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1334": {
+            "id": 1334,
+            "text": "Saya menilai pelanggaran kecil terhadap SOP tidak perlu dibahas selama hasil akhirnya baik. Bila dilakukan satu kali saja.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1335": {
+            "id": 1335,
+            "text": "Saya menilai pelanggaran kecil terhadap SOP tidak perlu dibahas selama hasil akhirnya baik. Jika itu dianggap membantu pekerjaan.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1336": {
+            "id": 1336,
+            "text": "Saya menganggap anggota baru boleh off duty tanpa izin atasan bila alasannya mendesak. Menurut penilaian pribadi saya.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1337": {
+            "id": 1337,
+            "text": "Saya menganggap anggota baru boleh off duty tanpa izin atasan bila alasannya mendesak. Jika situasi dianggap sangat mendesak.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1338": {
+            "id": 1338,
+            "text": "Saya menganggap anggota baru boleh off duty tanpa izin atasan bila alasannya mendesak. Selama tidak ada pihak lain yang mengetahui.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1339": {
+            "id": 1339,
+            "text": "Saya menganggap anggota baru boleh off duty tanpa izin atasan bila alasannya mendesak. Bila dilakukan satu kali saja.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1340": {
+            "id": 1340,
+            "text": "Saya menganggap anggota baru boleh off duty tanpa izin atasan bila alasannya mendesak. Jika itu dianggap membantu pekerjaan.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1341": {
+            "id": 1341,
+            "text": "Saya merasa panggilan di zona terlarang dapat langsung direspon tanpa koordinasi polisi jika tim yakin mampu. Menurut penilaian pribadi saya.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1342": {
+            "id": 1342,
+            "text": "Saya merasa panggilan di zona terlarang dapat langsung direspon tanpa koordinasi polisi jika tim yakin mampu. Jika situasi dianggap sangat mendesak.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1343": {
+            "id": 1343,
+            "text": "Saya merasa panggilan di zona terlarang dapat langsung direspon tanpa koordinasi polisi jika tim yakin mampu. Selama tidak ada pihak lain yang mengetahui.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1344": {
+            "id": 1344,
+            "text": "Saya merasa panggilan di zona terlarang dapat langsung direspon tanpa koordinasi polisi jika tim yakin mampu. Bila dilakukan satu kali saja.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1345": {
+            "id": 1345,
+            "text": "Saya merasa panggilan di zona terlarang dapat langsung direspon tanpa koordinasi polisi jika tim yakin mampu. Jika itu dianggap membantu pekerjaan.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1346": {
+            "id": 1346,
+            "text": "Saya menilai bantuan medis boleh ditunda jika pasien terlihat menyulitkan petugas. Menurut penilaian pribadi saya.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1347": {
+            "id": 1347,
+            "text": "Saya menilai bantuan medis boleh ditunda jika pasien terlihat menyulitkan petugas. Jika situasi dianggap sangat mendesak.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1348": {
+            "id": 1348,
+            "text": "Saya menilai bantuan medis boleh ditunda jika pasien terlihat menyulitkan petugas. Selama tidak ada pihak lain yang mengetahui.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1349": {
+            "id": 1349,
+            "text": "Saya menilai bantuan medis boleh ditunda jika pasien terlihat menyulitkan petugas. Bila dilakukan satu kali saja.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        },
+        "1350": {
+            "id": 1350,
+            "text": "Saya menilai bantuan medis boleh ditunda jika pasien terlihat menyulitkan petugas. Jika itu dianggap membantu pekerjaan.",
+            "trait": "trap",
+            "criteria": "Pertanyaan Jebakan",
+            "direction": "normal",
+            "weight": 0.7,
+            "trap": true,
+            "risky_answer": "ya"
+        }
+    },
+    "medical_traits": {
+        "focus": {
+            "2": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "17": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "35": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "47": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "6": {
+                "direction": "normal",
+                "weight": 0.8
+            },
+            "29": {
+                "direction": "normal",
+                "weight": 0.8
+            }
+        },
+        "social": {
+            "9": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "22": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "32": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "40": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "4": {
+                "direction": "reverse",
+                "weight": 0.7
+            }
+        },
+        "obedience": {
+            "3": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "8": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "15": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "28": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "26": {
+                "direction": "normal",
+                "weight": 0.8
+            },
+            "46": {
+                "direction": "normal",
+                "weight": 0.8
+            }
+        },
+        "consistency": {
+            "7": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "10": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "14": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "36": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "45": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "48": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "39": {
+                "direction": "reverse",
+                "weight": 0.8
+            }
+        },
+        "emotional_stability": {
+            "13": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "16": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "24": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "50": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "12": {
+                "direction": "reverse",
+                "weight": 0.9
+            }
+        },
+        "honesty_humility": {
+            "15": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "28": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "4": {
+                "direction": "reverse",
+                "weight": 0.8
+            },
+            "19": {
+                "direction": "reverse",
+                "weight": 0.8
+            },
+            "37": {
+                "direction": "reverse",
+                "weight": 0.8
+            },
+            "44": {
+                "direction": "reverse",
+                "weight": 0.8
+            },
+            "23": {
+                "direction": "normal",
+                "weight": 0.7
+            },
+            "8": {
+                "direction": "normal",
+                "weight": 0.7
+            }
+        }
+    }
+}

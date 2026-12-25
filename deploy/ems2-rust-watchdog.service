@@ -1,0 +1,6 @@
+[Unit]
+Description=Health check and restart ems2-rust
+
+[Service]
+Type=oneshot
+ExecStart=/mnt/project/ems2-rust/scripts/watchdog.sh

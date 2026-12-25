@@ -1,0 +1,10 @@
+[Unit]
+Description=Remove expired EMS2 Rust temporary identity images
+
+[Service]
+Type=oneshot
+WorkingDirectory=/mnt/project/ems2-rust
+Environment=APP_ENV=production
+Environment=APP_DEBUG=false
+ExecStart=/mnt/project/ems2-rust/target/release/ems2-rust identity:cleanup-temp
+TimeoutStartSec=120

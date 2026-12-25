@@ -1,0 +1,19 @@
+[Unit]
+Description=EMS2 Rust interview AI queue worker
+After=network-online.target ems2-rust.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/mnt/project/ems2-rust
+Environment=APP_ENV=production
+Environment=APP_DEBUG=false
+Environment=APP_URL=https://roxwoodhospitalime.my.id
+ExecStartPre=/mnt/project/ems2-rust/scripts/wait-for-postgres.sh
+ExecStart=/mnt/project/ems2-rust/target/release/ems2-rust queue:work database --queue=interviews --concurrency=1 --sleep=3
+Restart=always
+RestartSec=5
+TimeoutStopSec=120
+
+[Install]
+WantedBy=default.target

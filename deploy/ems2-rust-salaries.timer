@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh EMS2 salary history every fifteen minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=15min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

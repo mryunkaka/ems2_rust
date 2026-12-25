@@ -1,0 +1,12 @@
+[Unit]
+Description=EMS2 roxwood standby web
+After=network-online.target
+[Service]
+WorkingDirectory=/mnt/project/ems2-rust
+EnvironmentFile=%h/.config/ems2-rust/roxwood.env
+ExecStartPre=/mnt/project/ems2-rust/scripts/wait-for-postgres.sh
+ExecStart=/usr/bin/env SERVER_PORT=18084 /mnt/project/ems2-rust/target/release/ems2-rust
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=default.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Check EMS2 Rust pharmacy sessions periodically
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=30s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

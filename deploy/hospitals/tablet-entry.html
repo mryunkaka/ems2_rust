@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<title>EMS2 Roxwood</title>
+<p id="status">Membuka EMS2…</p>
+<script>
+const ancestors = Array.from(location.ancestorOrigins || []);
+const resources = [...new Set(ancestors.filter(origin => /^https:\/\/cfx-nui-[a-z0-9-]+$/.test(origin)))];
+for (let i = 0; i < Math.min(resources.length, 3); i++) {
+    const name = resources[i].slice(8);
+    document.cookie = 'ems_nui' + i + '=' + name + '; Path=/; Secure; SameSite=None; Max-Age=28800';
+}
+if (resources.length && !document.cookie.includes('ems_nui0=' + resources[0].slice(8))) {
+    document.getElementById('status').textContent = 'Tablet memblokir cookie EMS2. Izinkan cookie pihak ketiga untuk membuka sesi.';
+} else {
+    const next = new URL(location.href);
+    next.searchParams.set('ems_tablet', '1');
+    location.replace(next.href);
+}
+</script>
+</html>

@@ -1,0 +1,10 @@
+[Unit]
+Description=Synchronize EMS2 cooperation inputs every fifteen minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=15min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

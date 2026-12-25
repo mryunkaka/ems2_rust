@@ -1,0 +1,10 @@
+[Unit]
+Description=Clean EMS2 Rust temporary identity images daily
+
+[Timer]
+OnCalendar=*-*-* 00:00:00 Asia/Jakarta
+Persistent=true
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

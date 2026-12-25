@@ -1,0 +1,24 @@
+[Unit]
+Description=ems2-rust Laravel Rust application
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+OnFailure=ems2-rust-diagnose@%n.service
+
+[Service]
+Type=simple
+WorkingDirectory=/mnt/project/ems2-rust
+ExecStartPre=/mnt/project/ems2-rust/scripts/wait-for-postgres.sh
+Environment=APP_ENV=production
+Environment=APP_DEBUG=false
+Environment=APP_URL=https://roxwoodhospitalime.my.id
+Environment=SERVER_HOST=0.0.0.0
+Environment=SERVER_PORT=8082
+ExecStart=/mnt/project/ems2-rust/target/release/ems2-rust
+Restart=always
+RestartSec=5
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "EMS2 \u00b7 Profil MDT Roxwood",
+  "version": "2.2.0",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "alarms",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://roxwoodhospitalime.my.id/*",
+    "https://mdt.imeroleplay.com/*"
+  ],
+  "action": {
+    "default_title": "Sinkronkan ke EMS2",
+    "default_popup": "popup.html"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "mdt-roxwood@ems2-rust.saijaan.my.id"
+    }
+  },
+  "background": {
+    "scripts": [
+      "profile.js",
+      "background.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://roxwoodhospitalime.my.id/dashboard*"
+      ],
+      "js": [
+        "pharmacy.js"
+      ]
+    }
+  ]
+}

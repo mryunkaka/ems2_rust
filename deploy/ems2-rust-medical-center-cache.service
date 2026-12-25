@@ -1,0 +1,12 @@
+[Unit]
+Description=Synchronize EMS2 Medical Center source cache
+
+[Service]
+Type=oneshot
+WorkingDirectory=/mnt/project/ems2-rust
+Environment=APP_ENV=production
+Environment=APP_DEBUG=false
+Environment=EMS2_SOURCE_ROOT=/home/saidadam28/workspace/ems2
+ExecStartPre=/mnt/project/ems2-rust/scripts/wait-for-postgres.sh
+ExecStart=/usr/bin/bash /mnt/project/ems2-rust/scripts/sync-ems2-medical-center-cache.sh
+TimeoutStartSec=300

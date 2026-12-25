@@ -1,0 +1,28 @@
+[Unit]
+Description=Synchronize standard EMS2 medical record snapshots
+
+[Service]
+Type=oneshot
+WorkingDirectory=/mnt/project/ems2-rust
+Environment=EMS2_SOURCE_ROOT=/home/saidadam28/workspace/ems2
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStartPre=/mnt/project/ems2-rust/scripts/wait-for-postgres.sh
+ExecStart=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-standard-record-snapshots.py --apply
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-medical-center-snapshot-reports.py --apply
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-snapshot-identity-conflicts.py --apply
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/import-new-ems2-standard-records.py --apply
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-record-visibility.py --apply
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-private-record-links.py --apply
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/import-new-ems2-private-records.py --apply
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/reconcile-ems2-private-records.py --apply
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-imported-clinical-fields.py --apply
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-roster-record-memberships.py --apply
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-standard-physicians.py --apply
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-standard-team-names.py --apply
+TimeoutStartSec=300
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-roster-archives.py --apply
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-roster-positions.py --apply
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-roster-employment.py --apply
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-roster-leave-states.py --apply
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-roster-historical-members.py --apply
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-forensic-medics.py --apply

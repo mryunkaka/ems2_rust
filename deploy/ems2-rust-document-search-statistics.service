@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh EMS2 document search ranking statistics
+
+[Service]
+Type=oneshot
+WorkingDirectory=/mnt/project/ems2-rust
+Environment=EMS2_SOURCE_ROOT=/home/saidadam28/workspace/ems2
+ExecStartPre=/mnt/project/ems2-rust/scripts/wait-for-postgres.sh
+ExecStart=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-document-search-statistics.py --apply
+TimeoutStartSec=300

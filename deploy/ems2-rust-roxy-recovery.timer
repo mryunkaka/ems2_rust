@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodically recover EMS2 Rust Roxy queue
+
+[Timer]
+OnBootSec=60s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

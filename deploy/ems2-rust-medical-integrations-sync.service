@@ -1,0 +1,12 @@
+[Unit]
+Description=Preserve EMS2 Medical Center integration snapshots
+
+[Service]
+Type=oneshot
+WorkingDirectory=/mnt/project/ems2-rust
+Environment=EMS2_SOURCE_ROOT=/home/saidadam28/workspace/ems2
+ExecStartPre=/mnt/project/ems2-rust/scripts/wait-for-postgres.sh
+ExecStart=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-medical-integrations.py --apply
+TimeoutStartSec=300
+
+ExecStartPost=/usr/bin/python3 /mnt/project/ems2-rust/scripts/sync-ems2-medical-center-links.py --apply

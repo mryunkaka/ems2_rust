@@ -1,0 +1,1378 @@
+{
+    "medical_candidate": {
+        "focus": {
+            "2": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "17": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "35": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "47": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "6": {
+                "direction": "normal",
+                "weight": 0.8
+            },
+            "29": {
+                "direction": "normal",
+                "weight": 0.8
+            }
+        },
+        "social": {
+            "9": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "22": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "32": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "40": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "4": {
+                "direction": "reverse",
+                "weight": 0.7
+            }
+        },
+        "obedience": {
+            "3": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "8": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "15": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "28": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "26": {
+                "direction": "normal",
+                "weight": 0.8
+            },
+            "46": {
+                "direction": "normal",
+                "weight": 0.8
+            }
+        },
+        "consistency": {
+            "7": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "10": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "14": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "36": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "45": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "48": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "39": {
+                "direction": "reverse",
+                "weight": 0.8
+            }
+        },
+        "emotional_stability": {
+            "13": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "16": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "24": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "50": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "12": {
+                "direction": "reverse",
+                "weight": 0.9
+            }
+        },
+        "honesty_humility": {
+            "15": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "28": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "4": {
+                "direction": "reverse",
+                "weight": 0.8
+            },
+            "19": {
+                "direction": "reverse",
+                "weight": 0.8
+            },
+            "37": {
+                "direction": "reverse",
+                "weight": 0.8
+            },
+            "44": {
+                "direction": "reverse",
+                "weight": 0.8
+            },
+            "23": {
+                "direction": "normal",
+                "weight": 0.7
+            },
+            "8": {
+                "direction": "normal",
+                "weight": 0.7
+            }
+        }
+    },
+    "assistant_manager": {
+        "focus": {
+            "1101": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1102": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1103": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1104": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1105": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1106": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1107": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1108": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1109": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1110": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1111": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1112": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1113": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1114": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1115": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1116": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1117": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1118": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1119": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1120": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1121": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1122": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1123": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1124": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1125": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1126": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1127": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1128": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1129": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1130": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1131": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1132": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1133": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1134": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1135": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1136": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1137": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1138": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1139": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1140": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1141": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1142": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1143": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1144": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1145": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1146": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1147": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1148": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1149": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1150": {
+                "direction": "reverse",
+                "weight": 0.9
+            }
+        },
+        "social": {
+            "1151": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1152": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1153": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1154": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1155": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1156": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1157": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1158": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1159": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1160": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1161": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1162": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1163": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1164": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1165": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1166": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1167": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1168": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1169": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1170": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1171": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1172": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1173": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1174": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1175": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1176": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1177": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1178": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1179": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1180": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1181": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1182": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1183": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1184": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1185": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1186": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1187": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1188": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1189": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1190": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1191": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1192": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1193": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1194": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1195": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1196": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1197": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1198": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1199": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1200": {
+                "direction": "reverse",
+                "weight": 0.9
+            }
+        },
+        "obedience": {
+            "1001": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1002": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1003": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1004": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1005": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1006": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1007": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1008": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1009": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1010": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1011": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1012": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1013": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1014": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1015": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1016": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1017": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1018": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1019": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1020": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1021": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1022": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1023": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1024": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1025": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1026": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1027": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1028": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1029": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1030": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1031": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1032": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1033": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1034": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1035": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1036": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1037": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1038": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1039": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1040": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1041": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1042": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1043": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1044": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1045": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1046": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1047": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1048": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1049": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1050": {
+                "direction": "reverse",
+                "weight": 1
+            }
+        },
+        "consistency": {
+            "1051": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1052": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1053": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1054": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1055": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1056": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1057": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1058": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1059": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1060": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1061": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1062": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1063": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1064": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1065": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1066": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1067": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1068": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1069": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1070": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1071": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1072": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1073": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1074": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1075": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1076": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1077": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1078": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1079": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1080": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1081": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1082": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1083": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1084": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1085": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1086": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1087": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1088": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1089": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1090": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1091": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1092": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1093": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1094": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1095": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1096": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1097": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1098": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1099": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1100": {
+                "direction": "reverse",
+                "weight": 1
+            }
+        },
+        "emotional_stability": {
+            "1201": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1202": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1203": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1204": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1205": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1206": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1207": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1208": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1209": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1210": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1211": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1212": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1213": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1214": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1215": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1216": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1217": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1218": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1219": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1220": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1221": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1222": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1223": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1224": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1225": {
+                "direction": "normal",
+                "weight": 0.9
+            },
+            "1226": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1227": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1228": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1229": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1230": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1231": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1232": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1233": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1234": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1235": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1236": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1237": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1238": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1239": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1240": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1241": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1242": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1243": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1244": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1245": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1246": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1247": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1248": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1249": {
+                "direction": "reverse",
+                "weight": 0.9
+            },
+            "1250": {
+                "direction": "reverse",
+                "weight": 0.9
+            }
+        },
+        "honesty_humility": {
+            "1251": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1252": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1253": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1254": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1255": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1256": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1257": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1258": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1259": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1260": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1261": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1262": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1263": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1264": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1265": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1266": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1267": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1268": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1269": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1270": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1271": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1272": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1273": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1274": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1275": {
+                "direction": "normal",
+                "weight": 1
+            },
+            "1276": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1277": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1278": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1279": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1280": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1281": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1282": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1283": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1284": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1285": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1286": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1287": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1288": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1289": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1290": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1291": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1292": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1293": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1294": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1295": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1296": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1297": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1298": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1299": {
+                "direction": "reverse",
+                "weight": 1
+            },
+            "1300": {
+                "direction": "reverse",
+                "weight": 1
+            }
+        }
+    }
+}

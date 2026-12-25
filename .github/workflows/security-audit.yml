@@ -1,0 +1,49 @@
+name: Dependency security audit
+
+on:
+    push:
+        paths:
+            - Cargo.toml
+            - Cargo.lock
+            - package.json
+            - package-lock.json
+            - .github/workflows/security-audit.yml
+    pull_request:
+        paths:
+            - Cargo.toml
+            - Cargo.lock
+            - package.json
+            - package-lock.json
+            - .github/workflows/security-audit.yml
+    schedule:
+        - cron: '23 2 * * *'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    rust:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            checks: write
+            issues: write
+        steps:
+            - uses: actions/checkout@v7
+            - uses: rustsec/audit-check@v2.0.0
+              with:
+                  token: ${{ secrets.GITHUB_TOKEN }}
+
+    npm:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+            - name: Install dependencies
+              run: npm ci
+            - name: Audit dependencies
+              run: npm audit --audit-level=moderate

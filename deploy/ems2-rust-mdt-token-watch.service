@@ -1,0 +1,17 @@
+[Unit]
+Description=Keep the EMS MDT API credential aligned with the signed-in Chromium profile
+After=default.target
+
+[Service]
+Type=simple
+WorkingDirectory=/mnt/project/ems2-rust
+ExecStart=/usr/bin/node /mnt/project/ems2-rust/scripts/watch_mdt_chromium_token.mjs
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/mnt/project/ems2-rust/.env /mnt/project/ems2-rust
+
+[Install]
+WantedBy=default.target

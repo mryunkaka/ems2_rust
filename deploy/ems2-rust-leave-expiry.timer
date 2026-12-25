@@ -1,0 +1,10 @@
+[Unit]
+Description=Expire EMS2 Rust leave periods daily in Jakarta
+
+[Timer]
+OnCalendar=*-*-* 00:00:00 Asia/Jakarta
+Persistent=true
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

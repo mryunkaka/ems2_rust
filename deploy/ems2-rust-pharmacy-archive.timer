@@ -1,0 +1,10 @@
+[Unit]
+Description=Archive EMS2 pharmacy activity daily
+
+[Timer]
+OnCalendar=*-*-* 00:15:00 Asia/Jakarta
+Persistent=true
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

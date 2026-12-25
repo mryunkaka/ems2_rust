@@ -1,0 +1,12 @@
+[Unit]
+Description=Queue EMS2 Rust medical record validation
+
+[Service]
+Type=oneshot
+StandardOutput=null
+WorkingDirectory=/mnt/project/ems2-rust
+Environment=APP_ENV=production
+Environment=APP_DEBUG=false
+ExecStartPre=/mnt/project/ems2-rust/scripts/wait-for-postgres.sh
+ExecStart=/mnt/project/ems2-rust/target/release/ems2-rust medical-records:queue-validation
+TimeoutStartSec=120
