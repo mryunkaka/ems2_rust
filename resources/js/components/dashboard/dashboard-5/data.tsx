@@ -19,18 +19,24 @@ export type DashboardData = {
     records_by_type: ChartPoint[];
     active_staff_by_unit: ChartPoint[];
     pharmacy: { last_30_days_total: number; breakdown: ChartPoint[] };
-    duty_ranking: { full_name: string; hours: number }[];
-    salary_ranking: { period_label: string; ranking: { full_name: string; amount: number }[] } | null;
+    duty_ranking: { full_name: string; photo_url: string | null; hours: number }[];
+    salary_ranking: { start: string; end: string; estimated: boolean; ranking: { full_name: string; photo_url: string | null; amount: number }[] } | null;
     can_choose_unit: boolean;
     weekly_unit: string;
-    pharmacy_winners?: { label: string; medic: string | null; bonus: number }[];
+    pharmacy_winners?: { label: string; medic: string | null; photo_url: string | null; bonus: number }[];
     weekly: {
         range: string; start: string; end: string; pharmacy: ChartPoint[]; medical: ChartPoint[];
-        weeks: { start: string; end: string; income: number; winner: string | null; bonus: number }[];
+        weeks: { start: string; end: string; income: number; winner: string | null; photo_url: string | null; bonus: number }[];
     };
 };
 
 export type MetricTone = 'danger' | 'success' | 'warning' | 'info';
+
+const date = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
+
+export function formatDate(value: string) {
+    return date.format(new Date(value + 'T12:00:00Z'));
+}
 
 export type MetricCard = {
     id: string;

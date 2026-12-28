@@ -6,6 +6,35 @@ use laravel::testing::prelude::*;
 use support::create;
 
 #[laravel::test]
+async fn directory_shows_current_roxwood_leaders_only(app: Application) -> laravel::Result<()> {
+    let operator = create!(UserRh {
+        full_name: "dr. Programmer Roxwood",
+        password: "qa-pin",
+        is_active: 1,
+        is_verified: 1,
+        role: "Director",
+        unit_code: "roxwood"
+    }).await?;
+    for (name, role, age) in [("Director QA", "Director", 5), ("Old Deputy", "Vice Director", 3),
+                              ("Current Deputy", "Vice Director", 1)] {
+        let member = create!(UserRh {
+            full_name: name, password: "qa-pin", is_active: 1, is_verified: 1,
+            role: role, unit_code: "roxwood"
+        }).await?;
+        let id = member.id as i32;
+        db::query!("UPDATE user_rh SET position='paramedic', updated_at=now()-{age}::int*interval '1 day' WHERE id={id}")
+            .statement().await?;
+    }
+    let operator_id = operator.id as i32;
+    db::query!("UPDATE user_rh SET position='paramedic' WHERE id={operator_id}").statement().await?;
+    app.get("/dashboard/medical-directory").acting_as(&operator).await.assert_ok().assert_inertia()
+        .equals("data.summary.total_all", 2)
+        .equals("data.staff.0.full_name", "Current Deputy")
+        .equals("data.staff.1.full_name", "Director QA");
+    Ok(())
+}
+
+#[laravel::test]
 async fn directory_counts_center_records_only_when_present_in_source_roster(app: Application) -> laravel::Result<()> {
     let medic = create!(UserRh {
         full_name: "Roster Membership QA",
@@ -175,7 +204,7 @@ async fn medical_directory_is_scoped_to_authorized_units(app: Application) -> la
     })
     .await?;
     let director = create!(UserRh {
-        full_name: "Directory Director QA",
+        full_name: "Programmer Roxwood",
         password: "qa-pin",
         is_active: 1,
         is_verified: 1,
@@ -185,6 +214,8 @@ async fn medical_directory_is_scoped_to_authorized_units(app: Application) -> la
     .await?;
     let roxwood_id = roxwood.id as i32;
     let alta_id = alta.id as i32;
+    let director_id = director.id as i32;
+    db::query!("UPDATE user_rh SET can_view_all_units=1 WHERE id={director_id}").statement().await?;
     db::query!("UPDATE user_rh SET position='paramedic' WHERE id IN ({roxwood_id}, {alta_id})")
         .statement()
         .await?;
@@ -202,17 +233,17 @@ async fn medical_directory_is_scoped_to_authorized_units(app: Application) -> la
         .await
         .assert_ok()
         .assert_inertia()
-        .equals("unit", "roxwood")
+        .equals("unit", "alta")
         .equals("can_choose_unit", false)
         .equals("data.summary.total_all", 1);
     app.get(&format!("/dashboard/medical-directory/{roxwood_id}/history"))
         .acting_as(&alta)
         .await
-        .assert_ok();
+        .assert_status(404);
     app.get(&format!("/dashboard/medical-directory/{alta_id}/history"))
         .acting_as(&alta)
         .await
-        .assert_status(404);
+        .assert_ok();
     app.get("/dashboard/medical-directory?unit=alta")
         .acting_as(&director)
         .await

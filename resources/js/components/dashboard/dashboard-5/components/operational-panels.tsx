@@ -1,11 +1,12 @@
 import { Badge } from '@/components/reui/badge';
 import { Card, CardContent } from '@/components/ui/card';
-import { type ChartPoint } from '../data';
+import { formatDate, type ChartPoint, type DashboardData } from '../data';
 import { PanelCorners, PanelHeading } from './panel-heading';
+import { MedicIdentity } from './medic-identity';
 
 type PharmacySummary = { last_30_days_total: number; breakdown: ChartPoint[] };
-type DutyEntry = { full_name: string; hours: number };
-type SalarySummary = { period_label: string; ranking: { full_name: string; amount: number }[] };
+type DutyEntry = DashboardData['duty_ranking'][number];
+type SalarySummary = NonNullable<DashboardData['salary_ranking']>;
 
 export function PharmacyPanel({ pharmacy }: { pharmacy: PharmacySummary }) {
     const max = Math.max(1, ...pharmacy.breakdown.map((item) => item.value));
@@ -47,12 +48,9 @@ export function DutyRankingPanel({ ranking }: { ranking: DutyEntry[] }) {
                 {ranking.length ? (
                     <ol className="divide-border divide-y">
                         {ranking.map((item, index) => (
-                            <li key={`${item.full_name}-${index}`} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                                <span className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${index === 0 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
-                                    {index + 1}
-                                </span>
-                                <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.full_name}</span>
-                                <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{item.hours.toLocaleString('id-ID', { maximumFractionDigits: 1 })} jam</span>
+                            <li key={`${item.full_name}-${index}`} className="py-3 first:pt-0 last:pb-0">
+                                <MedicIdentity name={item.full_name} photo={item.photo_url} rank={index + 1}
+                                    detail={item.hours.toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jam'} />
                             </li>
                         ))}
                     </ol>
@@ -70,22 +68,21 @@ export function SalaryRankingPanel({ salary }: { salary: SalarySummary }) {
             <PanelCorners />
             <CardContent className="space-y-5 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                    <PanelHeading title="Ranking Gaji" description="Periode gaji terbaru" />
-                    <Badge variant="secondary" radius="full">{salary.period_label}</Badge>
+                    <PanelHeading title="Ranking Gaji" description={`Minggu ini · ${formatDate(salary.start)} – ${formatDate(salary.end)}`} />
+                    {salary.ranking.length > 0 && <Badge variant="secondary" radius="full">
+                        {salary.estimated ? 'Estimasi bonus 40%' : 'Gaji tercatat'}
+                    </Badge>}
                 </div>
                 {salary.ranking.length ? (
-                    <ol className="grid gap-x-8 md:grid-cols-2">
+                    <ol className="grid gap-x-8 @2xl:grid-cols-2">
                         {salary.ranking.map((item, index) => (
-                            <li key={`${item.full_name}-${index}`} className="border-border flex items-center gap-3 border-b py-2.5">
-                                <span className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${index === 0 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
-                                    {index + 1}
-                                </span>
-                                <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.full_name}</span>
-                                <span className="shrink-0 text-sm font-semibold tabular-nums">{currency.format(item.amount)}</span>
+                            <li key={`${item.full_name}-${index}`} className="border-border min-w-0 border-b py-3">
+                                <MedicIdentity name={item.full_name} photo={item.photo_url} rank={index + 1}
+                                    detail={currency.format(item.amount)} />
                             </li>
                         ))}
                     </ol>
-                ) : <p className="text-muted-foreground py-6 text-sm">Belum ada data gaji untuk periode terbaru.</p>}
+                ) : <p className="text-muted-foreground py-6 text-sm">Belum ada gaji atau transaksi farmasi minggu ini.</p>}
             </CardContent>
         </Card>
     );

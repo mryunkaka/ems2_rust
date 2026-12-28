@@ -1,0 +1,8 @@
+[Unit]
+Description=Check EMS2 main for a new public release
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+[Install]
+WantedBy=timers.target

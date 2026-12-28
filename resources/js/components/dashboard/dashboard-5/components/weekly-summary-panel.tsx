@@ -1,22 +1,19 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { Activity, CalendarRange, FileHeart, Pill } from 'lucide-react';
+import { CalendarRange, FileHeart, Pill } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Item, ItemMedia } from '@/components/ui/item';
 import { Frame, FramePanel } from '@/components/reui/frame';
 
 import { Card, CardContent } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import type { ChartPoint, DashboardData } from '../data';
+import { formatDate, type ChartPoint, type DashboardData } from '../data';
 import { PanelHeading } from './panel-heading';
+import { MedicIdentity } from './medic-identity';
 
 const money = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
-const date = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
-
-function formatDate(value: string) {
-    return date.format(new Date(value + 'T12:00:00Z'));
-}
 
 function MetricGroup({ title, metrics, currencyFrom = Infinity }: { title: string; metrics: ChartPoint[]; currencyFrom?: number }) {
     const Icon = title === 'Rekap Farmasi' ? Pill : FileHeart;
@@ -25,13 +22,13 @@ function MetricGroup({ title, metrics, currencyFrom = Infinity }: { title: strin
             <Item className="bg-primary/10 text-primary size-9 shrink-0 justify-center rounded-xl border-0 p-0">
                 <ItemMedia variant="icon"><Icon className="size-5" aria-hidden="true" /></ItemMedia>
             </Item>
-            <div><h2 className="font-semibold">{title}</h2><p className="text-muted-foreground text-xs">Ringkasan periode terpilih</p></div>
+            <h2 className="font-semibold">{title}</h2>
         </FramePanel>
         <FramePanel>
-            <div className="grid grid-cols-1 gap-3 @sm:grid-cols-2 @5xl:grid-cols-4">
-                {metrics.map((metric, index) => <div key={metric.label} className="border-border bg-muted/30 min-w-0 space-y-2 rounded-xl border p-3">
-                    <p className="text-muted-foreground text-sm">{metric.label}</p>
-                    <p className="text-xl font-semibold tabular-nums">{index >= currencyFrom ? money.format(metric.value) : metric.value.toLocaleString('id-ID')}</p>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-5 @2xl:grid-cols-4">
+                {metrics.map((metric, index) => <div key={metric.label} className={index >= currencyFrom ? 'bg-muted/60 col-span-2 rounded-lg p-3 @3xl:col-span-1' : 'min-w-0'}>
+                    <p className="text-muted-foreground text-xs leading-5">{metric.label}</p>
+                    <p className="mt-1 text-lg font-semibold tabular-nums [overflow-wrap:anywhere]">{index >= currencyFrom ? money.format(metric.value) : metric.value.toLocaleString('id-ID')}</p>
                 </div>)}
             </div>
         </FramePanel>
@@ -40,6 +37,8 @@ function MetricGroup({ title, metrics, currencyFrom = Infinity }: { title: strin
 
 export function WeeklySummaryPanel({ dashboard }: { dashboard: DashboardData }) {
     const { weekly, weekly_unit, can_choose_unit } = dashboard;
+    const { current_account: account } = usePage<{ current_account?: { photo_url?: string | null; role: string } }>().props;
+    const initials = dashboard.full_name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
     const [range, setRange] = useState(weekly.range);
     const [from, setFrom] = useState(weekly.start);
     const [to, setTo] = useState(weekly.end);
@@ -48,15 +47,19 @@ export function WeeklySummaryPanel({ dashboard }: { dashboard: DashboardData }) 
         month1: 'Bulan Ini', custom: 'Rentang Custom' };
     const maxIncome = Math.max(1, ...weekly.weeks.map(week => week.income));
     return <section className="space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
+        <Frame>
+        <FramePanel className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3">
-                <Item className="bg-primary text-primary-foreground size-12 shrink-0 justify-center rounded-2xl border-0 p-0 shadow-sm">
-                    <ItemMedia variant="icon"><Activity className="size-6" aria-hidden="true" /></ItemMedia>
-                </Item>
-                <div>
-                    <p className="text-primary dark:text-foreground text-xs font-semibold tracking-wide">{weekly_unit === 'alta' ? 'ALTA EMS' : 'ROXWOOD EMS'}</p>
-                    <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-                    <p className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm"><CalendarRange className="size-4" aria-hidden="true" />{weekly_unit === 'alta' ? 'Alta' : 'Roxwood'} · {formatDate(weekly.start)} – {formatDate(weekly.end)}</p>
+                <Link href="/dashboard/account-settings" aria-label="Pengaturan akun" className="rounded-full focus-visible:ring-2">
+                    <Avatar className="size-14 @md:size-16">
+                        <AvatarImage className="object-cover" src={account?.photo_url || undefined} alt="" />
+                        <AvatarFallback className="bg-primary/10 text-primary font-semibold">{initials}</AvatarFallback>
+                    </Avatar>
+                </Link>
+                <div className="min-w-0">
+                    <h1 className="text-muted-foreground text-sm">Dashboard {weekly_unit === 'alta' ? 'Alta' : 'Roxwood'} EMS</h1>
+                    <p className="text-xl font-semibold tracking-tight [overflow-wrap:anywhere] @md:text-2xl">{dashboard.full_name}</p>
+                    <p className="text-muted-foreground text-sm">{account?.role}</p>
                 </div>
             </div>
             {can_choose_unit && <nav aria-label="Unit dashboard" className="flex gap-2">
@@ -67,14 +70,15 @@ export function WeeklySummaryPanel({ dashboard }: { dashboard: DashboardData }) 
                     {unit === 'alta' ? 'Alta' : 'Roxwood'}
                 </Link>)}
             </nav>}
-        </header>
-        <Card><CardContent>
+        </FramePanel>
+        <FramePanel className="flex flex-wrap items-center justify-between gap-3">
+            <p className="flex items-center gap-2 text-sm font-medium"><CalendarRange className="size-4" aria-hidden="true" />{formatDate(weekly.start)} – {formatDate(weekly.end)}</p>
             <form className="flex flex-wrap items-end gap-3" onSubmit={e => {
                 e.preventDefault();
                 router.get('/dashboard', { unit: weekly_unit, range, ...(range === 'custom' ? { from, to } : {}) });
             }}>
                 <label className="grid gap-1 text-sm">Rentang
-                    <Select value={range} onValueChange={value => { if (value) setRange(value); }}>
+                    <Select items={ranges} value={range} onValueChange={value => { if (value) setRange(value); }}>
                         <SelectTrigger className="w-full" aria-label="Rentang"><SelectValue /></SelectTrigger>
                         <SelectContent>
                             {Object.entries(ranges).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
@@ -87,17 +91,17 @@ export function WeeklySummaryPanel({ dashboard }: { dashboard: DashboardData }) 
                 </>}
                 <Button type="submit">Terapkan</Button>
             </form>
-        </CardContent></Card>
+        </FramePanel>
+        </Frame>
         <MetricGroup title="Rekap Farmasi" metrics={weekly.pharmacy} currencyFrom={9} />
         <MetricGroup title="Rekap Medis" metrics={weekly.medical} />
-        {dashboard.pharmacy_winners && <section className="space-y-3" aria-label="Pharmacy Bonus Leaders">
-            <h2 className="text-lg font-semibold">Pharmacy Bonus Leaders</h2>
+        {dashboard.pharmacy_winners && <section className="space-y-3" aria-label="Bonus farmasi tertinggi">
+            <h2 className="text-lg font-semibold">Bonus farmasi tertinggi</h2>
             <div className="grid gap-3 @md:grid-cols-3">
                 {dashboard.pharmacy_winners.map(winner => <Card key={winner.label}>
                     <CardContent className="space-y-1 p-4">
                         <p className="text-muted-foreground text-sm">{winner.label}</p>
-                        <p className="break-words font-semibold">{winner.medic ?? '—'}</p>
-                        <p className="text-muted-foreground text-sm tabular-nums">{money.format(winner.bonus)}</p>
+                        <MedicIdentity name={winner.medic} photo={winner.photo_url} detail={money.format(winner.bonus)} />
                     </CardContent>
                 </Card>)}
             </div>
@@ -119,8 +123,7 @@ export function WeeklySummaryPanel({ dashboard }: { dashboard: DashboardData }) 
                 <PanelHeading title="Juara Mingguan (Medis)" description="Bonus farmasi tertinggi per minggu" />
                 {weekly.weeks.map(week => <div key={week.start} className="border-b pb-3 last:border-0">
                     <p className="text-muted-foreground text-xs">{formatDate(week.start)} – {formatDate(week.end)}</p>
-                    <p className="font-medium">{week.winner || '—'}</p>
-                    <p className="text-muted-foreground text-sm">{money.format(week.bonus)}</p>
+                    <MedicIdentity name={week.winner} photo={week.photo_url} detail={money.format(week.bonus)} />
                 </div>)}
             </CardContent></Card>
         </div>

@@ -1,0 +1,9 @@
+[Unit]
+Description=Publish tested origin/main to Roxwood
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/mnt/project/ems2-public/deploy.sh
+TimeoutStartSec=1h
+Nice=10
+UMask=0077

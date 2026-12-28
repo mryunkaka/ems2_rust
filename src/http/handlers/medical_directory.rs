@@ -192,8 +192,13 @@ pub async fn index(
                WHERE NOT EXISTS (SELECT 1 FROM ems2_roster_archives a
                  WHERE a.kind='discipline' AND a.local_id=c.id AND a.local_fingerprint=md5(to_jsonb(c)::text))
                GROUP BY subject_user_id
-           ), roster AS (
+           ), candidates AS (
                SELECT staff.*,
+                      lower(replace(trim(staff.role),'_',' ')) AS leadership_role,
+                      row_number() OVER (
+                          PARTITION BY lower(replace(trim(staff.role),'_',' '))
+                          ORDER BY (staff.is_active=1) DESC NULLS LAST, staff.updated_at DESC NULLS LAST, staff.id DESC
+                      ) AS role_order,
                       CASE
                         WHEN staff.is_active IS DISTINCT FROM 1 THEN
                           CASE WHEN staff.resigned_at IS NOT NULL OR NULLIF(BTRIM(staff.resign_reason), '') IS NOT NULL
@@ -233,9 +238,16 @@ pub async fn index(
                       END AS tenure_label
                FROM user_rh AS staff
                WHERE staff.position IN ('trainee', 'paramedic', 'co_asst', 'general_practitioner', 'specialist')
+                 AND (lower({unit}) <> 'roxwood' OR
+                      lower(trim(staff.full_name)) !~ '^(dr[.]?[[:space:]]+)?programmer[[:space:]]+roxwood$')
                  AND NOT EXISTS (SELECT 1 FROM ems2_roster_historical_members h WHERE h.local_id=staff.id
                    AND h.profile_fingerprint=ems2_roster_profile_fingerprint(staff))
                  AND LOWER(COALESCE(staff.unit_code, 'roxwood')) = LOWER({unit})
+           )
+           , roster AS (
+               SELECT * FROM candidates
+               WHERE lower({unit}) <> 'roxwood' OR coalesce(leadership_role,'') NOT IN ('director','vice director')
+                  OR (is_active=1 AND role_order=1)
            )
            SELECT roster.id, roster.profile_photo IS NOT NULL AS has_photo, roster.full_name, roster.position, roster.division, roster.role,
                   (TO_CHAR(roster.tanggal_masuk, 'DD') || ' ' || (ARRAY['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'])[EXTRACT(MONTH FROM roster.tanggal_masuk)::int] || ' ' || TO_CHAR(roster.tanggal_masuk, 'YY')) AS joined_at,

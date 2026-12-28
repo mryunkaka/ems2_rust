@@ -10,6 +10,8 @@ use super::staff_search::{position_label, role_label};
 
 #[derive(Serialize)]
 pub struct Activity {
+    #[serde(skip)]
+    pub medic_id: Option<i32>,
     pub id: String,
     #[serde(rename = "type")]
     pub activity_type: String,
@@ -21,6 +23,7 @@ pub struct Activity {
 
 #[derive(Serialize)]
 pub struct DisplayActivity {
+    pub photo_url: Option<String>,
     pub id: String,
     pub activity_type: String,
     pub medic_name: String,
@@ -40,7 +43,7 @@ pub async fn legacy(Authenticated(user): Authenticated<UserRh>) -> laravel::Resu
 pub async fn load(unit: &str) -> laravel::Result<Vec<Activity>> {
     let rows = db::query!(r#"
         WITH events AS (
-            SELECT 'farmasi' AS source,
+            SELECT medic_user_id::int AS medic_id, 'farmasi' AS source,
                    coalesce(ems2_source_id::text, 'local-' || id::text) AS raw_id, activity_type AS kind,
                    medic_name AS name, description, created_at AS happened_at,
                    NULL::text AS detail_a, NULL::text AS detail_b, NULL::text AS detail_c, 30 AS cap
@@ -49,51 +52,51 @@ pub async fn load(unit: &str) -> laravel::Result<Vec<Activity>> {
                 ORDER BY created_at DESC NULLS LAST, id::text DESC LIMIT 30
             ) farmasi
             UNION ALL
-            SELECT 'cuti_request', r.id::text, 'leave_request', u.full_name,
+            SELECT u.id, 'cuti_request', r.id::text, 'leave_request', u.full_name,
                    concat('Mengajukan cuti ',coalesce(r.request_code,concat('#',r.id)),
                           ' (',to_char(r.start_date,'DD Mon'),' - ',to_char(r.end_date,'DD Mon'),')'),
                    r.created_at AT TIME ZONE 'Asia/Jakarta',NULL,NULL,NULL,15
             FROM cuti_requests r JOIN user_rh u ON u.id=r.user_id
             WHERE r.status='pending' AND lower(coalesce(u.unit_code,'roxwood'))=lower({unit})
             UNION ALL
-            SELECT 'cuti_review',r.id::text,CASE WHEN r.status='approved' THEN 'leave_approved' ELSE 'leave_rejected' END,
+            SELECT u.id, 'cuti_review',r.id::text,CASE WHEN r.status='approved' THEN 'leave_approved' ELSE 'leave_rejected' END,
                    u.full_name,concat('Pengajuan cuti ',CASE WHEN r.status='approved' THEN 'disetujui ' ELSE 'ditolak ' END,
                    coalesce(r.request_code,concat('#',r.id)),' (',to_char(r.start_date,'DD Mon'),' - ',to_char(r.end_date,'DD Mon'),')'),
                    coalesce(r.approved_at,r.updated_at,r.created_at) AT TIME ZONE 'Asia/Jakarta',NULL,NULL,NULL,15
             FROM cuti_requests r JOIN user_rh u ON u.id=r.user_id
             WHERE r.status IN ('approved','rejected') AND lower(coalesce(u.unit_code,'roxwood'))=lower({unit})
             UNION ALL
-            SELECT 'user_on_leave',id::text,'on_leave',full_name,
+            SELECT id, 'user_on_leave',id::text,'on_leave',full_name,
                    concat('Sedang cuti',CASE WHEN cuti_start_date IS NOT NULL AND cuti_end_date IS NOT NULL
                    THEN concat(' ',to_char(cuti_start_date,'DD Mon'),' - ',to_char(cuti_end_date,'DD Mon')) ELSE '' END),
                    cuti_approved_at AT TIME ZONE 'Asia/Jakarta',NULL,NULL,NULL,15
             FROM user_rh WHERE cuti_status='active' AND cuti_approved_at IS NOT NULL
               AND lower(coalesce(unit_code,'roxwood'))=lower({unit})
             UNION ALL
-            SELECT 'resign_request',r.id::text,'resign_request',u.full_name,
+            SELECT u.id, 'resign_request',r.id::text,'resign_request',u.full_name,
                    concat('Mengajukan resign ',coalesce(r.request_code,concat('#',r.id))),
                    r.created_at AT TIME ZONE 'Asia/Jakarta',NULL,NULL,NULL,15
             FROM resign_requests r JOIN user_rh u ON u.id=r.user_id
             WHERE r.status='pending' AND lower(coalesce(u.unit_code,'roxwood'))=lower({unit})
             UNION ALL
-            SELECT 'resign_approved',r.id::text,'resign',u.full_name,
+            SELECT u.id, 'resign_approved',r.id::text,'resign',u.full_name,
                    concat('Resign disetujui ',coalesce(r.request_code,concat('#',r.id))),
                    r.approved_at AT TIME ZONE 'Asia/Jakarta',NULL,NULL,NULL,15
             FROM resign_requests r JOIN user_rh u ON u.id=r.user_id
             WHERE r.status='approved' AND r.approved_at IS NOT NULL AND lower(coalesce(u.unit_code,'roxwood'))=lower({unit})
             UNION ALL
-            SELECT 'promotion_request',r.id::text,'promotion_request',u.full_name,'',
+            SELECT u.id, 'promotion_request',r.id::text,'promotion_request',u.full_name,'',
                    r.submitted_at AT TIME ZONE 'Asia/Jakarta',r.from_position::text,r.to_position::text,NULL,15
             FROM position_promotion_requests r JOIN user_rh u ON u.id=r.user_id
             WHERE r.status='pending' AND lower(coalesce(u.unit_code,'roxwood'))=lower({unit})
             UNION ALL
-            SELECT 'promotion_review',r.id::text,CASE WHEN r.status='approved' THEN 'promotion_approved' ELSE 'promotion_rejected' END,
+            SELECT u.id, 'promotion_review',r.id::text,CASE WHEN r.status='approved' THEN 'promotion_approved' ELSE 'promotion_rejected' END,
                    u.full_name,'',r.reviewed_at AT TIME ZONE 'Asia/Jakarta',r.from_position::text,r.to_position::text,r.status::text,15
             FROM position_promotion_requests r JOIN user_rh u ON u.id=r.user_id
             WHERE r.status IN ('approved','rejected') AND r.reviewed_at IS NOT NULL
               AND lower(coalesce(u.unit_code,'roxwood'))=lower({unit})
             UNION ALL
-            SELECT 'medical_record',r.id::text,'medical_record',coalesce(c.full_name,'Medis'),
+            SELECT c.id, 'medical_record',r.id::text,'medical_record',coalesce(c.full_name,'Medis'),
                    concat('Input rekam medis pasien ',r.patient_name,
                      CASE WHEN d.full_name IS NOT NULL THEN concat(' (DPJP: ',d.full_name,')') ELSE '' END),
                    r.created_at AT TIME ZONE 'Asia/Jakarta',NULL,NULL,NULL,15
@@ -103,7 +106,7 @@ pub async fn load(unit: &str) -> laravel::Result<Vec<Activity>> {
                 ORDER BY r.created_at DESC NULLS LAST,r.id::text DESC LIMIT 15
             ) r LEFT JOIN user_rh c ON c.id=r.created_by LEFT JOIN user_rh d ON d.id=r.doctor_id
             UNION ALL
-            SELECT 'ems_service',id::text,'medical_service',medic_name,
+            SELECT NULL, 'ems_service',id::text,'medical_service',medic_name,
                    concat('Input layanan ',service_type,
                    CASE WHEN nullif(service_detail,'') IS NOT NULL THEN concat(' - ',service_detail) ELSE '' END,
                    CASE WHEN nullif(patient_name,'') IS NOT NULL THEN concat(' untuk ',patient_name) ELSE '' END),
@@ -113,21 +116,21 @@ pub async fn load(unit: &str) -> laravel::Result<Vec<Activity>> {
                 ORDER BY created_at DESC NULLS LAST,id::text DESC LIMIT 20
             ) services
             UNION ALL
-            SELECT 'account_created',id::text,'account_created',full_name,'',
+            SELECT id, 'account_created',id::text,'account_created',full_name,'',
                    created_at AT TIME ZONE 'Asia/Jakarta',position::text,role::text,batch::text,20
             FROM (
                 SELECT * FROM user_rh WHERE lower(coalesce(unit_code,'roxwood'))=lower({unit})
                 ORDER BY created_at DESC NULLS LAST,id::text DESC LIMIT 20
             ) accounts
             UNION ALL
-            SELECT 'applicant_new',id::text,'applicant_new',ic_name,'Pendaftar baru mengisi form rekrutmen',
+            SELECT NULL, 'applicant_new',id::text,'applicant_new',ic_name,'Pendaftar baru mengisi form rekrutmen',
                    created_at,NULL,NULL,NULL,20
             FROM (
                 SELECT * FROM medical_applicants 
                 ORDER BY created_at DESC NULLS LAST,id::text DESC LIMIT 20
             ) applicants
             UNION ALL
-            SELECT 'applicant_final',d.id::text,CASE WHEN d.final_result='lolos' THEN 'candidate_accepted' ELSE 'candidate_rejected' END,
+            SELECT NULL, 'applicant_final',d.id::text,CASE WHEN d.final_result='lolos' THEN 'candidate_accepted' ELSE 'candidate_rejected' END,
                    a.ic_name,concat('Keputusan akhir kandidat: ',CASE WHEN d.final_result='lolos' THEN 'diterima' ELSE 'ditolak' END),
                    d.decided_at,NULL,NULL,NULL,20
             FROM applicant_final_decisions d JOIN medical_applicants a ON a.id=d.applicant_id
@@ -136,7 +139,7 @@ pub async fn load(unit: &str) -> laravel::Result<Vec<Activity>> {
             SELECT *,row_number() OVER (PARTITION BY source ORDER BY happened_at DESC,raw_id DESC) AS rn
             FROM events WHERE happened_at IS NOT NULL
         )
-        SELECT source,raw_id,kind,name,description,detail_a,detail_b,detail_c,
+        SELECT medic_id::int,source,raw_id,kind,name,description,detail_a,detail_b,detail_c,
                floor(extract(epoch FROM happened_at))::bigint AS timestamp,
                (floor(extract(epoch FROM CURRENT_TIMESTAMP)) - floor(extract(epoch FROM happened_at)))::bigint AS age
         FROM ranked WHERE rn <= cap AND happened_at >= to_timestamp(1)
@@ -194,6 +197,7 @@ pub async fn load(unit: &str) -> laravel::Result<Vec<Activity>> {
                     .unwrap_or_default()
             };
             Ok(Activity {
+                medic_id: row.try_get("medic_id")?,
                 id: format!("{}-{}", source, row.try_get::<String>("raw_id")?),
                 activity_type: row.try_get("kind")?,
                 medic_name: row

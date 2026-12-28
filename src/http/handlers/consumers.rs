@@ -687,7 +687,7 @@ pub async fn check_missing(
         WHERE length({cid}::text) BETWEEN 6 AND 20 AND {cid} ~ '^[A-Z0-9]+$' AND {cid} ~ '[A-Z]'
         AND NOT EXISTS(SELECT FROM consumer_profiles WHERE citizen_id={cid} AND nullif(trim(name),'') IS NOT NULL)
         AND (({automatic} AND EXISTS(SELECT FROM pharmacy_mdt_requests WHERE citizen_id={cid}
-            AND requested_by=5 AND claimed_at>now()-interval '40 seconds'))
+            AND claimed_at>now()-interval '40 seconds'))
           OR (NOT {automatic} AND EXISTS(SELECT FROM pharmacy_summary_sales s
             LEFT JOIN identity_master i ON i.id=s.identity_id
             WHERE lower(coalesce(s.unit_code,'roxwood'))={unit}

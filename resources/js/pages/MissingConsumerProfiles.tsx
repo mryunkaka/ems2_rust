@@ -25,7 +25,7 @@ export default function MissingConsumerProfiles({ buyers, unit, can_sync }: Prop
         router.reload({ only: ['buyers'], onFinish: () => { busy.current = false; setLoading(false); } });
     }
     useEffect(() => {
-        const timer = setInterval(refresh, 30000);
+        const timer = setInterval(refresh, 10000);
         window.addEventListener('focus', refresh);
         return () => { clearInterval(timer); window.removeEventListener('focus', refresh); };
     }, []);
@@ -70,7 +70,7 @@ export default function MissingConsumerProfiles({ buyers, unit, can_sync }: Prop
                             </Button>)}
                         <Button className="sm:ml-auto" variant="outline" disabled={loading} onClick={refresh}><RefreshCw /> Muat ulang</Button>
                     </div>
-                    <p className="px-5 text-sm text-muted-foreground">Penjual dan pembelian mengikuti transaksi terakhir. Daftar diperbarui setiap 30 detik. Periksa langsung di MDT sebelum verifikasi. {can_sync && 'Pencarian otomatis mengutamakan petugas farmasi.'}</p>
+                    <p className="px-5 text-sm text-muted-foreground">Penjual dan pembelian mengikuti transaksi terakhir. Daftar diperbarui setiap 10 detik. Periksa langsung di MDT sebelum verifikasi. {can_sync && 'Pencarian otomatis mengutamakan petugas farmasi.'}</p>
                     {error && <p role="alert" className="px-5 text-destructive">{error}</p>}
                     <div className="flex flex-wrap items-center gap-3 px-5">
                         <Input type="search" className="max-w-sm" placeholder="Cari ID, penjual, atau barang" aria-label="Cari ID, penjual, atau barang"

@@ -1,4 +1,4 @@
-function readProfile() {
+function readProfile(expectedCustomId) {
     if (location.origin !== 'https://mdt.imeroleplay.com') return;
     const id = location.pathname.match(/^\/profile\/([a-z0-9]{6,20})\/?$/i)?.[1].toUpperCase();
     if (!id) return;
@@ -14,12 +14,19 @@ function readProfile() {
         }
     }
     if (field('citizen id')?.toUpperCase() !== id || !field('name')) return;
-    return {citizen_id:id, name:field('name'), birth_date:field('date of birth'),
+    if (expectedCustomId) {
+        const custom = field('custom cid (vvip)') || field('custom cid');
+        if (custom?.toUpperCase() !== expectedCustomId) return;
+    }
+    const birthDate = field('date of birth')?.replace(/^(\d{4})-(\d{1,2})-(\d{1,2})$/,
+        (_, year, month, day) => [year, month.padStart(2,'0'), day.padStart(2,'0')].join('-'));
+    return {citizen_id:id, name:field('name'), birth_date:birthDate,
         phone_number:field('phone number'), gender:field('gender'), fingerprint:field('fingerprint'), job:field('job')};
 }
 
-async function save(profile, empty = false) {
-    if (location.origin !== 'https://roxwoodhospitalime.my.id' || !location.pathname.startsWith('/dashboard')) return 403;
+async function save(profile, empty = false, origin = 'https://roxwoodhospitalime.my.id') {
+    if (!['https://roxwoodhospitalime.my.id','https://ems2-rust.saijaan.my.id'].includes(origin) ||
+        location.origin !== origin || !location.pathname.startsWith('/dashboard')) return 403;
     const page = document.querySelector('script[data-page="app"]');
     const props = page && JSON.parse(page.textContent).props;
     if (!props?.can_switch_hospital || Number(props.current_account?.id) !== 5 ||
@@ -64,6 +71,10 @@ async function searchVisibleProfile(id) {
     if (!button || button.disabled) return false;
     const empty = () => find('p,span,div,h3,h4', 'No results found');
     const previous = empty();
+    const resultIds = () => [...document.body.innerText.matchAll(/\bID:\s*([A-Z0-9]{6,20})\b/gi)]
+        .map(m => m[1].toUpperCase());
+    const before = resultIds().join(',');
+    let lastResults = '', stableSince = 0;
     let loading = false;
     const observer = new MutationObserver(records => {
         if (button.disabled || records.some(r => (r.target === button && r.attributeName === 'disabled') ||
@@ -82,7 +93,31 @@ async function searchVisibleProfile(id) {
             .filter(el => visible(el) && exact.test(el.innerText) && el.innerText.length < 180).pop();
         if (match) { match.click(); return true; }
         const current = empty();
-        if (current && (loading || !previous || !previous.isConnected) && Date.now() > deadline - 4500 && !button.disabled && select.value === option.value &&
+        const ids = resultIds();
+        const signature = ids.join(',');
+        if (signature !== lastResults) {
+            lastResults = signature;
+            stableSince = Date.now();
+        }
+        const custom = [...document.querySelectorAll('span,p,small,div,button,a')]
+            .filter(el => visible(el) && el.innerText.length < 180)
+            .map(el => [el, el.innerText.match(/\bID:\s*([A-Z0-9]{6,20})\s*\|\s*Custom CID:\s*([A-Z0-9]{6,20})(?=\s*(?:\||$))/i)])
+            .filter(([,m]) => m && m[2].toUpperCase() === id);
+        if (custom.length && ids.length === 1 && (loading || signature !== before) &&
+            Date.now() - stableSince >= 1200 && !button.disabled && select.value === option.value &&
+            !/load more|next page|show more|searching|loading|network error|unauthorized|rate limit/i.test(document.body.innerText)) {
+            const [card, match] = custom.at(-1);
+            if (match[1].toUpperCase() !== ids[0]) return false;
+            card.click();
+            return {canonical:ids[0]};
+        }
+        if (custom.length) continue;
+        // MDT also returns substring hits. Never open a different citizen's card.
+        const partialOnly = ids.length > 0 && signature !== before && Date.now() - stableSince >= 1200 &&
+            ids.every(value => value !== id && value.includes(id)) &&
+            !/load more|next page|show more|searching|loading|\bnext\b/i.test(document.body.innerText);
+        const freshEmpty = current && !ids.length && (loading || !previous || !previous.isConnected);
+        if ((freshEmpty || partialOnly) && Date.now() > deadline - 4500 && !button.disabled && select.value === option.value &&
             find('button','Search') && !/failed to fetch|network error|rate limit|try again|unauthorized/i.test(document.body.innerText)) return 'empty';
     }
     return false;

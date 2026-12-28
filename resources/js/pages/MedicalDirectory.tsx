@@ -1,3 +1,4 @@
+import { MedicPortrait } from '@/components/medic-portrait';
 import { FormSelect } from '@/components/form-select';
 import { PageSizeSelect } from '@/components/table-pagination';
 import { nativeSelectClass } from '@/components/ui/select';
@@ -89,12 +90,8 @@ function levelOf(m: RosterMember) {
 }
 
 function Portrait({ member, unit, large = false }: { member: RosterMember; unit: string; large?: boolean }) {
-    const [failed, setFailed] = useState(false);
-    const initials = member.full_name.replace(/^dr[.]?\s+/i, '').split(',')[0].split(/\s+/).slice(0,2).map(part => part[0]).join('');
-    const style = (large ? 'size-20 text-xl' : 'size-12 text-sm') + ' shrink-0 rounded-full ring-2 ring-background shadow-sm';
-    return member.has_photo && !failed
-        ? <img alt="" loading="lazy" className={style + ' object-cover'} src={`/dashboard/medical-directory/${member.id}/photo?unit=${unit}`} onError={() => setFailed(true)} />
-        : <span aria-hidden className={style + ' grid place-items-center bg-primary/10 font-semibold uppercase text-primary'}>{initials}</span>;
+    return <MedicPortrait name={member.full_name} large={large}
+        src={member.has_photo ? `/dashboard/medical-directory/${member.id}/photo?unit=${unit}` : null} />;
 }
 
 const divisionOrder = ['Human Resource (HR)', 'Komdis', 'Medical Affair', 'General Affair'];
@@ -158,17 +155,17 @@ function Structure({ staff, unit, select }: { staff: RosterMember[]; unit: strin
             if (!members.length) return null;
             const leader = index < 2;
             const cards = (people: RosterMember[]) => <div className={leader ? 'flex flex-wrap justify-center gap-4' : 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'}>
-                {people.map(m => <button key={m.id} type="button" onClick={() => select(m)}
-                    className={'group flex min-w-0 items-center gap-3 rounded-2xl border bg-card p-4 shadow-sm transition-colors hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary ' +
+                {people.map(m => <div key={m.id}
+                    className={'group relative flex min-w-0 items-center gap-3 rounded-2xl border bg-card p-4 shadow-sm transition-colors hover:border-primary/50 focus-within:ring-2 focus-within:ring-primary ' +
                         (leader ? 'w-full max-w-sm flex-col border-t-2 border-t-primary text-center' : 'text-left')}>
                     <Portrait member={m} unit={unit} large={leader}/>
                     <span className="min-w-0 space-y-1">
-                        <span className="block break-words font-semibold leading-snug group-hover:text-primary">{m.full_name}</span>
+                        <button type="button" onClick={() => select(m)} className="block w-full cursor-pointer text-inherit break-words font-semibold leading-snug after:absolute after:inset-0 group-hover:text-primary">{m.full_name}</button>
                         <span className="block text-xs text-muted-foreground">{[index === 2 && m.role, m.position_label, m.division].filter(Boolean).join(' · ')}</span>
                         {m.status !== 'Active' && <span className="block text-xs font-medium text-muted-foreground">{m.status_detail}</span>}
                     </span>
                     {!leader && <ChevronRight aria-hidden className="ml-auto size-4 shrink-0 text-muted-foreground group-hover:text-primary"/>}
-                </button>)}
+                </div>)}
             </div>;
             if (index === 7) return <details key={title} open={staff.length === members.length}><summary className="mb-3 cursor-pointer font-medium">{title} ({members.length})</summary>{cards(members)}</details>;
             return <section key={title} className="space-y-3">

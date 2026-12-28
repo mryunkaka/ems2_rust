@@ -184,6 +184,7 @@ struct PharmacySummaryData {
 
 #[derive(Serialize)]
 struct MedicRanking {
+    photo_url: Option<String>,
     medic_name: String,
     position: String,
     transaction_count: i64,
@@ -223,6 +224,7 @@ struct PharmacyCelebration {
 
 #[derive(Serialize)]
 struct PharmacyTransaction {
+    photo_url: Option<String>,
     id: i32,
     sale_ids: Vec<i32>,
     identity_id: Option<i64>,
@@ -270,6 +272,7 @@ pub struct PharmacyBuyerSuggestion {
 
 #[derive(Serialize)]
 struct OnlineMedic {
+    has_photo: bool,
     user_id: i32,
     full_name: String,
     position: String,
@@ -641,8 +644,11 @@ pub async fn index(
         item_count: summary_row.try_get("item_count")?,
     };
 
+    let photos = super::dashboard::medic_photos(&unit).await?;
+    let portrait = |id: Option<i32>| id.and_then(|id| photos.get(&format!("local:{id}")).cloned());
     let medics = db::query!(
         r#"SELECT COALESCE(NULLIF(BTRIM(medic.full_name), ''), sales.medic_name) AS medic_name,
+                  CASE WHEN count(medic.id)=count(*) AND min(medic.id)=max(medic.id) THEN min(medic.id) END AS photo_id,
                   sales.medic_jabatan AS position,
                   COUNT(*)::bigint AS transaction_count,
                   COALESCE(SUM(sales.price), 0)::bigint AS total_revenue,
@@ -662,6 +668,7 @@ pub async fn index(
     .into_iter()
     .map(|row| {
         Ok(MedicRanking {
+            photo_url: portrait(row.try_get("photo_id")?),
             medic_name: row.try_get("medic_name")?,
             position: row.try_get("position")?,
             transaction_count: row.try_get("transaction_count")?,
@@ -873,6 +880,7 @@ pub async fn index(
             groups.insert(key, transactions.len());
         }
         transactions.push(PharmacyTransaction {
+            photo_url: portrait(medic_user_id),
             id,
             sale_ids: vec![id],
             identity_id: row.try_get("identity_id")?,
@@ -927,6 +935,7 @@ pub async fn index(
         .await?
         .into_iter()
         .map(|a| super::activity_feed::DisplayActivity {
+            photo_url: portrait(a.medic_id),
             id: a.id,
             activity_type: a.activity_type,
             medic_name: a.medic_name,
@@ -950,7 +959,7 @@ async fn load_online_medics(user_id: i32, unit: &str, can_manage_settings: bool)
            ), settings AS (
                SELECT COALESCE((SELECT auto_offline_minutes FROM farmasi_online_settings WHERE unit_code = {unit} ORDER BY updated_at DESC NULLS LAST, id DESC LIMIT 1), 3) AS auto_offline_minutes
            )
-           SELECT staff.id AS user_id, staff.full_name,
+           SELECT staff.id AS user_id, staff.full_name, staff.profile_photo IS NOT NULL AS has_photo,
                   COALESCE(staff.position, '—') AS position,
                   staff.role, COALESCE(staff.division, '—') AS division, staff.batch,
                   GREATEST((clock.local_now::date - COALESCE(staff.tanggal_masuk, clock.local_now::date)), 0)::bigint AS joined_days,
@@ -997,6 +1006,7 @@ async fn load_online_medics(user_id: i32, unit: &str, can_manage_settings: bool)
     .into_iter()
     .map(|row| {
         Ok(OnlineMedic {
+            has_photo: row.try_get("has_photo")?,
             user_id: row.try_get("user_id")?,
             full_name: row.try_get("full_name")?,
             position: row.try_get("position")?,
@@ -1766,10 +1776,7 @@ pub async fn eligibility(
 
     let consumer_profile = local_consumer_profile(&citizen_id).await?;
     let used_consumer_profile = consumer_profile.is_some();
-    let verification = match consumer_profile {
-        Some(profile) => MdtVerification::Found(profile),
-        None => verify_mdt_citizen(&citizen_id).await?,
-    };
+    let verification = verify_buyer(&unit, &citizen_id, consumer_profile).await?;
     let profile = match &verification {
         MdtVerification::Found(profile) => Some(profile),
         _ => None,
@@ -1779,7 +1786,7 @@ pub async fn eligibility(
     let profile_birth_date = profile.and_then(|profile| profile.birth_date.clone());
     let cooperation = super::pharmacy_cooperation::lookup(&unit, &citizen_id).await?;
 
-    match sale {
+    match sale.filter(|_| !matches!(&verification, MdtVerification::NotFound)) {
         Some(_) if cooperation.is_some() && profile.is_some() => Ok(Json(PharmacyEligibility {
             eligible: true,
             message: "Anggota kerja sama dapat menggunakan hak paket sesuai periode.".to_owned(),
@@ -1827,7 +1834,7 @@ pub async fn eligibility(
                 MdtVerification::NotFound => (
                     false,
                     "not_found",
-                    "Citizen ID tidak ditemukan di MDT. Transaksi tidak dapat dilakukan.",
+                    MISSING_CITIZEN,
                 ),
                 MdtVerification::Unavailable => (
                     false,
@@ -1998,10 +2005,7 @@ async fn store_pharmacy_transaction(
     }
 
     let consumer_profile = local_consumer_profile(&citizen_id).await?;
-    let verification = match consumer_profile {
-        Some(profile) => MdtVerification::Found(profile),
-        None => verify_mdt_citizen(&citizen_id).await?,
-    };
+    let verification = verify_buyer(&unit, &citizen_id, consumer_profile).await?;
     let mdt_review = matches!(
         &verification,
         MdtVerification::Unavailable | MdtVerification::AuthenticationRequired
@@ -2046,7 +2050,7 @@ async fn store_pharmacy_transaction(
                 Ok(())
             })
             .await?;
-            invalid!(consumer_name => "Citizen ID tidak ditemukan di MDT. Transaksi ditolak dan percobaan telah dilaporkan ke manager.");
+            invalid!(consumer_name => MISSING_CITIZEN);
         }
         MdtVerification::Unavailable | MdtVerification::AuthenticationRequired => {
             if !form.confirm_mdt_review {
@@ -2201,6 +2205,24 @@ pub struct MdtProfile {
 pub(crate) enum MdtLookupError {
     Unavailable,
     AuthenticationRequired,
+}
+
+const MISSING_CITIZEN: &str = "Citizen ID ini tidak ditemukan di mdt.imeroleplay.com. Periksa kembali setiap huruf dan angka sebelum melanjutkan.";
+
+async fn verify_buyer(unit: &str, cid: &str, profile: Option<MdtProfile>) -> laravel::Result<MdtVerification> {
+    if profile.as_ref().and_then(|p| p.name.as_ref()).is_none() && confirmed_missing(unit, cid).await? {
+        return Ok(MdtVerification::NotFound);
+    }
+    match profile {
+        Some(profile) => Ok(MdtVerification::Found(profile)),
+        None => verify_mdt_citizen(cid).await,
+    }
+}
+
+async fn confirmed_missing(unit: &str, cid: &str) -> laravel::Result<bool> {
+    Ok(db::query!(
+        "SELECT 1 FROM consumer_mdt_checks WHERE unit_code={unit} AND citizen_id={cid} AND result IN ('empty','verified')"
+    ).select_one().await?.is_some())
 }
 
 async fn local_consumer_profile(citizen_id: &str) -> laravel::Result<Option<MdtProfile>> {
@@ -2731,6 +2753,11 @@ pub async fn update(
 
     let citizen_id = form.consumer_name.trim().to_ascii_uppercase();
     validate_citizen_id(&citizen_id)?;
+    if confirmed_missing(&unit, &citizen_id).await?
+        && local_consumer_profile(&citizen_id).await?.and_then(|p| p.name).is_none()
+    {
+        invalid!(consumer_name => MISSING_CITIZEN);
+    }
     let (package_id, package_name, price, bandage_qty, ifaks_qty, painkiller_qty) = selected_package(
         &unit,
         &form.package_mode,
@@ -3729,7 +3756,7 @@ pub async fn mdt_request(
     .select_one()
     .await?
     .or_abort(500)?;
-    let ready: bool = row.try_get("ready")?;
+    let ready = row.try_get::<bool>("ready")? || confirmed_missing("roxwood", &cid).await?;
     if !ready && !row.try_get::<bool>("pending")? {
         let key = format!("pharmacy-mdt-new:{uid}");
         let limit = Limit::per_minute(8);
@@ -3760,7 +3787,9 @@ pub async fn mdt_next(Authenticated(user): Authenticated<UserRh>) -> laravel::Re
                  AND (q.claimed_at IS NULL OR q.claimed_at < NOW()-INTERVAL '40 seconds')
                  AND NOT EXISTS (SELECT 1 FROM consumer_profiles p WHERE p.citizen_id=q.citizen_id
                                   AND NULLIF(BTRIM(p.name),'') IS NOT NULL)
-               ORDER BY q.claimed_at NULLS FIRST,q.requested_at LIMIT 1 FOR UPDATE SKIP LOCKED
+                 AND NOT EXISTS (SELECT 1 FROM consumer_mdt_checks c WHERE c.unit_code='roxwood'
+                                  AND c.citizen_id=q.citizen_id AND c.result IN ('empty','verified'))
+               ORDER BY q.claimed_at NULLS FIRST,(q.requested_by=5),q.requested_at LIMIT 1 FOR UPDATE SKIP LOCKED
            ) RETURNING citizen_id"#
     )
     .select_one()

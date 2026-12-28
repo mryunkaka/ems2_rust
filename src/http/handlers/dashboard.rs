@@ -5,6 +5,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::{Value, json};
+use std::collections::HashMap;
 
 use crate::models::UserRh;
 
@@ -37,6 +38,7 @@ pub struct DashboardFilters {
 #[derive(Serialize)]
 struct PharmacyWinner {
     label: String,
+    photo_url: Option<String>,
     medic: Option<String>,
     bonus: f64,
 }
@@ -53,6 +55,7 @@ struct WeeklySummary {
 
 #[derive(Serialize)]
 struct WeeklyResult {
+    photo_url: Option<String>,
     start: String,
     end: String,
     income: i64,
@@ -85,18 +88,22 @@ struct PharmacySummary {
 
 #[derive(Serialize)]
 struct DutyRank {
+    photo_url: Option<String>,
     full_name: String,
     hours: f64,
 }
 
 #[derive(Serialize)]
 struct SalarySummary {
-    period_label: String,
+    start: String,
+    end: String,
+    estimated: bool,
     ranking: Vec<SalaryRank>,
 }
 
 #[derive(Serialize)]
 struct SalaryRank {
+    photo_url: Option<String>,
     full_name: String,
     amount: i64,
 }
@@ -287,25 +294,25 @@ pub async fn show(
 
     let (weekly_unit, _) =
         crate::http::unit_scope::selected_in_session(&user, filters.unit.as_deref(), &session, true).await?;
-    let duty_ranking = duty_ranking(user.id as i32, &weekly_unit, org_wide).await?;
-    let salary_ranking = if can_view_salary(&user.role) {
-        salary_ranking(&weekly_unit).await?
-    } else {
-        None
+    let photos = medic_photos(&weekly_unit).await?;
+    let duty_ranking = duty_ranking(user.id as i32, &weekly_unit, org_wide, &photos).await?;
+    let weekly = weekly_summary(&weekly_unit, &first, &last, &range, &photos).await?;
+    let salary_ranking = match weekly.weeks.last() {
+        Some(current) if can_view_salary(&user.role) => Some(salary_ranking(&weekly_unit, current, &photos).await?),
+        _ => None,
     };
-
-    let weekly = weekly_summary(&weekly_unit, &first, &last, &range).await?;
     let winners = pharmacy_winner_values(&weekly_unit, &first, &last).await?;
     let pharmacy_winners = [
-        ("Current Month", "monthly_current"),
-        ("Previous Month", "monthly_last"),
-        ("Highest Bonus in Range", "top_earning"),
+        ("Bulan ini", "monthly_current"),
+        ("Bulan lalu", "monthly_last"),
+        ("Periode terpilih", "top_earning"),
     ]
     .into_iter()
     .map(|(label, key)| {
         let value = winners.get(key);
         PharmacyWinner {
             label: label.into(),
+            photo_url: value.and_then(|v| v["medic_key"].as_str()).and_then(|key| photos.get(key)).cloned(),
             medic: value
                 .and_then(|v| v["medic"].as_str())
                 .filter(|name| *name != "-")
@@ -365,7 +372,22 @@ async fn dashboard_range(filters: &DashboardFilters) -> laravel::Result<(String,
     Ok((first, last, range.to_owned()))
 }
 
-async fn weekly_summary(unit: &str, first: &str, last: &str, range: &str) -> laravel::Result<WeeklySummary> {
+type MedicPhotos = HashMap<String, String>;
+
+pub(super) async fn medic_photos(unit: &str) -> laravel::Result<MedicPhotos> {
+    db::query!(r#"SELECT staff.id::text AS id FROM user_rh staff
+        WHERE lower(coalesce(staff.unit_code,'roxwood'))=lower({unit})
+          AND staff.profile_photo LIKE 'profile-photos/'||staff.id||'/%.jpg'
+          AND staff.position IN ('trainee','paramedic','co_asst','general_practitioner','specialist')
+          AND NOT EXISTS (SELECT 1 FROM ems2_roster_historical_members h WHERE h.local_id=staff.id
+              AND h.profile_fingerprint=ems2_roster_profile_fingerprint(staff))"#)
+        .select().await?.into_iter().map(|row| {
+            let id: String = row.try_get("id")?;
+            Ok((format!("local:{id}"), format!("/dashboard/medical-directory/{id}/photo?unit={unit}")))
+        }).collect()
+}
+
+async fn weekly_summary(unit: &str, first: &str, last: &str, range: &str, photos: &MedicPhotos) -> laravel::Result<WeeklySummary> {
     let pharmacy = db::query!(
         r#"WITH period AS (
           SELECT s.* FROM dashboard_pharmacy_sales s WHERE lower(s.unit_code)=lower({unit})
@@ -448,9 +470,9 @@ async fn weekly_summary(unit: &str, first: &str, last: &str, range: &str) -> lar
         SELECT weeks.start::date::text AS start,(weeks.start+interval '6 days')::date::text AS finish,
           coalesce((SELECT sum(s.price) FROM dashboard_pharmacy_sales s WHERE lower(s.unit_code)=lower({unit})
             AND s.created_at>=weeks.start AND s.created_at<weeks.start+interval '1 week'),0)::bigint AS income,
-          winner.medic_name AS winner,coalesce(winner.bonus,0)::bigint AS bonus
+          winner.medic_key,winner.medic_name AS winner,coalesce(winner.bonus,0)::bigint AS bonus
         FROM weeks LEFT JOIN LATERAL (
-          SELECT (array_agg(medic_name ORDER BY medic_name COLLATE ems2_pharmacy_ai_ci DESC NULLS LAST, medic_name COLLATE "C" ASC) FILTER (WHERE medic_name IS NOT NULL))[1] AS medic_name,round(sum(price)*0.4)::bigint AS bonus FROM dashboard_pharmacy_sales
+          SELECT medic_key,(array_agg(medic_name ORDER BY medic_name COLLATE ems2_pharmacy_ai_ci DESC NULLS LAST, medic_name COLLATE "C" ASC) FILTER (WHERE medic_name IS NOT NULL))[1] AS medic_name,round(sum(price)*0.4)::bigint AS bonus FROM dashboard_pharmacy_sales
           WHERE lower(unit_code)=lower({unit}) AND created_at>=weeks.start
             AND created_at<weeks.start+interval '1 week'
           GROUP BY medic_key ORDER BY sum(price) DESC,1 LIMIT 1
@@ -461,6 +483,7 @@ async fn weekly_summary(unit: &str, first: &str, last: &str, range: &str) -> lar
     .into_iter()
     .map(|row| -> laravel::Result<WeeklyResult> {
         Ok(WeeklyResult {
+            photo_url: row.try_get::<Option<String>>("medic_key")?.and_then(|key| photos.get(&key).cloned()),
             start: row.try_get("start")?,
             end: row.try_get("finish")?,
             income: row.try_get("income")?,
@@ -525,7 +548,7 @@ async fn legacy_summary(
     }
     let (unit, _) = crate::http::unit_scope::selected_in_session(user, filters.unit.as_deref(), session, true).await?;
     let (first, last, range) = dashboard_range(&filters).await?;
-    let summary = weekly_summary(&unit, &first, &last, &range).await?;
+    let summary = weekly_summary(&unit, &first, &last, &range, &MedicPhotos::new()).await?;
     let medical = &summary.medical;
     let rekap_medis = json!({
         "p3k":medical[0].value,"bandage":medical[1].value,"gauze":medical[2].value,
@@ -592,9 +615,9 @@ async fn pharmacy_winner_values(
           FROM clock CROSS JOIN LATERAL generate_series(
             date_trunc('week',CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')-interval '3 weeks',
             date_trunc('week',CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta'),interval '1 week') w(start)
-      ) SELECT p.period, winner.name, coalesce(winner.total,0)::float8 AS total
+      ) SELECT p.period, winner.medic_key, winner.name, coalesce(winner.total,0)::float8 AS total
       FROM periods p LEFT JOIN LATERAL (
-        SELECT (array_agg(medic_name ORDER BY medic_name COLLATE ems2_pharmacy_ai_ci DESC NULLS LAST, medic_name COLLATE "C" ASC) FILTER (WHERE medic_name IS NOT NULL))[1] AS name,sum(price) AS total FROM dashboard_pharmacy_sales s
+        SELECT s.medic_key,(array_agg(medic_name ORDER BY medic_name COLLATE ems2_pharmacy_ai_ci DESC NULLS LAST, medic_name COLLATE "C" ASC) FILTER (WHERE medic_name IS NOT NULL))[1] AS name,sum(price) AS total FROM dashboard_pharmacy_sales s
         WHERE lower(s.unit_code)=lower({unit}) AND s.created_at>=p.start AND s.created_at<p.finish
         GROUP BY s.medic_key ORDER BY sum(price) DESC,1 LIMIT 1
       ) winner ON true"#
@@ -606,10 +629,11 @@ async fn pharmacy_winner_values(
         let key: String = row.try_get("period")?;
         let name: Option<String> = row.try_get("name")?;
         let total: f64 = row.try_get("total")?;
-        winner_values.insert(
-            key,
-            json!({"medic":name.unwrap_or_else(|| "-".into()),"bonus_40":total * 0.4,"total_sales":total}),
-        );
+        let mut value = json!({"medic":name.unwrap_or_else(|| "-".into()),"bonus_40":total * 0.4,"total_sales":total});
+        if !key.starts_with("week:") {
+            value["medic_key"] = json!(row.try_get::<Option<String>>("medic_key")?);
+        }
+        winner_values.insert(key, value);
     }
     Ok(winner_values)
 }
@@ -642,9 +666,9 @@ fn can_view_salary(role: &str) -> bool {
         )
 }
 
-async fn duty_ranking(user_id: i32, unit: &str, org_wide: bool) -> laravel::Result<Vec<DutyRank>> {
+async fn duty_ranking(user_id: i32, unit: &str, org_wide: bool, photos: &MedicPhotos) -> laravel::Result<Vec<DutyRank>> {
     let rows = db::query!(
-        r#"SELECT MAX(medic_name) AS full_name,
+        r#"SELECT MAX(medic_name) AS full_name, 'local:' || MAX(local_user_id)::text AS medic_key,
           ROUND((SUM(COALESCE(duration_seconds, CASE WHEN session_end IS NULL THEN
             GREATEST(EXTRACT(EPOCH FROM ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta') - session_start)), 0)::bigint ELSE 0 END)) / 3600.0)::numeric, 1)::double precision AS hours
         FROM dashboard_work_sessions
@@ -661,6 +685,7 @@ async fn duty_ranking(user_id: i32, unit: &str, org_wide: bool) -> laravel::Resu
     rows.into_iter()
         .map(|row| {
             Ok(DutyRank {
+                photo_url: row.try_get::<Option<String>>("medic_key")?.and_then(|key| photos.get(&key).cloned()),
                 full_name: row.try_get("full_name")?,
                 hours: row.try_get("hours")?,
             })
@@ -668,32 +693,45 @@ async fn duty_ranking(user_id: i32, unit: &str, org_wide: bool) -> laravel::Resu
         .collect()
 }
 
-async fn salary_ranking(unit: &str) -> laravel::Result<Option<SalarySummary>> {
-    let rows = db::query!(
+async fn salary_ranking(unit: &str, week: &WeeklyResult, photos: &MedicPhotos) -> laravel::Result<SalarySummary> {
+    let (start, end) = (&week.start, &week.end);
+    let mut rows = db::query!(
         r#"SELECT medic_name AS full_name, SUM(bonus_40)::bigint AS amount,
-          TO_CHAR(MAX(period_start), 'DD Mon YYYY') AS period_label
+          CASE WHEN count(medic_user_id)=count(*) AND min(medic_user_id)=max(medic_user_id)
+            THEN 'local:' || min(medic_user_id)::text END AS medic_key
         FROM dashboard_salary
-        WHERE unit_code=LOWER({unit})
-          AND period_start=(SELECT MAX(period_start) FROM dashboard_salary WHERE unit_code=LOWER({unit}))
+        WHERE unit_code=LOWER({unit}) AND period_start={start}::date AND period_end={end}::date
         GROUP BY medic_name ORDER BY amount DESC, full_name LIMIT 10"#
     )
     .select()
     .await?;
-    let Some(first) = rows.first() else {
-        return Ok(Some(SalarySummary {
-            period_label: "Belum tersedia".to_owned(),
-            ranking: Vec::new(),
-        }));
-    };
-    let period_label: String = first.try_get("period_label")?;
+    let estimated = rows.is_empty();
+    if estimated {
+        rows = db::query!(
+            r#"SELECT medic_key, min(trim(medic_name) COLLATE "C") AS full_name, floor(sum(price)*0.4)::bigint AS amount
+            FROM dashboard_pharmacy_sales
+            WHERE lower(unit_code)=lower({unit}) AND created_at>={start}::date AND created_at<{end}::date+1
+              AND nullif(trim(medic_name),'') IS NOT NULL
+            GROUP BY medic_key, CASE WHEN medic_key IS NULL THEN lower(trim(medic_name)) END
+            ORDER BY amount DESC, full_name LIMIT 10"#
+        )
+        .select()
+        .await?;
+    }
     let ranking = rows
         .into_iter()
         .map(|row| {
             Ok(SalaryRank {
+                photo_url: row.try_get::<Option<String>>("medic_key")?.and_then(|key| photos.get(&key).cloned()),
                 full_name: row.try_get("full_name")?,
                 amount: row.try_get("amount")?,
             })
         })
         .collect::<laravel::Result<Vec<_>>>()?;
-    Ok(Some(SalarySummary { period_label, ranking }))
+    Ok(SalarySummary {
+        start: start.clone(),
+        end: end.clone(),
+        estimated,
+        ranking,
+    })
 }

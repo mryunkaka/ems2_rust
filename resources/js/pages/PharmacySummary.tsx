@@ -1,3 +1,6 @@
+import { MedicPortrait } from '@/components/medic-portrait';
+import { Frame, FramePanel, FrameHeader } from '@/components/reui/frame';
+import { needsIdChoice } from '../lib/pharmacy-choice';
 import { useSearchableTable } from '@/components/table-pagination';
 import { IdentityScannerForm } from '@/components/identity-scanner-form';
 import { IdentityPhotoPreview } from '@/components/identity-photo-preview';
@@ -24,7 +27,6 @@ import {
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { csrfHeaders } from '@/lib/csrf';
-import { PageHeading } from '@/components/reui/page-heading';
 import { AppShell } from '@/components/app-shell/app-shell';
 import { IdentityDetailDialog } from '@/components/identity-detail-dialog';
 import { FileUploadCompact } from '@/components/examples/c-file-upload-3';
@@ -50,6 +52,7 @@ type Summary = {
 };
 
 type MedicRanking = {
+    photo_url: string | null;
     medic_name: string;
     position: string;
     transaction_count: number;
@@ -97,6 +100,7 @@ type IdentityOcrResult = {
 };
 
 type PharmacyTransaction = {
+    photo_url: string | null;
     id: number;
     sale_ids: number[];
     identity_id: number | null;
@@ -118,6 +122,7 @@ type PharmacyTransaction = {
 };
 
 type PharmacyActivity = {
+    photo_url: string | null;
     id: string;
     activity_type: string;
     medic_name: string;
@@ -156,6 +161,7 @@ type PharmacyBuyerSuggestion = {
 };
 
 type OnlineMedic = {
+    has_photo: boolean;
     user_id: number;
     full_name: string;
     position: string;
@@ -504,7 +510,7 @@ function PharmacySummary({
                 keterangan: typeof draft.keterangan === 'string' ? draft.keterangan.slice(0, 500) : '',
             });
             if (draft.personal?.id === draft.consumer_name && typeof draft.personal.name === 'string') setPersonal(draft.personal);
-            setSuggestionSelected(draft.selected === true);
+            setSuggestionSelected(draft.selected === true && draft.consumer_name.length >= 8);
             setScanLabel(typeof draft.scan === 'string' ? draft.scan.slice(0, 150) : '');
             setRestored(true);
         } catch { /* Storage is optional for transactions. */ }
@@ -788,12 +794,7 @@ function PharmacySummary({
                     if (controller.signal.aborted) return;
                     setEligibility(result);
                     if (unit !== 'roxwood' || !can_operate_unit ||
-                        !['unavailable', 'auth_required'].includes(result.mdt_status) ||
-                        (!suggestionSelected && !/[0-9]/.test(citizenId) && citizenId.length !== 8)) return;
-                    if (!suggestionSelected && citizenId.length < 8) {
-                        await new Promise(resolve => window.setTimeout(resolve, 1500));
-                        if (controller.signal.aborted) return;
-                    }
+                        !['unavailable', 'auth_required', 'not_checked'].includes(result.mdt_status)) return;
                     setQueueMessage('Mencari profil melalui MDT Roxwood…');
                     for (let attempt = 0; attempt < 28; attempt++) {
                         if (controller.signal.aborted) return;
@@ -826,7 +827,7 @@ function PharmacySummary({
                 .finally(() => {
                     if (!controller.signal.aborted) setEligibilityChecking(false);
                 });
-        }, 650);
+        }, suggestionSelected || citizenId.length === 8 ? 300 : 900);
 
         return () => {
             window.clearTimeout(timeout);
@@ -856,7 +857,7 @@ function PharmacySummary({
                     if (!response.ok) throw new Error('Buyer search failed');
                     const buyers = (await response.json()) as PharmacyBuyerSuggestion[];
                     if (controller.signal.aborted) return;
-                    if (!scannedName && buyers.some(buyer => buyer.citizen_id === scannedId)) {
+                    if (!scannedName && buyers.some(buyer => buyer.citizen_id === scannedId) && !needsIdChoice(buyers, scannedId)) {
                         setSuggestionSelected(true);
                         setBuyerSuggestions([]);
                         return;
@@ -884,12 +885,14 @@ function PharmacySummary({
     }, [form.data.consumer_name, suggestionSelected, unit, scanLabel]);
 
     useEffect(() => {
-        const activityRefresh = window.setInterval(() => router.reload({ only: ['activities'] }), 120_000);
+        const activityRefresh = window.setInterval(() => {
+            if (!document.hidden) router.reload({ only: ['activities'] });
+        }, 120_000);
         let polling = false;
         let disposed = false;
         let controller: AbortController | null = null;
         const refreshPresence = async () => {
-            if (polling || disposed) return;
+            if (polling || disposed || document.hidden) return;
             polling = true;
             const revision = presenceRevision.current;
             controller = new AbortController();
@@ -913,13 +916,14 @@ function PharmacySummary({
                 polling = false;
             }
         };
-        void refreshPresence();
-        const medicRefresh = window.setInterval(() => void refreshPresence(), 2_000);
+        document.addEventListener('visibilitychange', refreshPresence);
+        const medicRefresh = window.setInterval(refreshPresence, 10_000);
         const transactionRefresh = window.setInterval(
-            () => router.reload({ only: ['transactions', 'summary', 'today_summary', 'top_consumers', 'medics', 'packages', 'server_now_ms'] }),
+            () => !document.hidden && router.reload({ only: ['transactions', 'summary', 'today_summary', 'top_consumers', 'medics', 'packages', 'server_now_ms'] }),
             30_000,
         );
         return () => {
+            document.removeEventListener('visibilitychange', refreshPresence);
             window.clearInterval(activityRefresh);
             window.clearInterval(medicRefresh);
             window.clearInterval(transactionRefresh);
@@ -1220,19 +1224,20 @@ function PharmacySummary({
 
     return (
         <>
-            <Head title="Pharmacy Summary" />
+            <Head title="Rekap Farmasi" />
             <AppShell>
                 <main className="bg-background min-h-full w-full space-y-5 p-3 sm:p-4 lg:p-6">
-                    <PageHeading icon={<Pill className="size-6" aria-hidden="true" />}
-                        organization={unit === 'alta' ? 'Alta Hospital' : 'Roxwood Hospital'} title="Pharmacy Summary"
-                        description="A live summary of pharmacy transactions, sales, and medical staff activity." />
-
+                    <div className="max-sm:contents sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+                        <h1 className="sr-only sm:not-sr-only sm:flex sm:items-center sm:gap-2 sm:text-lg sm:font-semibold">
+                            <Pill className="size-5 text-primary" aria-hidden="true" /> Rekap Farmasi
+                        </h1>
                     {can_choose_unit && <nav aria-label="Unit" className="flex flex-wrap gap-2">
                         {['roxwood', 'alta'].map(selected => <Link key={selected} href={unitLink(selected)}
                             className={unit === selected ? 'bg-primary text-primary-foreground rounded-full px-4 py-2 text-sm' : 'border-border rounded-full border px-4 py-2 text-sm'}>
                             {selected === 'alta' ? 'Alta' : 'Roxwood'}
                         </Link>)}
                     </nav>}
+                    </div>
                     <Card className="overflow-hidden py-0">
                         <div className="border-b px-4 py-4 sm:px-5">
                             <div className="flex items-center gap-2">
@@ -1240,7 +1245,6 @@ function PharmacySummary({
                                 <h2 className="font-semibold">Input Transaksi</h2>
                             </div>
                             <p className="text-muted-foreground mt-1 text-sm">
-                                Masukkan Citizen ID konsumen dan pilih paket farmasi.
                                 <time className="mt-1 block tabular-nums" dateTime={new Date(liveServerNow).toISOString()}>
                                     {jakartaClock.format(liveServerNow)}
                                 </time>
@@ -1256,15 +1260,6 @@ function PharmacySummary({
                                     {visibleStatus}
                                 </p>
                             )}
-                            <details className="mb-4 rounded-xl border px-4 py-3 text-sm">
-                                <summary className="cursor-pointer font-medium">MDT pribadi · Unduh alat bantu</summary>
-                                <p className="my-3">Login sendiri di MDT dan buka profil konsumen. Kirim dari ekstensi laptop atau bookmark versi 1.4. Nama, tanggal lahir dan jenis kelamin yang tersedia langsung disimpan di unit aktif. Tab MDT tetap terbuka.</p>
-                                <div className="flex flex-wrap gap-4 text-primary underline">
-                                    <a href="/mdt-personal/EMS2-MDT-1.4.zip" download>Unduh ekstensi laptop</a>
-                                    <a href="/mdt-personal/index.html?v=1.4" target="_blank" rel="noopener noreferrer">Panduan laptop, Android dan iPhone</a>
-                                    <a href="https://mdt.imeroleplay.com/" target="_blank" rel="noopener noreferrer">Login MDT pribadi</a>
-                                </div>
-                            </details>
                             <form onSubmit={submitTransaction} autoComplete="off" className="space-y-5">
                                 <fieldset disabled={!can_operate_unit || form.processing} className="space-y-5">
                                 {restored && <p role="status" className="bg-muted rounded-lg p-3 text-sm">
@@ -1330,6 +1325,11 @@ function PharmacySummary({
                                                     aria-label="Profil konsumen farmasi"
                                                     className="bg-popover absolute top-full left-0 z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border shadow-lg"
                                                 >
+                                                    {needsIdChoice(buyerSuggestions, form.data.consumer_name.trim()) && (
+                                                        <div role="presentation" className="px-3 py-2 text-sm font-medium">
+                                                            Ada beberapa ID dengan awalan yang sama. Cocokkan semua karakter dengan KTP sebelum memilih.
+                                                        </div>
+                                                    )}
                                                     {buyerSuggestions.map((buyer) => (
                                                         <Button variant="ghost"
                                                             key={buyer.citizen_id}
@@ -1439,7 +1439,13 @@ function PharmacySummary({
                                         {showEligibilityState && queueMessage && (
                                             <p role="status" className="text-sm font-medium">{queueMessage}</p>
                                         )}
-                                        {showEligibilityState && !queueMessage && !needsReview && eligibility && !eligibility.eligible && !retryAvailable && (
+                                        {showEligibilityState && eligibility?.mdt_status === 'not_found' && (
+                                            <span role="alert" className="block break-words rounded-lg border border-destructive/40 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200">
+                                                <strong className="block font-mono">{normalizedBuyer}</strong>
+                                                {eligibility.message}
+                                            </span>
+                                        )}
+                                        {showEligibilityState && !queueMessage && !needsReview && eligibility && !eligibility.eligible && eligibility.mdt_status !== 'not_found' && !retryAvailable && (
                                             <span role="alert" className="text-destructive text-xs">
                                                 {canOpenMdt && ['auth_required', 'unavailable'].includes(eligibility.mdt_status)
                                                     ? 'Profil belum tersedia secara lokal. Sinkronkan profil dari MDT lewat ekstensi Firefox, lalu kembali ke halaman ini.'
@@ -1636,8 +1642,32 @@ function PharmacySummary({
                                 )}
                                 </fieldset>
                             </form>
+                            <details className="mt-4 rounded-xl border px-4 py-3 text-sm">
+                                <summary className="cursor-pointer font-medium">MDT pribadi · Unduh alat bantu</summary>
+                                <p className="my-3">Login sendiri di MDT dan buka profil konsumen. Kirim dari ekstensi laptop atau bookmark versi 1.4. Nama, tanggal lahir dan jenis kelamin yang tersedia langsung disimpan di unit aktif. Tab MDT tetap terbuka.</p>
+                                <div className="flex flex-wrap gap-4 text-primary underline">
+                                    <a href="/mdt-personal/EMS2-MDT-1.4.zip" download>Unduh ekstensi laptop</a>
+                                    <a href="/mdt-personal/index.html?v=1.4" target="_blank" rel="noopener noreferrer">Panduan laptop, Android dan iPhone</a>
+                                    <a href="https://mdt.imeroleplay.com/" target="_blank" rel="noopener noreferrer">Login MDT pribadi</a>
+                                </div>
+                            </details>
                         </CardContent>
                     </Card>
+
+                    <Frame>
+                        <FrameHeader className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                            <h2 className="text-sm font-semibold">Rekap Hari Ini</h2>
+                            <a href="#medis-online" className="text-sm font-medium underline-offset-4 hover:underline">
+                                {liveOnlineMedics.medics.length} medis online
+                            </a>
+                        </FrameHeader>
+                        <FramePanel className="grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-4">
+                            <SummaryCard label="Total Transaksi" value={countFormat.format(today_summary.transaction_count)} icon={<ShoppingCart />} />
+                            <SummaryCard label="Total Penjualan" value={moneyFormat.format(today_summary.total_revenue)} icon={<Wallet />} />
+                            <SummaryCard label="Bonus Medis 40%" value={moneyFormat.format(today_summary.estimated_bonus)} icon={<Activity />} />
+                            <SummaryCard label="Jumlah Item" value={countFormat.format(today_summary.item_count)} icon={<Package />} />
+                        </FramePanel>
+                    </Frame>
 
                     <section className="grid gap-4 xl:grid-cols-2">
                         <Card className="gap-0 overflow-hidden py-0">
@@ -1664,11 +1694,9 @@ function PharmacySummary({
                                             key={activity.id}
                                             className={`flex gap-3 px-4 py-3 sm:px-5 ${index ? 'border-t' : ''}`}
                                         >
-                                            <span className="bg-primary/10 text-primary mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold uppercase">
-                                                {activityIcon(activity.activity_type)}
-                                            </span>
+                                            <MedicPortrait name={activity.medic_name} src={activity.photo_url} />
                                             <div className="min-w-0">
-                                                <p className="text-sm font-medium">{activity.medic_name}</p>
+                                                <p className="text-sm font-medium">{activity.medic_name} <span className="text-muted-foreground ml-1 text-xs">{activityIcon(activity.activity_type)}</span></p>
                                                 <p className="mt-0.5 text-sm">{activityDescription(activity)}</p>
                                                 <p className="text-muted-foreground mt-1 text-xs">
                                                     {activity.created_at}
@@ -1687,7 +1715,7 @@ function PharmacySummary({
                         <Card className="gap-0 overflow-hidden py-0">
                             <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-4 sm:px-5">
                                 <div>
-                                    <h2 className="font-semibold">Medis Online</h2>
+                                    <h2 id="medis-online" className="scroll-mt-24 font-semibold">Medis Online</h2>
                                     <p className="text-muted-foreground mt-1 text-sm">
                                         Data diperbarui otomatis setiap 2 detik. Prioritas transaksi paling sedikit ditampilkan di atas.
                                     </p>
@@ -1722,11 +1750,14 @@ function PharmacySummary({
                                     liveOnlineMedics.medics.map((medic) => (
                                         <div key={medic.user_id} className="rounded-2xl border p-4">
                                             <div className="flex flex-wrap items-start justify-between gap-2">
-                                                <div>
+                                                <div className="flex min-w-0 items-center gap-3">
+                                                    <MedicPortrait name={medic.full_name} src={medic.has_photo ? `/dashboard/medical-directory/${medic.user_id}/photo?unit=${unit}` : null} />
+                                                    <div className="min-w-0 [overflow-wrap:anywhere]">
                                                     <p className="font-semibold">{medic.full_name}</p>
                                                     <p className="text-muted-foreground mt-1 text-xs">
                                                         {medic.position} · {medic.role} · {medic.division}
                                                     </p>
+                                                    </div>
                                                 </div>
                                                 <div className="flex gap-2">
                                                     <span className="rounded-full bg-muted px-2.5 py-1 text-xs">
@@ -1789,20 +1820,6 @@ function PharmacySummary({
                         </Card>
                     </section>
 
-                    <Card>
-                        <CardContent className="space-y-3">
-                            <div><h2 className="font-semibold">Rekap Hari Ini</h2>
-                                <p className="text-muted-foreground text-sm">Ringkasan transaksi hari ini.</p></div>
-                            {today_summary.transaction_count === 0
-                                ? <p className="text-muted-foreground text-sm">Belum ada transaksi hari ini.</p>
-                                : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                                    <SummaryCard label="Total Transaksi" value={countFormat.format(today_summary.transaction_count)} detail="transaksi hari ini" icon={<ShoppingCart />} />
-                                    <SummaryCard label="Total Penjualan" value={moneyFormat.format(today_summary.total_revenue)} detail="penjualan hari ini" icon={<Wallet />} />
-                                    <SummaryCard label="Bonus Medis 40%" value={moneyFormat.format(today_summary.estimated_bonus)} detail="bonus hari ini" icon={<Activity />} />
-                                    <SummaryCard label="Jumlah Item" value={countFormat.format(today_summary.item_count)} detail="item hari ini" icon={<Package />} />
-                                </div>}
-                        </CardContent>
-                    </Card>
 
                     <Card className="py-0">
                         <CardContent className="space-y-3 p-4 sm:p-5">
@@ -1873,7 +1890,7 @@ function PharmacySummary({
                         </CardContent>
                     </Card>
 
-                    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <section aria-label="Rekap periode terpilih" className="bg-card grid gap-5 rounded-xl border p-5 sm:grid-cols-2 xl:grid-cols-4">
                         <SummaryCard
                             label="Total Transaksi"
                             value={countFormat.format(summary.transaction_count)}
@@ -1922,7 +1939,7 @@ function PharmacySummary({
                                         <TableRow key={`${medic.medic_name}-${medic.position}`} className="hover:bg-muted/40">
                                             <TableCell className="px-3 py-3">{index + 1}</TableCell>
                                             <TableCell className="whitespace-nowrap px-3 py-3 font-medium">
-                                                {medic.medic_name}
+                                                <div className="flex items-center gap-3"><MedicPortrait name={medic.medic_name} src={medic.photo_url} />{medic.medic_name}</div>
                                             </TableCell>
                                             <TableCell className="whitespace-nowrap px-3 py-3">{medic.position}</TableCell>
                                             <TableCell className="px-3 py-3 text-right">
@@ -2080,8 +2097,7 @@ function PharmacySummary({
                                             </TableCell>
                                             <TableCell className="whitespace-nowrap px-3 py-3">{transaction.package_name}</TableCell>
                                             <TableCell className="whitespace-nowrap px-3 py-3">
-                                                <span className="font-medium">{transaction.medic_name}</span>
-                                                <span className="text-muted-foreground ml-1 text-xs">melayani</span>
+                                                <div className="flex items-center gap-3 font-medium"><MedicPortrait name={transaction.medic_name} src={transaction.photo_url} />{transaction.medic_name}</div>
                                             </TableCell>
                                             <TableCell className="min-w-52 px-3 py-3">
                                                 {waitSeconds > 0 ? (
@@ -2574,22 +2590,18 @@ function SummaryCard({
 }: {
     label: string;
     value: string;
-    detail: string;
+    detail?: string;
     icon: ReactNode;
 }) {
     return (
-        <Card className="gap-3 py-4">
-            <CardContent className="flex items-center justify-between px-4">
-                <div className="min-w-0">
-                    <p className="text-muted-foreground text-xs font-semibold uppercase tracking-wide">{label}</p>
-                    <p className="mt-2 truncate text-2xl font-semibold">{value}</p>
-                    <p className="text-muted-foreground mt-1 text-xs">{detail}</p>
-                </div>
-                <span className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-2xl">
-                    {icon}
-                </span>
-            </CardContent>
-        </Card>
+        <div className="min-w-0 space-y-2">
+            <p className="text-muted-foreground flex items-center gap-2 text-xs font-medium sm:text-sm">
+                <span aria-hidden className="text-primary dark:text-foreground shrink-0 [&_svg]:size-4">{icon}</span>
+                {label}
+            </p>
+            <p className="text-lg font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-2xl">{value}</p>
+            {detail && <p className="text-muted-foreground text-xs">{detail}</p>}
+        </div>
     );
 }
 
@@ -2640,13 +2652,13 @@ function durationLabel(seconds: number) {
 
 function DataTable({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
     return (
-        <Card className="gap-0 overflow-hidden py-0">
-            <div className="border-b px-4 py-4 sm:px-5">
+        <Frame className="min-w-0 overflow-hidden">
+            <FrameHeader className="block px-4 py-3">
                 <h2 className="font-semibold">{title}</h2>
                 <p className="text-muted-foreground mt-1 text-sm">{subtitle}</p>
-            </div>
-            <CardContent className="overflow-x-auto p-0">{children}</CardContent>
-        </Card>
+            </FrameHeader>
+            <FramePanel className="overflow-x-auto p-0">{children}</FramePanel>
+        </Frame>
     );
 }
 

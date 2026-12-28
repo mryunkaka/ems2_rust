@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "EMS2 \u00b7 Profil MDT Roxwood",
-  "version": "2.2.0",
+  "version": "2.5.0",
+  "description": "Sinkronisasi profil MDT untuk operator EMS2 Roxwood. Membuka tab kerja saat Firefox dimulai.",
   "permissions": [
     "activeTab",
     "scripting",
@@ -10,7 +11,8 @@
   ],
   "host_permissions": [
     "https://roxwoodhospitalime.my.id/*",
-    "https://mdt.imeroleplay.com/*"
+    "https://mdt.imeroleplay.com/*",
+    "https://ems2-rust.saijaan.my.id/*"
   ],
   "action": {
     "default_title": "Sinkronkan ke EMS2",
@@ -18,7 +20,15 @@
   },
   "browser_specific_settings": {
     "gecko": {
-      "id": "mdt-roxwood@ems2-rust.saijaan.my.id"
+      "id": "mdt-roxwood@ems2-rust.saijaan.my.id",
+      "strict_min_version": "142.0",
+      "data_collection_permissions": {
+        "required": [
+          "personallyIdentifyingInfo",
+          "websiteContent",
+          "searchTerms"
+        ]
+      }
     }
   },
   "background": {
@@ -30,7 +40,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://roxwoodhospitalime.my.id/dashboard*"
+        "https://roxwoodhospitalime.my.id/dashboard*",
+        "https://ems2-rust.saijaan.my.id/dashboard*"
       ],
       "js": [
         "pharmacy.js"

@@ -1268,3 +1268,52 @@ async fn pharmacy_matches_formatted_historical_citizen_ids(app: Application) -> 
         .assert_json_fragment(json!({"eligible":false,"mdt_status":"blocked","blacklist_note":"QA blocked"}));
     Ok(())
 }
+
+#[laravel::test]
+async fn pharmacy_rejects_missing_mdt_even_with_review(app: Application) -> laravel::Result<()> {
+    let medic = make_user("QA Missing MDT", "Staff").await?;
+    let package = create_bundle_package().await?.to_string();
+    db::query!("INSERT INTO consumer_mdt_checks(unit_code,citizen_id,result,checked_by)
+        VALUES ('roxwood','EMPTY001','empty',{medic.id}),('roxwood','VERIFY02','verified',{medic.id})")
+        .statement().await?;
+    for cid in ["EMPTY001", "VERIFY02"] {
+        app.get(&format!("/dashboard/pharmacy-summary/eligibility?citizen_id={cid}"))
+            .acting_as(&medic).await.assert_ok()
+            .assert_json_fragment(json!({"eligible":false,"mdt_status":"not_found"}));
+    }
+    app.post("/dashboard/pharmacy-summary").from("/dashboard/pharmacy-summary").acting_as(&medic)
+        .form([("consumer_name","EMPTY001"),("package_mode","bundle"),("package_main",package.as_str()),("confirm_mdt_review","true")])
+        .await.assert_redirect_back_with_errors(&["consumer_name"]);
+    db::query!("INSERT INTO consumer_profiles(citizen_id,name) VALUES ('EMPTY001','QA Recovered')")
+        .statement().await?;
+    app.get("/dashboard/pharmacy-summary/eligibility?citizen_id=EMPTY001")
+        .acting_as(&medic).await.assert_ok()
+        .assert_json_fragment(json!({"eligible":true,"mdt_status":"found"}));
+    Ok(())
+}
+
+#[laravel::test]
+async fn pharmacy_operator_can_record_staff_lookup_once(app: Application) -> laravel::Result<()> {
+    let staff = make_user("QA Pharmacy Lookup", "Staff").await?;
+    let operator = make_user("Programmer Roxwood", "Director").await?;
+    db::query!("UPDATE user_rh SET id=5 WHERE id={operator.id}").statement().await?;
+    let operator = UserRh::find_or_fail(5).await?;
+    let check = "/dashboard/consumers/missing-profiles/check";
+    let data = [("unit","roxwood"),("citizen_id","QATEST09"),("result","empty")];
+    app.post("/dashboard/pharmacy-summary/mdt-request").acting_as(&staff)
+        .form([("unit","roxwood"),("citizen_id","QATEST09")]).await.assert_ok()
+        .assert_json_fragment(json!({"ready":false}));
+    app.post(check).acting_as(&staff).form(data).await.assert_status(403);
+    app.post(check).acting_as(&operator).form(data).await.assert_status(409);
+    app.post("/dashboard/consumers/mdt-next").acting_as(&operator).await.assert_ok()
+        .assert_json_fragment(json!({"id":"QATEST09"}));
+    app.post(check).acting_as(&operator).form(data).await.assert_ok();
+    db::query!("UPDATE pharmacy_mdt_requests SET claimed_at=now()-interval '45 seconds' WHERE citizen_id='QATEST09'")
+        .statement().await?;
+    app.post("/dashboard/consumers/mdt-next").acting_as(&operator).await.assert_ok()
+        .assert_json_fragment(json!({"id":null}));
+    app.post("/dashboard/pharmacy-summary/mdt-request").acting_as(&staff)
+        .form([("unit","roxwood"),("citizen_id","QATEST09")]).await.assert_ok()
+        .assert_json_fragment(json!({"ready":true}));
+    Ok(())
+}

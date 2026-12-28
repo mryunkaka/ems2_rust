@@ -526,8 +526,10 @@ async fn dashboard_rankings_use_source_bonus_and_selected_unit_without_legacy_du
     db::query!(
         r#"INSERT INTO ems2_salary_snapshots
         (source_id,medic_name,period_start,period_end,total_transaksi,total_item,total_rupiah,bonus_40,status,unit_code)
-        VALUES (900001,'Source QA','2026-12-01','2026-12-07',1,1,1000,400,'pending','roxwood'),
-        (900002,'Other QA','2026-12-01','2026-12-07',1,1,9000,3600,'pending','alta')"#
+        SELECT id,name,monday,monday+6,1,1,total,bonus,'pending',unit
+        FROM (VALUES (900001,'Source QA',1000,400,'roxwood'),
+                     (900002,'Other QA',9000,3600,'alta')) v(id,name,total,bonus,unit)
+        CROSS JOIN (SELECT date_trunc('week',now() AT TIME ZONE 'Asia/Jakarta')::date AS monday) w"#
     )
     .statement()
     .await?;
@@ -538,6 +540,7 @@ async fn dashboard_rankings_use_source_bonus_and_selected_unit_without_legacy_du
         .assert_inertia()
         .equals("dashboard.duty_ranking.0.full_name", "Source QA")
         .equals("dashboard.duty_ranking.0.hours", 2.0)
+        .equals("dashboard.salary_ranking.estimated", false)
         .equals("dashboard.salary_ranking.ranking.0.amount", 400);
     app.get("/dashboard?unit=alta")
         .acting_as(&director)
@@ -546,6 +549,44 @@ async fn dashboard_rankings_use_source_bonus_and_selected_unit_without_legacy_du
         .assert_inertia()
         .equals("dashboard.duty_ranking.0.full_name", "Other QA")
         .equals("dashboard.salary_ranking.ranking.0.amount", 3600);
+    Ok(())
+}
+
+#[laravel::test]
+async fn dashboard_salary_estimate_uses_only_current_jakarta_week(app: Application) -> laravel::Result<()> {
+    let director = create!(UserRh {
+        full_name: "QA Director",
+        password: "qa-pin",
+        is_active: 1,
+        is_verified: 1,
+        role: "Director",
+        unit_code: "roxwood"
+    })
+    .await?;
+    let medic_id = director.id as i32;
+    let photo = format!("/dashboard/medical-directory/{medic_id}/photo?unit=roxwood");
+    db::query!("UPDATE user_rh SET position='paramedic', profile_photo='profile-photos/'||id||'/qa.jpg' WHERE id={medic_id}")
+        .statement().await?;
+    db::query!(r#"WITH w AS (SELECT date_trunc('week',now() AT TIME ZONE 'Asia/Jakarta')::date AS monday)
+        INSERT INTO ems2_salary_snapshots
+        (source_id,medic_name,period_start,period_end,total_transaksi,total_item,total_rupiah,bonus_40,status,unit_code)
+        SELECT 900001,'Old',monday-7,monday-1,1,1,9000,3600,'pending','roxwood' FROM w"#)
+        .statement().await?;
+    db::query!(r#"WITH p AS (INSERT INTO packages (name,price,unit_code) VALUES ('QA salary',1000,'roxwood') RETURNING id)
+        INSERT INTO sales (consumer_name,medic_name,medic_user_id,medic_jabatan,unit_code,package_id,package_name,price,
+            qty_bandage,qty_ifaks,qty_painkiller,tx_hash,audit_origin,created_at)
+        SELECT 'QA','Test Medic',{medic_id},'Staff',unit,p.id,'Paket A',price,1,1,1,hash,'rust',
+            date_trunc('week',now() AT TIME ZONE 'Asia/Jakarta')+delta
+        FROM p CROSS JOIN (VALUES ('before','roxwood',9000,interval '-1 second'),
+            ('start','roxwood',1001,interval '0'),('end','roxwood',2001,interval '7 days -1 second'),
+            ('next','roxwood',9000,interval '7 days'),('other','alta',9000,interval '1 day')
+        ) v(hash,unit,price,delta)"#).statement().await?;
+    app.get("/dashboard?range=week3").acting_as(&director).await.assert_ok().assert_inertia()
+        .equals("dashboard.salary_ranking.estimated", true)
+        .equals("dashboard.salary_ranking.ranking.0.photo_url", photo.clone())
+        .equals("dashboard.weekly.weeks.3.photo_url", photo.clone())
+        .equals("dashboard.pharmacy_winners.2.photo_url", photo)
+        .equals("dashboard.salary_ranking.ranking.0.amount", 1200);
     Ok(())
 }
 
