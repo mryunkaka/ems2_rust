@@ -482,3 +482,28 @@ async fn heli_registration_uses_jakarta_wall_clock_for_windows_and_cancellation(
     assert!(row.try_get::<bool>("local_time")?);
     Ok(())
 }
+
+#[laravel::test]
+async fn heli_deactivation_preserves_document_dates_and_account(app: Application) -> laravel::Result<()> {
+    let manager = create_user("QA Heli Lead", "Vice Director", "roxwood").await?;
+    let staff = create_user("QA Heli Owner", "Staff", "roxwood").await?;
+    laravel::db::query!("UPDATE user_rh SET division='General Affair' WHERE id IN ({manager.id},{staff.id})")
+        .statement().await?;
+    let url = format!("/dashboard/heli-certificates/{}/update", staff.id);
+    let disable = json!({"license_action":"disable"});
+    app.post(&url).acting_as(&manager).json(disable.clone()).await.assert_not_found();
+    laravel::db::query!("UPDATE user_rh SET sertifikat_heli='legacy/test.png',
+        sertifikat_heli_valid_from='2026-01-01',sertifikat_heli_valid_until='2999-12-31' WHERE id={staff.id}")
+        .statement().await?;
+    app.post(&url).acting_as(&staff).json(disable.clone()).await.assert_forbidden();
+    app.post(&url).acting_as(&manager).json(disable).await.assert_redirect();
+    app.get("/dashboard/heli-certificates").acting_as(&manager).await.assert_ok().assert_inertia()
+        .equals("certificates.0.disabled", true).equals("certificates.0.valid", false)
+        .equals("certificates.0.active", true);
+    app.assert_database_has("user_rh", json!({"id":staff.id,"sertifikat_heli":"legacy/test.png",
+        "sertifikat_heli_valid_from":"2026-01-01","sertifikat_heli_valid_until":"2999-12-31"})).await;
+    app.post(&url).acting_as(&manager).json(json!({"license_action":"enable"})).await.assert_redirect();
+    app.get("/dashboard/heli-certificates").acting_as(&manager).await.assert_ok().assert_inertia()
+        .equals("certificates.0.disabled", false).equals("certificates.0.valid", true);
+    Ok(())
+}

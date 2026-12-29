@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input';
 type Certificate = {
     id: number; name: string; position: string | null; role: string | null; division: string | null;
     joined: string | null; valid_from: string | null; valid_until: string | null;
-    active: boolean; valid: boolean; has_file: boolean; file_available: boolean;
+    active: boolean; valid: boolean; disabled: boolean; has_file: boolean; file_available: boolean;
 };
 type Settings = { starts_at: string; ends_at: string; max_slots: number; min_position: string | null };
 type Props = { certificates: Certificate[]; settings: Settings | null; hospital: 'roxwood' | 'alta'; can_manage: boolean };
@@ -27,6 +27,9 @@ const positions: Record<string, string> = {
 };
 const emptyCertificate = { valid_from: '', valid_until: '', certificate: null as File | null, delete_certificate: false };
 
+function licenseStatus(c: Certificate) {
+    return c.disabled ? 'Nonaktif' : c.valid ? 'Berlaku' : 'Kedaluwarsa';
+}
 function dateLabel(value: string | null) {
     if (!value) return '—';
     const date = new Date(value + 'T12:00:00');
@@ -59,21 +62,23 @@ export default function HeliCertificates({ certificates, settings, hospital, can
         return () => controller.abort();
     }, [hospital, retry]);
     const form = useForm({ ...emptyCertificate });
+    const licenseForm = useForm({ license_action: '' });
     const settingsForm = useForm({ starts_at: '', ends_at: '', max_slots: 10, min_position: '' });
     const { status } = usePage<{ status?: string }>().props;
     const list=useSearchableTable(certificates,{
         Nama:c=>c.name,Jabatan:c=>positions[c.position ?? ''] ?? c.position,Role:c=>c.role,Division:c=>c.division,
         'Tanggal Masuk':c=>c.joined,'Masa Berlaku':c=>c.valid_until,'Jam Duty':c=>duty?.[c.id],
-        'Status Sertifikat':c=>c.valid?'Berlaku':'Tidak berlaku','Status User':c=>c.active?'Aktif':'Nonaktif',
+        'Status Sertifikat':licenseStatus,'Status User':c=>c.active?'Aktif':'Nonaktif',
         Sertifikat:c=>c.file_available?'Tersedia':'Tidak tersedia',
     },'Cari nama, jabatan, divisi, status, atau tanggal',c=>[c.valid_from,dateLabel(c.valid_from),dateLabel(c.valid_until),dateLabel(c.joined)],{key:'Nama',descending:false});
     const datesRequired=!!(form.data.certificate || form.data.valid_from || form.data.valid_until);
     const oversized=(form.data.certificate?.size ?? 0)>1024*1024;
     const activeLicenses=certificates.filter(c=>c.valid).length;
+    const disabledLicenses = certificates.filter(c => c.disabled).length;
     function exportLicenses() {
-        const lines=(valid:boolean)=>certificates.filter(c=>c.valid===valid).map((c,i)=>
+        const lines=(status:string)=>certificates.filter(c=>licenseStatus(c)===status).map((c,i)=>
             String(i+1).padStart(2,'0')+'. '+c.name+' - '+(positions[c.position ?? ''] ?? c.position ?? '—')).join('\n') || 'Tidak ada';
-        const text=['DAFTAR SERTIFIKAT HELI','','AKTIF',lines(true),'','EXPIRED',lines(false),''].join('\n');
+        const text=['DAFTAR SERTIFIKAT HELI','','AKTIF',lines('Berlaku'),'','EXPIRED',lines('Kedaluwarsa'),'','NONAKTIF',lines('Nonaktif'),''].join('\n');
         const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
         const link=document.createElement('a');
         const stamp=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jakarta',dateStyle:'short',timeStyle:'medium'}).format(new Date()).replace(' ','_').replaceAll(':','-');
@@ -87,9 +92,21 @@ export default function HeliCertificates({ certificates, settings, hospital, can
         form.setData({ ...emptyCertificate, valid_from: item.valid_from ?? '', valid_until: item.valid_until ?? '' });
         setEditing(item);
     }
+    function toggleLicense() {
+        if (!editing || licenseForm.processing) return;
+        const question = editing.disabled
+            ? 'Aktifkan kembali sertifikat heli ' + editing.name + ' sesuai masa berlakunya?'
+            : 'Nonaktifkan sertifikat heli ' + editing.name + '? Berkas dan tanggal berlaku tetap tersimpan.';
+        if (!window.confirm(question)) return;
+        licenseForm.transform(() => ({ license_action: editing.disabled ? 'enable' : 'disable' }));
+        licenseForm.post(`/dashboard/heli-certificates/${editing.id}/update`, {
+            preserveScroll: true,
+            onSuccess: () => { setEditing(null); setRetry(n => n + 1); },
+        });
+    }
     function saveCertificate(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!editing) return;
+        if (!editing || licenseForm.processing) return;
         form.post(`/dashboard/heli-certificates/${editing.id}/update`, {
             forceFormData: true, preserveScroll: true, onSuccess: () => { setEditing(null); setRetry(n => n + 1); },
         });
@@ -122,9 +139,9 @@ export default function HeliCertificates({ certificates, settings, hospital, can
                     {can_manage && <Button onClick={openSettings}><Settings2 className="size-4" /> Registration Settings</Button>}
                 </header>
                 {status && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{status}</div>}
-                <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
                     {Object.entries({'Pemilik sertifikat':certificates.length,'Pengguna aktif':certificates.filter(c=>c.active).length,
-                        'Lisensi aktif':activeLicenses,'Lisensi kedaluwarsa':certificates.length-activeLicenses}).map(([label,value])=>
+                        'Lisensi aktif':activeLicenses,'Lisensi kedaluwarsa':certificates.length-activeLicenses-disabledLicenses,'Lisensi nonaktif':disabledLicenses}).map(([label,value])=>
                         <Card key={label}><CardContent><p className="text-muted-foreground text-sm">{label}</p><p className="text-2xl font-semibold">{value}</p></CardContent></Card>)}
                 </div>
                 {settings && <Card><CardContent className="flex flex-wrap items-center gap-3">
@@ -162,12 +179,12 @@ export default function HeliCertificates({ certificates, settings, hospital, can
                                             <TableCell className="whitespace-nowrap px-4 py-3">{item.division ?? '—'}</TableCell>
                                             <TableCell className="whitespace-nowrap px-4 py-3">{dateLabel(item.joined)}</TableCell>
                                             <TableCell className="whitespace-nowrap px-4 py-3">{dateLabel(item.valid_from)} – {dateLabel(item.valid_until)}</TableCell>
-                                            <TableCell className="whitespace-nowrap px-4 py-3">{!item.valid_from || !item.valid_until ? 'Tanggal belum lengkap'
+                                            <TableCell className="whitespace-nowrap px-4 py-3">{item.disabled ? '—' : !item.valid_from || !item.valid_until ? 'Tanggal belum lengkap'
                                                 : item.valid_from > item.valid_until ? 'Periksa rentang tanggal'
                                                 : dutyState === 'loading' ? 'Memuat…'
                                                 : duty?.[item.id] !== undefined ? dutyLabel(duty[item.id])
                                                 : dutyState === 'error' && (!failedIds || failedIds.has(String(item.id))) ? 'Gagal dimuat' : 'Belum ada data yang cocok'}</TableCell>
-                                            <TableCell className="px-4 py-3">{can_manage ? <Button size="sm" variant="outline" onClick={()=>edit(item)}>{item.valid?'Berlaku':'Tidak berlaku'}</Button> : <Badge variant={item.valid ? 'secondary' : 'outline'}>{item.valid ? 'Berlaku' : 'Tidak berlaku'}</Badge>}</TableCell>
+                                            <TableCell className="px-4 py-3">{can_manage ? <Button size="sm" variant="outline" onClick={()=>edit(item)}>{licenseStatus(item)}</Button> : <Badge variant={item.valid ? 'secondary' : 'outline'}>{licenseStatus(item)}</Badge>}</TableCell>
                                             <TableCell className="px-4 py-3">{item.active ? 'Aktif' : 'Nonaktif'}</TableCell>
                                             <TableCell className="whitespace-nowrap px-4 py-3">{item.file_available ?
                                                 <a className="text-primary inline-flex items-center gap-1" href={`/dashboard/heli-certificates/${item.id}/file`} target="_blank" rel="noreferrer"><FileImage className="size-4" /> Lihat</a> :
@@ -198,8 +215,19 @@ export default function HeliCertificates({ certificates, settings, hospital, can
                         </label>
                         <label className="flex items-center gap-2 text-sm"><Checkbox disabled={!!form.data.certificate || !editing?.has_file} checked={form.data.delete_certificate}
                             onCheckedChange={(e) => form.setData('delete_certificate', e)} /> Hapus sertifikat</label>
-                        <DialogFooter><Button type="button" variant="outline" onClick={() => setEditing(null)}>Batal</Button>
-                            <Button type="submit" disabled={form.processing || oversized}>Simpan</Button></DialogFooter>
+                        <DialogFooter className="flex-wrap">
+                            {editing?.has_file && (
+                                <Button type="button" variant="outline"
+                                    className={editing.disabled ? 'sm:mr-auto' : 'text-destructive sm:mr-auto'}
+                                    disabled={form.processing || licenseForm.processing || form.data.delete_certificate ||
+                                        !!form.data.certificate || form.data.valid_from !== (editing.valid_from ?? '') ||
+                                        form.data.valid_until !== (editing.valid_until ?? '')}
+                                    onClick={toggleLicense}>
+                                    {editing.disabled ? 'Aktifkan kembali' : 'Nonaktifkan sertifikat'}
+                                </Button>
+                            )}
+                            <Button type="button" variant="outline" onClick={() => setEditing(null)}>Batal</Button>
+                            <Button type="submit" disabled={form.processing || licenseForm.processing || oversized}>Simpan</Button></DialogFooter>
                     </form>
                 </DialogContent>
             </Dialog>

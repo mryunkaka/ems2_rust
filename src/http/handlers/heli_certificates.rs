@@ -19,6 +19,8 @@ pub struct CertificateFilters {
 #[laravel::input]
 #[validate(authenticated)]
 pub struct CertificateUpdate {
+    #[validate(one_of("enable", "disable"))]
+    license_action: Option<String>,
     valid_from: Option<String>,
     valid_until: Option<String>,
     #[validate(image, mimes("jpg", "jpeg", "png"), max_kilobytes(1024))]
@@ -52,6 +54,7 @@ struct Certificate {
     valid_until: Option<String>,
     active: bool,
     valid: bool,
+    disabled: bool,
     has_file: bool,
     file_available: bool,
 }
@@ -78,8 +81,8 @@ pub async fn index(
              TO_CHAR(u.tanggal_masuk, 'YYYY-MM-DD') AS joined,
              TO_CHAR(u.sertifikat_heli_valid_from, 'YYYY-MM-DD') AS valid_from,
              TO_CHAR(u.sertifikat_heli_valid_until, 'YYYY-MM-DD') AS valid_until,
-             u.is_active,
-             COALESCE(u.sertifikat_heli_valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date, true) AS valid,
+             u.is_active, u.heli_certificate_disabled,
+             NOT u.heli_certificate_disabled AND COALESCE(u.sertifikat_heli_valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date, true) AS valid,
              (NULLIF(BTRIM(u.sertifikat_heli), '') IS NOT NULL) AS has_file,
              u.sertifikat_heli AS certificate_path
            FROM user_rh u
@@ -105,6 +108,7 @@ pub async fn index(
             valid_until: row.try_get("valid_until")?,
             active: active == 1,
             valid: row.try_get("valid")?,
+            disabled: row.try_get("heli_certificate_disabled")?,
             has_file: row.try_get("has_file")?,
             file_available: certificate_available(id, &path).await?,
         });
@@ -149,6 +153,7 @@ pub async fn duty(
         FROM user_rh WHERE nullif(trim(sertifikat_heli),'') IS NOT NULL
           AND NOT (coalesce(is_active,0)=0 AND (resigned_at IS NOT NULL OR nullif(trim(resign_reason),'') IS NOT NULL))
           AND ({unit}='all' OR lower(coalesce(unit_code,'roxwood'))={unit})
+          AND NOT heli_certificate_disabled
           AND sertifikat_heli_valid_from IS NOT NULL AND sertifikat_heli_valid_until IS NOT NULL
           AND sertifikat_heli_valid_from <= sertifikat_heli_valid_until
           AND nullif(trim(citizen_id),'') IS NOT NULL"#
@@ -241,6 +246,22 @@ pub async fn update(
     if !access(&user).await?.manage {
         laravel::abort!(403);
     }
+    if let Some(action) = form.license_action {
+        let disabled = action == "disable";
+        db::query!(
+            "UPDATE user_rh SET heli_certificate_disabled={disabled}
+             WHERE id={id} AND NULLIF(BTRIM(sertifikat_heli),'') IS NOT NULL RETURNING id"
+        )
+        .select_one()
+        .await?
+        .or_abort(404)?;
+        let message = if disabled {
+            "Sertifikat heli dinonaktifkan."
+        } else {
+            "Sertifikat heli diaktifkan kembali sesuai masa berlakunya."
+        };
+        return Ok(Redirect::to("/dashboard/heli-certificates").with("status", message));
+    }
     save_certificate(
         id,
         form.valid_from,
@@ -299,6 +320,7 @@ async fn save_certificate(
     };
     let result = db::query!(
         r#"UPDATE user_rh SET sertifikat_heli = {new_path},
+             heli_certificate_disabled = heli_certificate_disabled AND NOT {delete_certificate},
              sertifikat_heli_valid_from = {valid_from}::date,
              sertifikat_heli_valid_until = {valid_until}::date
            WHERE id = {id}"#
