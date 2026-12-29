@@ -82,7 +82,7 @@ pub async fn index(
              TO_CHAR(u.sertifikat_heli_valid_from, 'YYYY-MM-DD') AS valid_from,
              TO_CHAR(u.sertifikat_heli_valid_until, 'YYYY-MM-DD') AS valid_until,
              u.is_active, u.heli_certificate_disabled,
-             NOT u.heli_certificate_disabled AND COALESCE(u.sertifikat_heli_valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date, true) AS valid,
+             COALESCE(u.sertifikat_heli_valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date, true) AS valid,
              (NULLIF(BTRIM(u.sertifikat_heli), '') IS NOT NULL) AS has_file,
              u.sertifikat_heli AS certificate_path
            FROM user_rh u

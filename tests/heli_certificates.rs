@@ -175,6 +175,12 @@ async fn heli_list_matches_source_visibility_and_expiry_rules(app: Application) 
         .equals("can_manage", false)
         .equals("certificates.0.name", "Heli QA Active")
         .equals("certificates.0.valid", true);
+    db::query!("UPDATE user_rh SET sertifikat_heli_valid_from='2026-10-10',
+        sertifikat_heli_valid_until='2026-10-31' WHERE id={active.id}")
+        .statement().await?;
+    app.get("/dashboard/heli-certificates").acting_as(&viewer).await.assert_ok().assert_inertia()
+        .equals("certificates.0.valid", false)
+        .equals("certificates.0.disabled", false);
     app.get("/dashboard/heli-certificates?unit=roxwood")
         .acting_as(&viewer)
         .await
@@ -498,7 +504,7 @@ async fn heli_deactivation_preserves_document_dates_and_account(app: Application
     app.post(&url).acting_as(&staff).json(disable.clone()).await.assert_forbidden();
     app.post(&url).acting_as(&manager).json(disable).await.assert_redirect();
     app.get("/dashboard/heli-certificates").acting_as(&manager).await.assert_ok().assert_inertia()
-        .equals("certificates.0.disabled", true).equals("certificates.0.valid", false)
+        .equals("certificates.0.disabled", true).equals("certificates.0.valid", true)
         .equals("certificates.0.active", true);
     app.assert_database_has("user_rh", json!({"id":staff.id,"sertifikat_heli":"legacy/test.png",
         "sertifikat_heli_valid_from":"2026-01-01","sertifikat_heli_valid_until":"2999-12-31"})).await;
