@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input';
 type Certificate = {
     id: number; name: string; position: string | null; role: string | null; division: string | null;
     joined: string | null; valid_from: string | null; valid_until: string | null;
-    active: boolean; valid: boolean; disabled: boolean; has_file: boolean; file_available: boolean;
+    active: boolean; disabled: boolean; has_file: boolean; file_available: boolean;
 };
 type Settings = { starts_at: string; ends_at: string; max_slots: number; min_position: string | null };
 type Props = { certificates: Certificate[]; settings: Settings | null; hospital: 'roxwood' | 'alta'; can_manage: boolean };
@@ -30,15 +30,10 @@ const emptyCertificate = { valid_from: '', valid_until: '', certificate: null as
 function licenseStatus(c: Certificate) {
     return c.disabled ? 'Nonaktif' : 'Aktif';
 }
-function periodLabel(c: Certificate) {
-    return c.valid ? 'Berlaku' : 'Kedaluwarsa';
-}
-function PeriodBadge({ certificate }: { certificate: Certificate }) {
-    return <Badge variant="outline" className={certificate.valid
-        ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
-        : 'border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200'}>
-        {periodLabel(certificate)}
-    </Badge>;
+function licenseColor(c: Certificate) {
+    return c.disabled
+        ? 'border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200'
+        : 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200';
 }
 function dateLabel(value: string | null) {
     if (!value) return '—';
@@ -80,14 +75,13 @@ export default function HeliCertificates({ certificates, settings, hospital, can
         'Tanggal Masuk':c=>c.joined,'Masa Berlaku':c=>c.valid_until,'Jam Duty':c=>duty?.[c.id],
         'Status Sertifikat':licenseStatus,'Status User':c=>c.active?'Aktif':'Nonaktif',
         Sertifikat:c=>c.file_available?'Tersedia':'Tidak tersedia',
-    },'Cari nama, jabatan, divisi, status, atau tanggal',c=>[periodLabel(c),c.valid_from,dateLabel(c.valid_from),dateLabel(c.valid_until),dateLabel(c.joined)],{key:'Nama',descending:false});
+    },'Cari nama, jabatan, divisi, status, atau tanggal',c=>[c.valid_from,dateLabel(c.valid_from),dateLabel(c.valid_until),dateLabel(c.joined)],{key:'Nama',descending:false});
     const datesRequired=!!(form.data.certificate || form.data.valid_from || form.data.valid_until);
     const oversized=(form.data.certificate?.size ?? 0)>1024*1024;
-    const currentPeriods = certificates.filter(c => c.valid).length;
     const disabledLicenses = certificates.filter(c => c.disabled).length;
     function exportLicenses() {
         const lines=(status:string)=>certificates.filter(c=>licenseStatus(c)===status).map((c,i)=>
-            String(i+1).padStart(2,'0')+'. '+c.name+' - '+(positions[c.position ?? ''] ?? c.position ?? '—')+' · '+periodLabel(c)).join('\n') || 'Tidak ada';
+            String(i+1).padStart(2,'0')+'. '+c.name+' - '+(positions[c.position ?? ''] ?? c.position ?? '—')).join('\n') || 'Tidak ada';
         const text=['DAFTAR SERTIFIKAT HELI','','AKTIF',lines('Aktif'),'','NONAKTIF',lines('Nonaktif'),''].join('\n');
         const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
         const link=document.createElement('a');
@@ -149,16 +143,11 @@ export default function HeliCertificates({ certificates, settings, hospital, can
                     {can_manage && <Button onClick={openSettings}><Settings2 className="size-4" /> Registration Settings</Button>}
                 </header>
                 {status && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{status}</div>}
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+                <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                     {Object.entries({'Pemilik sertifikat':certificates.length,'Pengguna aktif':certificates.filter(c=>c.active).length,
-                        'Lisensi aktif':certificates.length-disabledLicenses,'Lisensi nonaktif':disabledLicenses,
-                        'Berlaku':currentPeriods,'Kedaluwarsa':certificates.length-currentPeriods}).map(([label,value])=>
+                        'Lisensi aktif':certificates.length-disabledLicenses,'Lisensi nonaktif':disabledLicenses}).map(([label,value])=>
                         <Card key={label}><CardContent><p className="text-muted-foreground text-sm">{label}</p><p className="text-2xl font-semibold">{value}</p></CardContent></Card>)}
                 </div>
-                <p className="text-muted-foreground text-sm">
-                    Sertifikat tetap aktif meski masa berlaku berakhir atau jam duty belum terpenuhi.
-                    {can_manage && ' Gunakan Edit Heli Certificate untuk menonaktifkannya.'}
-                </p>
                 {settings && <Card><CardContent className="flex flex-wrap items-center gap-3">
                     <CalendarClock className="size-5 text-muted-foreground" />
                     <div className="text-sm"><p className="font-medium">Periode Pendaftaran</p>
@@ -193,16 +182,13 @@ export default function HeliCertificates({ certificates, settings, hospital, can
                                             <TableCell className="whitespace-nowrap px-4 py-3">{item.role ?? '—'}</TableCell>
                                             <TableCell className="whitespace-nowrap px-4 py-3">{item.division ?? '—'}</TableCell>
                                             <TableCell className="whitespace-nowrap px-4 py-3">{dateLabel(item.joined)}</TableCell>
-                                            <TableCell className="whitespace-nowrap px-4 py-3"><div className="flex flex-col items-start gap-1">
-                                                <PeriodBadge certificate={item} />
-                                                <span>{dateLabel(item.valid_from)} – {dateLabel(item.valid_until)}</span>
-                                            </div></TableCell>
+                                            <TableCell className="whitespace-nowrap px-4 py-3">{dateLabel(item.valid_from)} – {dateLabel(item.valid_until)}</TableCell>
                                             <TableCell className="whitespace-nowrap px-4 py-3">{item.disabled ? '—' : !item.valid_from || !item.valid_until ? 'Tanggal belum lengkap'
                                                 : item.valid_from > item.valid_until ? 'Periksa rentang tanggal'
                                                 : dutyState === 'loading' ? 'Memuat…'
                                                 : duty?.[item.id] !== undefined ? dutyLabel(duty[item.id])
                                                 : dutyState === 'error' && (!failedIds || failedIds.has(String(item.id))) ? 'Gagal dimuat' : 'Belum ada data yang cocok'}</TableCell>
-                                            <TableCell className="px-4 py-3">{can_manage ? <Button size="sm" variant="outline" onClick={()=>edit(item)}>{licenseStatus(item)}</Button> : <Badge variant={item.disabled ? 'outline' : 'secondary'}>{licenseStatus(item)}</Badge>}</TableCell>
+                                            <TableCell className="px-4 py-3">{can_manage ? <Button size="sm" variant="outline" className={licenseColor(item)} onClick={()=>edit(item)}>{licenseStatus(item)}</Button> : <Badge variant="outline" className={licenseColor(item)}>{licenseStatus(item)}</Badge>}</TableCell>
                                             <TableCell className="px-4 py-3">{item.active ? 'Aktif' : 'Nonaktif'}</TableCell>
                                             <TableCell className="whitespace-nowrap px-4 py-3">{item.file_available ?
                                                 <a className="text-primary inline-flex items-center gap-1" href={`/dashboard/heli-certificates/${item.id}/file`} target="_blank" rel="noreferrer"><FileImage className="size-4" /> Lihat</a> :
@@ -219,8 +205,8 @@ export default function HeliCertificates({ certificates, settings, hospital, can
                 <DialogContent className="max-h-[90dvh] overflow-y-auto">
                     <DialogHeader><DialogTitle>Edit Heli Certificate</DialogTitle><DialogDescription>{editing?.name}</DialogDescription></DialogHeader>
                     {editing && <div className="flex items-center gap-2 text-sm">
-                        <PeriodBadge certificate={editing} />
-                        <span>Status sertifikat {licenseStatus(editing).toLowerCase()}</span>
+                        Status sertifikat
+                        <Badge variant="outline" className={licenseColor(editing)}>{licenseStatus(editing)}</Badge>
                     </div>}
                     <form className="space-y-4" onSubmit={saveCertificate}>
                         {editing?.file_available && <a className="text-primary underline" target="_blank" rel="noreferrer" href={`/dashboard/heli-certificates/${editing.id}/file`}>Buka sertifikat saat ini</a>}
