@@ -453,8 +453,8 @@ fn can_generate(user: &UserRh) -> bool {
 }
 
 fn is_pharmacy_manager(user: &UserRh) -> bool {
-    user.role.trim().eq_ignore_ascii_case("manager")
-        && user.unit_code.as_deref().is_some_and(|unit| unit.eq_ignore_ascii_case("roxwood"))
+    crate::http::middleware::dashboard_access::manager_plus(&user.role)
+        && user.unit_code.as_deref().unwrap_or("roxwood").eq_ignore_ascii_case("roxwood")
 }
 
 async fn authorize(user: &UserRh) -> laravel::Result<()> {
