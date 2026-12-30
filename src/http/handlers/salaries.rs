@@ -15,6 +15,7 @@ use crate::models::UserRh;
 pub struct SalaryFilters {
     #[validate(one_of("roxwood", "alta"))]
     unit: Option<String>,
+    own_pharmacy: Option<bool>,
     #[validate(one_of(
         "today",
         "yesterday",
@@ -211,7 +212,12 @@ pub async fn index(
     let is_staff = user.role.trim().eq_ignore_ascii_case("staff");
     let can_generate = can_generate(&user);
     let can_pay = !is_staff;
+    let can_view_own_pharmacy_salary = is_pharmacy_manager(&user);
     let actor = user.id as i32;
+    let own_pharmacy_only = filters.own_pharmacy == Some(true);
+    if own_pharmacy_only && !can_view_own_pharmacy_salary {
+        laravel::abort!(403);
+    }
     let range = filters.range.unwrap_or_else(|| "week3".to_owned());
     if range == "custom" && (filters.from.is_none() || filters.to.is_none() || filters.from > filters.to) {
         invalid!(from => "Pilih rentang tanggal yang valid.");
@@ -271,8 +277,9 @@ pub async fn index(
            AND s.period_end=a.period_end AND s.bonus_40=a.amount) AS archive_paid_recorded
        FROM salary_data s
        WHERE (LOWER(s.unit_code) = LOWER({unit}) OR (NOT s.source AND s.unit_code IS NULL AND LOWER({unit})='roxwood'))
-         AND (({is_staff} AND s.medic_user_id = {actor})
-           OR (NOT {is_staff} AND s.period_end BETWEEN {start}::date AND {finish}::date))
+         AND CASE WHEN {own_pharmacy_only} THEN s.medic_user_id={actor}
+                  WHEN {is_staff} THEN s.medic_user_id={actor}
+                  ELSE s.period_end BETWEEN {start}::date AND {finish}::date END
        ORDER BY s.period_end DESC, s.medic_name, s.id"# 
     ).select().await?;
     let salaries = rows
@@ -364,7 +371,7 @@ pub async fn index(
     .collect::<laravel::Result<Vec<_>>>()?;
     Ok(inertia::render(
         "Salaries",
-        props! { mdt_reviews, salaries, recipients, range, start, finish, unit, can_choose_unit, summary, can_generate, can_pay },
+        props! { mdt_reviews, salaries, recipients, range, start, finish, unit, can_choose_unit, summary, can_generate, can_pay, can_view_own_pharmacy_salary },
     ))
 }
 
@@ -443,6 +450,11 @@ fn can_generate(user: &UserRh) -> bool {
         user.role.trim().to_ascii_lowercase().as_str(),
         "director" | "vice director"
     )
+}
+
+fn is_pharmacy_manager(user: &UserRh) -> bool {
+    user.role.trim().eq_ignore_ascii_case("manager")
+        && user.unit_code.as_deref().is_some_and(|unit| unit.eq_ignore_ascii_case("roxwood"))
 }
 
 async fn authorize(user: &UserRh) -> laravel::Result<()> {

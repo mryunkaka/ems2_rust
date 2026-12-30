@@ -19,13 +19,13 @@ function salaryStatus(s:Salary) {
     return s.status === 'paid' ? 'Dibayar' : s.status === 'review' ? 'Perlu pemeriksaan' : 'Pending';
 }
 type Summary = { medics: number; transactions: number; items: number; revenue: number; bonus: number; paid: number };
-type Props = { mdt_reviews: { id:number; citizen:string; sold:string; medic:string; reported:string|null; current_name:string|null }[]; salaries: Salary[]; recipients: Recipient[]; range: string; start: string; finish: string; unit: string; can_choose_unit: boolean; summary: Summary | null; can_generate: boolean; can_pay: boolean };
+type Props = { mdt_reviews: { id:number; citizen:string; sold:string; medic:string; reported:string|null; current_name:string|null }[]; salaries: Salary[]; recipients: Recipient[]; range: string; start: string; finish: string; unit: string; can_choose_unit: boolean; summary: Summary | null; can_generate: boolean; can_pay: boolean; can_view_own_pharmacy_salary: boolean };
 const ranges = [['week1','3 Minggu Lalu'],['week2','2 Minggu Lalu'],['week3','Minggu Lalu'],['week4','Minggu Ini'],['custom','Custom']];
 const money = (n: number) => '$ ' + new Intl.NumberFormat('en-US').format(n);
 const periodDate = (date: string) => new Date(date + 'T00:00:00').toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 function duration(seconds: number) { return `${Math.floor(seconds / 3600)} jam ${Math.floor(seconds % 3600 / 60)} mnt`; }
 
-export default function Salaries({ mdt_reviews = [], salaries, recipients, range, start, finish, unit, can_choose_unit, summary, can_generate, can_pay }: Props) {
+export default function Salaries({ mdt_reviews = [], salaries, recipients, range, start, finish, unit, can_choose_unit, summary, can_generate, can_pay, can_view_own_pharmacy_salary }: Props) {
     const totals = summary ?? { medics: 0, transactions: 0, items: 0, revenue: 0, bonus: 0, paid: 0 };
     const [filter, setFilter] = useState(range);
     const [from, setFrom] = useState(start);
@@ -86,9 +86,10 @@ export default function Salaries({ mdt_reviews = [], salaries, recipients, range
             <p className="text-muted-foreground text-sm">Gaji Senin–Minggu diproses otomatis setiap Minggu pukul 23.59 WIB.</p></header>
         <div className="flex flex-wrap items-center gap-2">
             {can_choose_unit && ['roxwood', 'alta'].map(u => <Button key={u} variant={unit === u ? 'default' : 'outline'} onClick={() => router.get('/dashboard/salaries', { unit: u, range, ...(range === 'custom' ? { from: start, to: finish } : {}) })}>{u === 'alta' ? 'Alta' : 'Roxwood'}</Button>)}
+            {can_view_own_pharmacy_salary && <Button variant={new URLSearchParams(window.location.search).get('own_pharmacy') === 'true' ? 'default' : 'outline'} onClick={() => router.get('/dashboard/salaries', { unit, range, own_pharmacy: new URLSearchParams(window.location.search).get('own_pharmacy') === 'true' ? undefined : true })}>Gaji Farmasi Saya</Button>}
         </div>
         {status && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-800">{status}</p>}
-        {can_pay && <Card><CardContent><h2 className="mb-3 font-semibold">Filter Rentang Tanggal</h2>
+        {can_pay && new URLSearchParams(window.location.search).get('own_pharmacy') !== 'true' && <Card><CardContent><h2 className="mb-3 font-semibold">Filter Rentang Tanggal</h2>
             <form className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-4" onSubmit={e => { e.preventDefault(); router.get('/dashboard/salaries',
                 { unit, range: filter, ...(filter === 'custom' ? { from, to } : {}) }); }}>
                 <label className="grid gap-2 text-sm">Rentang<FormSelect className={nativeSelectClass()} value={filter} onValueChange={selectedValue => setFilter(selectedValue)}>
@@ -98,7 +99,7 @@ export default function Salaries({ mdt_reviews = [], salaries, recipients, range
                 <Button type="submit">Terapkan</Button>
             </form>
         </CardContent></Card>}
-        {mdt_reviews.length > 0 && <details open className="rounded-xl border border-amber-400 bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+        {mdt_reviews.length > 0 && new URLSearchParams(window.location.search).get('own_pharmacy') !== 'true' && <details open className="rounded-xl border border-amber-400 bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
             <summary className="cursor-pointer font-semibold">Periksa Citizen ID sebelum penggajian · {mdt_reviews.length} transaksi</summary>
             <p className="my-2">MDT belum tersedia saat transaksi disimpan. Cocokkan ID dan nama untuk periode {start} – {finish}. Nominal gaji tidak dipotong otomatis.</p>
             <div className="max-h-80 overflow-auto"><table className="w-full whitespace-nowrap text-left">
@@ -110,7 +111,7 @@ export default function Salaries({ mdt_reviews = [], salaries, recipients, range
                 </tr>)}</tbody>
             </table></div>
         </details>}
-        {can_pay && <><Card><CardContent><h2 className="font-semibold">Ringkasan Gaji</h2>
+        {can_pay && new URLSearchParams(window.location.search).get('own_pharmacy') !== 'true' && <><Card><CardContent><h2 className="font-semibold">Ringkasan Gaji</h2>
             <p className="mt-3 text-2xl font-semibold">{money(totals.bonus)}</p><p className="text-muted-foreground text-sm">Total Bonus (40%) · {percent}% dibayarkan</p>
             <div className="bg-muted mt-3 h-2 overflow-hidden rounded-full"><div className="bg-primary h-full" style={{width: percent + '%'}} /></div>
         </CardContent></Card>

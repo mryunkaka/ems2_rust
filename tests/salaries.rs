@@ -5,6 +5,17 @@ mod support;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
+async fn roxwood_manager_can_view_only_own_pharmacy_salary(app: Application) -> laravel::Result<()> {
+    let manager = create!(UserRh { full_name: "Own Pharmacy Salary Manager", password: "qa-pin", is_active: 1, is_verified: 1, role: "Manager", unit_code: "roxwood" }).await?;
+    let other = create!(UserRh { full_name: "Other Pharmacy Salary Medic", password: "qa-pin", is_active: 1, is_verified: 1, role: "Staff", unit_code: "roxwood" }).await?;
+    db::query!("INSERT INTO salary (medic_user_id,medic_name,unit_code,period_start,period_end,total_transaksi,total_item,total_rupiah,bonus_40,status) VALUES ({manager.id},{manager.full_name},'roxwood','2026-06-01','2026-06-07',2,3,400,160,'pending'),({other.id},{other.full_name},'roxwood','2026-06-01','2026-06-07',9,8,900,360,'pending')").statement().await?;
+    app.get("/dashboard/salaries?range=custom&from=2026-06-01&to=2026-06-07&own_pharmacy=true").acting_as(&manager).await.assert_ok().assert_inertia().equals("can_view_own_pharmacy_salary", true).has("salaries").equals("salaries.0.name", "Own Pharmacy Salary Manager");
+    let staff = UserRh::find_or_fail(other.id).await?;
+    app.get("/dashboard/salaries?own_pharmacy=true").acting_as(&staff).await.assert_forbidden();
+    Ok(())
+}
+
+#[laravel::test]
 async fn archive_payment_evidence_is_displayed_without_authorizing_payment(app: Application) -> laravel::Result<()> {
     let manager = create!(UserRh {
         full_name: "Archive Salary Manager QA",
