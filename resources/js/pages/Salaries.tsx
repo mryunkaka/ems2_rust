@@ -27,6 +27,14 @@ function duration(seconds: number) { return `${Math.floor(seconds / 3600)} jam $
 
 export default function Salaries({ mdt_reviews = [], salaries, recipients, range, start, finish, unit, can_choose_unit, summary, can_generate, can_pay, can_view_own_pharmacy_salary }: Props) {
     const totals = summary ?? { medics: 0, transactions: 0, items: 0, revenue: 0, bonus: 0, paid: 0 };
+    const personalView = !can_pay || new URLSearchParams(window.location.search).get('own_pharmacy') === 'true';
+    const personalTotals = salaries.reduce((result, salary) => {
+        result.all += salary.bonus;
+        if (salary.status === 'paid') result.paid += salary.bonus;
+        else if (salary.status === 'pending') result.pending += salary.bonus;
+        else if (salary.status === 'review') result.review += salary.bonus;
+        return result;
+    }, { all: 0, paid: 0, pending: 0, review: 0 });
     const [filter, setFilter] = useState(range);
     const [from, setFrom] = useState(start);
     const [to, setTo] = useState(finish);
@@ -82,14 +90,14 @@ export default function Salaries({ mdt_reviews = [], salaries, recipients, range
     }
     return <><Head title="Gaji Mingguan" /><AppShell><main className="bg-background min-h-full space-y-5 p-3 sm:p-4 lg:p-6">
         <header><h1 className="text-2xl font-semibold tracking-tight">Gaji Mingguan</h1>
-            <p className="text-muted-foreground text-sm">{unit === 'alta' ? 'Alta' : 'Roxwood'} · {periodDate(start)} – {periodDate(finish)}</p>
+            <p className="text-muted-foreground text-sm">{unit === 'alta' ? 'Alta' : 'Roxwood'} · {personalView ? 'Semua periode' : `${periodDate(start)} – ${periodDate(finish)}`}</p>
             <p className="text-muted-foreground text-sm">Gaji Senin–Minggu diproses otomatis setiap Minggu pukul 23.59 WIB.</p></header>
         <div className="flex flex-wrap items-center gap-2">
             {can_choose_unit && ['roxwood', 'alta'].map(u => <Button key={u} variant={unit === u ? 'default' : 'outline'} onClick={() => router.get('/dashboard/salaries', { unit: u, range, ...(range === 'custom' ? { from: start, to: finish } : {}) })}>{u === 'alta' ? 'Alta' : 'Roxwood'}</Button>)}
-            {can_view_own_pharmacy_salary && <Button variant={new URLSearchParams(window.location.search).get('own_pharmacy') === 'true' ? 'default' : 'outline'} onClick={() => router.get('/dashboard/salaries', { unit, range, own_pharmacy: new URLSearchParams(window.location.search).get('own_pharmacy') === 'true' ? undefined : true })}>Gaji Farmasi Saya</Button>}
+            {can_view_own_pharmacy_salary && <Button variant={personalView ? 'default' : 'outline'} onClick={() => router.get('/dashboard/salaries', { unit, range, own_pharmacy: personalView ? undefined : true })}>Gaji Farmasi Saya</Button>}
         </div>
         {status && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-800">{status}</p>}
-        {can_pay && new URLSearchParams(window.location.search).get('own_pharmacy') !== 'true' && <Card><CardContent><h2 className="mb-3 font-semibold">Filter Rentang Tanggal</h2>
+        {can_pay && !personalView && <Card><CardContent><h2 className="mb-3 font-semibold">Filter Rentang Tanggal</h2>
             <form className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-4" onSubmit={e => { e.preventDefault(); router.get('/dashboard/salaries',
                 { unit, range: filter, ...(filter === 'custom' ? { from, to } : {}) }); }}>
                 <label className="grid gap-2 text-sm">Rentang<FormSelect className={nativeSelectClass()} value={filter} onValueChange={selectedValue => setFilter(selectedValue)}>
@@ -99,7 +107,7 @@ export default function Salaries({ mdt_reviews = [], salaries, recipients, range
                 <Button type="submit">Terapkan</Button>
             </form>
         </CardContent></Card>}
-        {mdt_reviews.length > 0 && new URLSearchParams(window.location.search).get('own_pharmacy') !== 'true' && <details open className="rounded-xl border border-amber-400 bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+        {mdt_reviews.length > 0 && !personalView && <details open className="rounded-xl border border-amber-400 bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
             <summary className="cursor-pointer font-semibold">Periksa Citizen ID sebelum penggajian · {mdt_reviews.length} transaksi</summary>
             <p className="my-2">MDT belum tersedia saat transaksi disimpan. Cocokkan ID dan nama untuk periode {start} – {finish}. Nominal gaji tidak dipotong otomatis.</p>
             <div className="max-h-80 overflow-auto"><table className="w-full whitespace-nowrap text-left">
@@ -111,7 +119,7 @@ export default function Salaries({ mdt_reviews = [], salaries, recipients, range
                 </tr>)}</tbody>
             </table></div>
         </details>}
-        {can_pay && new URLSearchParams(window.location.search).get('own_pharmacy') !== 'true' && <><Card><CardContent><h2 className="font-semibold">Ringkasan Gaji</h2>
+        {can_pay && !personalView && <><Card><CardContent><h2 className="font-semibold">Ringkasan Gaji</h2>
             <p className="mt-3 text-2xl font-semibold">{money(totals.bonus)}</p><p className="text-muted-foreground text-sm">Total Bonus (40%) · {percent}% dibayarkan</p>
             <div className="bg-muted mt-3 h-2 overflow-hidden rounded-full"><div className="bg-primary h-full" style={{width: percent + '%'}} /></div>
         </CardContent></Card>
@@ -119,7 +127,20 @@ export default function Salaries({ mdt_reviews = [], salaries, recipients, range
             ['Total Pemasukan',money(totals.revenue)],['Sudah Dibayarkan',money(totals.paid)],['Sisa Bonus',money(remaining)]].map(([l,v]) =>
             <Card key={l}><CardContent><p className="text-muted-foreground text-sm">{l}</p><p className="text-xl font-semibold">{v}</p></CardContent></Card>)}</div>
         </>}
-        {!can_pay && <p className="text-muted-foreground text-sm">Menampilkan gaji Anda saja.</p>}
+        {personalView && <>
+            <p className="text-muted-foreground text-sm">Menampilkan riwayat gaji Anda dari semua periode.</p>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {[
+                    ['Total Gaji', personalTotals.all],
+                    ['Sudah Dibayar', personalTotals.paid],
+                    ['Belum Dibayar', personalTotals.pending],
+                    ['Perlu Pemeriksaan', personalTotals.review],
+                ].map(([label, amount]) => <Card key={String(label)}><CardContent>
+                    <p className="text-muted-foreground text-sm">{label}</p>
+                    <p className="mt-2 text-xl font-semibold">{money(Number(amount))}</p>
+                </CardContent></Card>)}
+            </div>
+        </>}
         <Card><CardContent className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Daftar Gaji</h2>
             {can_generate && <Button variant="outline" onClick={() => setGenerate(true)}>Generate Gaji Manual</Button>}</div>
             <div className="flex flex-wrap items-center justify-between gap-3">

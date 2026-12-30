@@ -215,6 +215,7 @@ pub async fn index(
     let can_view_own_pharmacy_salary = is_pharmacy_manager(&user);
     let actor = user.id as i32;
     let own_pharmacy_only = filters.own_pharmacy == Some(true);
+    let personal_only = own_pharmacy_only || is_staff;
     if own_pharmacy_only && !can_view_own_pharmacy_salary {
         laravel::abort!(403);
     }
@@ -277,9 +278,13 @@ pub async fn index(
            AND s.period_end=a.period_end AND s.bonus_40=a.amount) AS archive_paid_recorded
        FROM salary_data s
        WHERE (LOWER(s.unit_code) = LOWER({unit}) OR (NOT s.source AND s.unit_code IS NULL AND LOWER({unit})='roxwood'))
-         AND CASE WHEN {own_pharmacy_only} THEN s.medic_user_id={actor}
-                  WHEN {is_staff} THEN s.medic_user_id={actor}
-                  ELSE s.period_end BETWEEN {start}::date AND {finish}::date END
+         AND CASE WHEN {personal_only} THEN (
+                    s.medic_user_id={actor} OR (s.medic_user_id IS NULL
+                      AND LOWER(BTRIM(s.medic_name))=LOWER(BTRIM({user.full_name}))
+                      AND NOT EXISTS (SELECT 1 FROM user_rh u WHERE u.id<>{actor}
+                        AND LOWER(BTRIM(u.full_name))=LOWER(BTRIM({user.full_name}))
+                        AND LOWER(COALESCE(u.unit_code,'roxwood'))=LOWER({unit})))
+                  ) ELSE s.period_end BETWEEN {start}::date AND {finish}::date END
        ORDER BY s.period_end DESC, s.medic_name, s.id"# 
     ).select().await?;
     let salaries = rows
