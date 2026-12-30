@@ -1,3 +1,4 @@
+pub mod daily_advice;
 use futures_util::{SinkExt, StreamExt};
 use laravel::auth::Authenticated;
 use laravel::db;
@@ -246,6 +247,13 @@ struct PharmacyTransaction {
 }
 
 #[derive(Serialize)]
+struct BuyerHistory {
+    last_purchase: Option<String>,
+    transaction_count: i64,
+    total_spent: i64,
+}
+
+#[derive(Serialize)]
 pub struct PharmacyEligibility {
     eligible: bool,
     message: String,
@@ -258,6 +266,8 @@ pub struct PharmacyEligibility {
     profile_name: Option<String>,
     profile_gender: Option<String>,
     profile_birth_date: Option<String>,
+    profile_job: Option<String>,
+    history: Option<BuyerHistory>,
     blacklist_note: Option<String>,
     cooperation: Option<super::pharmacy_cooperation::CooperationStatus>,
     server_now_ms: i64,
@@ -1750,6 +1760,8 @@ pub async fn eligibility(
             profile_name: None,
             profile_gender: None,
             profile_birth_date: None,
+            profile_job: None,
+            history: None,
             blacklist_note: note,
             cooperation: None,
             server_now_ms,
@@ -1784,6 +1796,28 @@ pub async fn eligibility(
     let profile_name = profile.and_then(|profile| profile.name.clone());
     let profile_gender = profile.and_then(|profile| profile.gender.clone());
     let profile_birth_date = profile.and_then(|profile| profile.birth_date.clone());
+    let profile_job = profile.and_then(|p| p.job.clone());
+    let history = if profile.is_some() {
+        // Match the receipt grouping used by the transaction list, including standalone archive rows.
+        let row = db::query!(
+            r#"SELECT to_char(max(s.created_at), 'DD Mon YYYY HH24:MI') AS last_purchase,
+                      count(DISTINCT (s.created_at, s.consumer_name, s.medic_name, s.medic_jabatan,
+                          s.medic_user_id, local.cooperation_member_id, coalesce(s.cooperation_claimed_free,0)=1,
+                          CASE WHEN NOT s.locally_editable THEN s.id END)) AS transaction_count,
+                      coalesce(sum(s.price),0)::bigint AS total_spent
+               FROM pharmacy_summary_sales s
+               LEFT JOIN sales local ON local.id=s.id AND s.locally_editable
+               WHERE lower(coalesce(s.unit_code,'roxwood'))=lower({unit})
+                 AND regexp_replace(upper(coalesce(s.consumer_name,'')), '[^A-Z0-9]', '', 'g')={citizen_id}"#
+        ).select_one().await?.or_abort(500)?;
+        Some(BuyerHistory {
+            last_purchase: row.try_get("last_purchase")?,
+            transaction_count: row.try_get("transaction_count")?,
+            total_spent: row.try_get("total_spent")?,
+        })
+    } else {
+        None
+    };
     let cooperation = super::pharmacy_cooperation::lookup(&unit, &citizen_id).await?;
 
     match sale.filter(|_| !matches!(&verification, MdtVerification::NotFound)) {
@@ -1799,6 +1833,8 @@ pub async fn eligibility(
             profile_name,
             profile_gender,
             profile_birth_date,
+            profile_job,
+            history,
             blacklist_note: None,
             cooperation,
             server_now_ms,
@@ -1815,6 +1851,8 @@ pub async fn eligibility(
             profile_name,
             profile_gender,
             profile_birth_date,
+            profile_job,
+            history,
             blacklist_note: None,
             cooperation,
             server_now_ms,
@@ -1859,6 +1897,8 @@ pub async fn eligibility(
                 profile_name,
                 profile_gender,
                 profile_birth_date,
+                profile_job,
+                history,
                 blacklist_note: None,
                 cooperation,
                 server_now_ms,

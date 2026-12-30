@@ -1244,6 +1244,7 @@ pub fn routes(route: &mut Router) {
         pharmacy_summary::buyer_suggestions,
     );
     route.get("/dashboard/pharmacy-summary/eligibility", pharmacy_summary::eligibility);
+    route.post("/dashboard/pharmacy-summary/daily-advice", pharmacy_summary::daily_advice::store);
     route.post("/dashboard/pharmacy-summary/mdt-personal", consumers::personal_profile);
     route.post("/dashboard/pharmacy-summary/mdt-request", pharmacy_summary::mdt_request);
     route.post("/dashboard/consumers/mdt-next", pharmacy_summary::mdt_next);

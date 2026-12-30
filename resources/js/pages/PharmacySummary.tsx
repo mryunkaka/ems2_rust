@@ -19,6 +19,7 @@ import {
     Search,
     ScanLine,
     ShoppingCart,
+    Sparkles,
     Trash2,
     Volume2,
     VolumeX,
@@ -142,6 +143,8 @@ type PharmacyEligibility = {
     profile_name: string | null;
     profile_gender: string | null;
     profile_birth_date: string | null;
+    profile_job: string | null;
+    history: { last_purchase: string | null; transaction_count: number; total_spent: number } | null;
     blacklist_note: string | null;
     cooperation: {
         institution_name: string;
@@ -213,6 +216,45 @@ function possibleScanCorrection(buyer: PharmacyBuyerSuggestion, scannedId: strin
         [...scannedName].some((_, i) => scannedName.slice(0, i) + scannedName.slice(i + 1) === name);
 }
 
+function DailyAdvice({ citizenId }: { citizenId: string }) {
+    const [open, setOpen] = useState(false);
+    const [advice, setAdvice] = useState<string | null>(null);
+    const [attempt, setAttempt] = useState(0);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const timer = window.setTimeout(async () => {
+            try {
+                const response = await fetch('/dashboard/pharmacy-summary/daily-advice', {
+                    method: 'POST', signal: controller.signal, redirect: 'error',
+                    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...csrfHeaders() },
+                    body: JSON.stringify({ unit: 'roxwood', citizen_id: citizenId }),
+                });
+                if (!response.ok) throw Error();
+                const result = await response.json();
+                if (!controller.signal.aborted) {
+                    setAdvice(result.advice || '');
+                }
+            } catch {
+                if (!controller.signal.aborted) setAdvice('');
+            }
+        }, 350);
+        return () => { window.clearTimeout(timer); controller.abort(); };
+    }, [citizenId, attempt]);
+
+    return <div className="col-span-full border-t border-emerald-600/20">
+        <button type="button" aria-expanded={open} aria-controls="daily-advice" onClick={() => setOpen(!open)}
+            className="flex min-h-10 sm:min-h-8 items-center gap-1.5 rounded-md text-xs font-semibold text-emerald-900 hover:underline focus-visible:ring-2 dark:text-emerald-200">
+            <Sparkles className="size-3.5" aria-hidden />{open ? 'Sembunyikan ramalan' : 'Lihat ramalan hari ini'}
+        </button>
+        <div id="daily-advice" hidden={!open} role="status" className="pb-1 text-xs leading-relaxed text-foreground">
+            {open && (advice ?? 'Merangkai ramalan hari ini…')}
+            {open && advice === '' && <>Ramalan belum tersedia. <button type="button" className="font-semibold underline"
+                onClick={() => { setAdvice(null); setAttempt(n => n + 1); }}>Coba lagi</button></>}
+        </div>
+    </div>;
+}
+
 const jakartaClock = new Intl.DateTimeFormat('id-ID', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
     hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Jakarta', timeZoneName: 'short',
@@ -259,13 +301,24 @@ function formatWeekday(day: number | null) {
     return ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'][day ?? 0] ?? 'hari tersebut';
 }
 
+const jobLabels: Record<string, string> = {
+    unemployed: 'Belum bekerja', mechanic: 'Mekanik', police: 'Polisi', ambulance: 'Medis',
+    ambulance2: 'Medis', government: 'Pemerintahan', doj: 'DOJ', motiongarage: 'Motion Garage',
+    hpgarage: 'HP Garage', upnatom: 'Up-n-Atom', burgershot: 'Burger Shot',
+};
+
+function consumerJob(value: string | null) {
+    const job = value?.trim();
+    if (!job) return 'Belum tersedia';
+    return Object.hasOwn(jobLabels, job.toLowerCase()) ? jobLabels[job.toLowerCase()] : job.charAt(0).toUpperCase() + job.slice(1);
+}
+
 function formatIndonesianBirthDate(value: string) {
     const [year, month, day] = value.slice(0, 10).split('-').map(Number);
     if (!year || !month || !day) return value;
     return new Intl.DateTimeFormat('id-ID', {
-        weekday: 'long',
         day: 'numeric',
-        month: 'long',
+        month: 'short',
         year: 'numeric',
         timeZone: 'UTC',
     }).format(new Date(Date.UTC(year, month - 1, day)));
@@ -1383,32 +1436,54 @@ function PharmacySummary({
                                             </span>
                                         )}
                                         {showEligibilityState && eligibility?.mdt_status === 'found' && (
-                                            <div className="grid gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-sm dark:border-emerald-900 dark:bg-emerald-950/30 sm:grid-cols-3">
+                                            <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-xs leading-4 [overflow-wrap:anywhere] dark:border-emerald-900 dark:bg-emerald-950/30 lg:grid-cols-[1.15fr_0.8fr_1.4fr_1fr]">
                                                 <div>
-                                                    <p className="text-muted-foreground text-xs">Nama Konsumen</p>
-                                                    <p className="mt-1 font-semibold text-foreground">{eligibility.profile_name || '—'}</p>
+                                                    <p className="text-muted-foreground text-[11px]">Nama</p>
+                                                    <p className="font-semibold text-foreground">{eligibility.profile_name || '—'}</p>
                                                 </div>
                                                 <div>
-                                                    <p className="text-muted-foreground text-xs">Jenis Kelamin</p>
-                                                    <p className="mt-1 font-semibold text-foreground">{formatIndonesianGender(eligibility.profile_gender)}</p>
+                                                    <p className="text-muted-foreground text-[11px]">Jenis Kelamin</p>
+                                                    <p className="font-semibold text-foreground">{formatIndonesianGender(eligibility.profile_gender)}</p>
                                                 </div>
                                                 <div>
-                                                    <p className="text-muted-foreground text-xs">Tanggal Lahir</p>
-                                                    <p className="mt-1 font-semibold text-foreground">
+                                                    <p className="text-muted-foreground text-[11px]">Lahir</p>
+                                                    <p className="font-semibold text-foreground">
                                                         {eligibility.profile_birth_date
                                                             ? formatIndonesianBirthDate(eligibility.profile_birth_date)
                                                             : '—'}
+                                                        {profileAge !== null && <span className="whitespace-nowrap font-normal"> ({profileAge} th)</span>}
                                                     </p>
-                                                    {profileAge !== null && (
-                                                        <p className="mt-1 text-xs font-medium text-foreground/80">
-                                                            Usia: {profileAge} tahun
-                                                        </p>
-                                                    )}
                                                 </div>
+                                                <div className="min-w-0 break-words">
+                                                    <p className="text-muted-foreground text-[11px]">Pekerjaan</p>
+                                                    <p className="font-semibold">{consumerJob(eligibility.profile_job)}</p>
+                                                </div>
+                                                {eligibility.history && (
+                                                    <dl className="col-span-full grid grid-cols-[1.55fr_0.8fr_1fr] gap-x-2 border-t border-emerald-600/20 pt-1.5 sm:grid-cols-[2fr_1.4fr_1fr]">
+                                                        <div>
+                                                            <dt className="text-muted-foreground text-[11px]">Pembelian Terakhir</dt>
+                                                            <dd className="font-semibold">{eligibility.history.last_purchase ? eligibility.history.last_purchase + '\u00a0WIB' : 'Belum pernah membeli'}</dd>
+                                                        </div>
+                                                        <div>
+                                                            <dt className="text-muted-foreground text-[11px]">Transaksi</dt>
+                                                            <dd className="font-semibold tabular-nums">{countFormat.format(eligibility.history.transaction_count)}</dd>
+                                                        </div>
+                                                        <div>
+                                                            <dt className="text-muted-foreground text-[11px]">Total Belanja</dt>
+                                                            <dd className="font-semibold tabular-nums">{moneyFormat.format(eligibility.history.total_spent)}</dd>
+                                                        </div>
+                                                    </dl>
+                                                )}
                                                 {birthdayMessage && (
-                                                    <p role="status" className="font-medium text-emerald-800 dark:text-emerald-300 sm:col-span-3">
+                                                    <p role="status" className="font-medium text-emerald-800 dark:text-emerald-300 col-span-full">
                                                         {birthdayMessage}
                                                     </p>
+                                                )}
+                                                {unit === 'roxwood' && import.meta.env.VITE_DAILY_ADVICE === '1' && (
+                                                    <DailyAdvice
+                                                        key={form.data.consumer_name + ':' + Math.floor((liveServerNow + 7 * 3600000) / 86400000)}
+                                                        citizenId={form.data.consumer_name.trim().toUpperCase()}
+                                                    />
                                                 )}
                                             </div>
                                         )}
