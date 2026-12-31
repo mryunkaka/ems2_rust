@@ -30,7 +30,7 @@ export default function AiSettings({settings:s,encryption_ready,monitor:m}:{sett
     const models=['gemini-2.5-flash','gemini-2.5-pro','gemini-2.5-flash-lite','gemini-3.5-flash-lite'];
     const modelFields=[['default_model','Model Gemini'],['summary_model','Model Ringkasan'],['interview_question_model','Model Wawancara'],['criteria_scoring_model','Model Penilaian']] as const;
     const numbers=[['top_k','Top K',1,100],['max_output_tokens','Maksimum Token',128,8192],['timeout_seconds','Batas Waktu (detik)',5,120],
-        ['daily_request_limit','Batas Harian',1,5000],['queue_size','Ukuran Antrean',10,200]] as const;
+        ['daily_request_limit','Batas harian (0 = tanpa batas harian)',0,5000],['queue_size','Ukuran Antrean',10,200]] as const;
     const apiKey=custom?'custom_api_key':'gemini_api_key';
     const stored=custom?s.has_custom_key:s.has_gemini_key;
     return <><Head title="AI Settings" /><AppShell><main className="bg-background min-h-full space-y-5 p-3 sm:p-4 lg:p-6">
@@ -52,7 +52,7 @@ export default function AiSettings({settings:s,encryption_ready,monitor:m}:{sett
                     <option value="1">Aktif</option><option value="0">Nonaktif</option></FormSelect></label>
                 {custom ? <>
                     <label className="grid gap-1 text-sm">Nama Provider<Input required maxLength={100} value={form.data.custom_provider} onChange={e=>form.setData('custom_provider',e.target.value)} /></label>
-                    <label className="grid gap-1 text-sm">Base URL HTTPS<Input required type="url" maxLength={255} value={form.data.custom_base_url} onChange={e=>form.setData('custom_base_url',e.target.value)} /></label>
+                    <label className="grid gap-1 text-sm">Base URL provider<Input required type="url" maxLength={255} value={form.data.custom_base_url} onChange={e=>form.setData('custom_base_url',e.target.value)} /></label>
                     <label className="grid gap-1 text-sm">Model Provider<Input required maxLength={100} value={form.data.custom_default_model} onChange={e=>form.setData('custom_default_model',e.target.value)} /></label>
                 </> : <>
                     <label className="grid gap-1 text-sm">Base URL Gemini<Input readOnly value="https://generativelanguage.googleapis.com/v1beta" /></label>
@@ -72,7 +72,7 @@ export default function AiSettings({settings:s,encryption_ready,monitor:m}:{sett
                         {[1,2,3].map(n=><option key={n} value={n}>{n}</option>)}
                     </FormSelect></label>
                 {numbers.map(([k,l,min,max])=><label key={k} className="grid gap-1 text-sm">{l}
-                    <Input required type="number" min={min} max={max} value={form.data[k]||''} onChange={e=>form.setData(k,Number(e.target.value))} /></label>)}
+                    <Input required type="number" min={min} max={max} value={form.data[k] ?? ''} onChange={e=>form.setData(k,Number(e.target.value))} /></label>)}
             </div>
             {!encryption_ready&&<p className="text-muted-foreground text-sm">Konfigurasi enkripsi server diperlukan untuk mengganti kunci API.</p>}
             {Object.values(form.errors).map((e,i)=><p key={i} role="alert" className="text-destructive text-sm">{String(e)}</p>)}
@@ -87,7 +87,7 @@ export default function AiSettings({settings:s,encryption_ready,monitor:m}:{sett
             <Card><CardContent className="space-y-2 text-sm"><h2 className="font-semibold">Status</h2>
                 <p>Provider aktif <strong>{s.provider === 'gemini' ? 'Gemini' : s.custom_provider}</strong></p>
                 <p>Status AI <strong>{s.enabled ? 'Aktif' : 'Nonaktif'}</strong></p>
-                <p>Request hari ini <strong>{m.today_usage} / {s.daily_request_limit}</strong></p>
+                <p>Request hari ini <strong>{m.today_usage} {s.daily_request_limit === 0 ? '· Tanpa batas harian' : '/ ' + s.daily_request_limit}</strong></p>
                 <p>Model default <strong>{s.provider === 'gemini' ? s.default_model : s.custom_default_model}</strong></p>
                 <p>Terakhir diperbarui <strong>{m.updated ?? '—'}</strong></p>
                 <Button type="button" disabled={form.processing || form.isDirty || !s.enabled || m.connection_test?.status === 'queued' || m.connection_test?.status === 'running'}

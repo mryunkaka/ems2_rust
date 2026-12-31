@@ -130,7 +130,7 @@ pub async fn store(
 
 async fn generate(prompt: &str) -> Option<String> {
     let base = std::env::var("AI_BASE_URL").ok()?;
-    if base != "https://9router.saijaan.my.id/v1" {
+    if !matches!(base.as_str(), "https://9router.saijaan.my.id/v1" | "http://127.0.0.1:20129/v1") {
         return None;
     }
     let response=client::post(&format!("{base}/chat/completions"))

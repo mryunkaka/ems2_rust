@@ -348,11 +348,11 @@ async fn operations_require_programmer_and_ai_settings_preserve_keys(app: Applic
     app.post("/dashboard/ai-settings").acting_as(&admin).json(json!({"provider":"gemini","enabled":"1","custom_provider":"OpenAI-Compatible",
         "custom_base_url":"","custom_default_model":"","default_model":"gemini-2.5-flash","summary_model":"gemini-2.5-flash",
         "interview_question_model":"gemini-2.5-flash","criteria_scoring_model":"gemini-2.5-flash","temperature":"0.40","top_p":"0.95",
-        "top_k":40,"max_output_tokens":2048,"timeout_seconds":30,"daily_request_limit":200,"concurrent":1,"queue_size":50,
+        "top_k":40,"max_output_tokens":2048,"timeout_seconds":30,"daily_request_limit":0,"concurrent":1,"queue_size":50,
         "gemini_api_key":"","custom_api_key":""})).await.assert_redirect();
     app.assert_database_has(
         "system_ai_settings",
-        json!({"custom_api_key":"qa-key-preserved","provider":"gemini"}),
+        json!({"custom_api_key":"qa-key-preserved","provider":"gemini","daily_request_limit":0}),
     )
     .await;
     Ok(())

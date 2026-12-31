@@ -386,7 +386,7 @@ pub async fn update(
         || !(1..=100).contains(&f.top_k)
         || !(128..=8192).contains(&f.max_output_tokens)
         || !(5..=120).contains(&f.timeout_seconds)
-        || !(1..=5000).contains(&f.daily_request_limit)
+        || !(0..=5000).contains(&f.daily_request_limit)
         || !(1..=3).contains(&f.concurrent)
         || !(10..=200).contains(&f.queue_size)
     {

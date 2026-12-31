@@ -428,6 +428,12 @@ pub struct SendInput {
 }
 
 pub(crate) fn allowed_url(base: &str) -> Option<String> {
+    // Only the administrator-configured local 9Router endpoint may use HTTP.
+    if base == "http://127.0.0.1:20129/v1"
+        && std::env::var("AI_BASE_URL").as_deref() == Ok(base)
+    {
+        return Some(base.to_owned());
+    }
     let parsed = url::Url::parse(base).ok()?;
     if parsed.scheme() != "https"
         || !parsed.username().is_empty()
