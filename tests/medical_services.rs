@@ -957,6 +957,7 @@ async fn legacy_service_forms_use_server_rates_and_resolve_team_names(app: Appli
             ("service_detail", "Besar"),
             ("operasi_tingkat", "Ringan"),
             ("dpjp_name", "Legacy Service Doctor"),
+            ("team_names[]", ""),
             ("team_names[]", "Legacy Service Assistant"),
             ("payment_type", "billing"),
             ("patient_name", "QA Patient"),

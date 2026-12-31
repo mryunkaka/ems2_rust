@@ -100,7 +100,7 @@ use support::create;
 #[laravel::test]
 async fn document_library_searches_text_and_scopes_files(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
-    disk.put("documents/qa.txt", b"QA content".as_slice()).await?;
+    disk.put("storage/documents/qa.txt", b"QA content".as_slice()).await?;
     let manager = create!(UserRh {
         full_name: "Library QA Manager",
         password: "qa-pin",

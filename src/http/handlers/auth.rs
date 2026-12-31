@@ -60,7 +60,7 @@ pub struct Register {
     sertifikat_operasi: Option<UploadedFile>,
     #[serde(default, alias = "academy_doc_name")]
     #[validate(max_items(10))]
-    other_doc_names: Vec<String>,
+    other_doc_names: Vec<Option<String>>,
     #[serde(default, alias = "academy_doc_file")]
     #[validate(max_items(10), image, max_kilobytes(4096))]
     other_doc_files: Vec<UploadedFile>,
@@ -369,7 +369,7 @@ pub async fn register(Valid(form): Valid<Register>) -> laravel::Result<Redirect>
         let operasi = store_optional(form.sertifikat_operasi, "user-documents/operasi", &mut stored_paths).await?;
         let mut documents = Vec::new();
         for (index, file) in form.other_doc_files.into_iter().enumerate() {
-            let label = form.other_doc_names.get(index).map(|s| s.trim()).filter(|s| !s.is_empty()).unwrap_or("File Lainnya");
+            let label = form.other_doc_names.get(index).and_then(Option::as_deref).map(str::trim).filter(|s| !s.is_empty()).unwrap_or("File Lainnya");
             let path = file.store("user-documents/other").await?;
             stored_paths.push(path.clone());
             let mut random = [0u8; 8];

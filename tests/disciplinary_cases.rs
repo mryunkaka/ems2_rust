@@ -1,5 +1,7 @@
 use app::models::UserRh;
 use laravel::db;
+use laravel::http::client::Attachment;
+use laravel::storage;
 mod support;
 
 use laravel::testing::prelude::*;
@@ -45,6 +47,9 @@ async fn legacy_committee_actions_preserve_indications_and_snapshots(app: Applic
         .await?
         .unwrap();
     let indication: i64 = row.try_get("id")?;
+    let second: i64 = db::query!("INSERT INTO disciplinary_indications (code,name,default_points,tolerance_type) VALUES ('qa-extra','QA Extra',20,'tolerable') RETURNING id")
+        .select_one().await?.unwrap().try_get("id")?;
+    let second_text = second.to_string();
     let subject = medic.id.to_string();
     let indication_text = indication.to_string();
     app.post(path)
@@ -54,15 +59,18 @@ async fn legacy_committee_actions_preserve_indications_and_snapshots(app: Applic
             ("subject_user_id", subject.as_str()),
             ("case_name", "QA case"),
             ("case_date", "2026-12-19"),
+            ("indication_id[]", second_text.as_str()),
             ("indication_id[]", indication_text.as_str()),
+            ("item_notes[]", "   "),
             ("item_notes[]", "Catatan QA"),
         ])
         .await
         .assert_redirect();
-    let row = db::query!("SELECT c.id,i.notes FROM disciplinary_cases c JOIN disciplinary_case_items i ON i.case_id=c.id WHERE c.subject_user_id={medic.id}")
+    let row = db::query!("SELECT c.id,i.notes FROM disciplinary_cases c JOIN disciplinary_case_items i ON i.case_id=c.id WHERE c.subject_user_id={medic.id} AND i.indication_id={indication}")
         .select_one().await?.unwrap();
     let case_id: i64 = row.try_get("id")?;
     assert_eq!(row.try_get::<String>("notes")?, "Catatan QA");
+    app.assert_database_has("disciplinary_case_items", json!({"case_id":case_id,"indication_id":second,"notes":null})).await;
     app.post(path)
         .acting_as(&manager)
         .json(json!({"action":"delete_indication","id":indication}))
@@ -177,15 +185,30 @@ async fn disciplinary_cases_snapshot_points_and_restrict_access(app: Application
     .unwrap();
     let indication: i64 = row.try_get("id")?;
     let form = json!({ "subject_id": subject, "name": "QA Case", "date": "2026-12-17",
-        "summary": "QA", "indications": [indication] });
+        "summary": "QA", "indications": [indication], "item_notes": [""] });
     app.post("/dashboard/disciplinary-cases")
         .acting_as(&staff)
         .json(form.clone())
         .await
         .assert_forbidden();
+    let mut too_long = form;
+    too_long["item_notes"] = json!(["x".repeat(5001)]);
     app.post("/dashboard/disciplinary-cases")
         .acting_as(&manager)
-        .json(form)
+        .json(too_long)
+        .await
+        .assert_status(422);
+    let _disk = storage::fake("local")?;
+    app.post("/dashboard/disciplinary-cases")
+        .acting_as(&manager)
+        .form([
+            ("subject_id", subject.to_string().as_str()),
+            ("name", "QA Case"),
+            ("date", "2026-12-17"),
+            ("indications[0]", indication.to_string().as_str()),
+            ("item_notes[0]", ""),
+        ])
+        .attach("attachments[0]", Attachment::fake_image("image.png", 32, 32))
         .await
         .assert_redirect();
     app.assert_database_has(
@@ -199,6 +222,8 @@ async fn disciplinary_cases_snapshot_points_and_restrict_access(app: Application
         .await?
         .unwrap();
     let case: i64 = row.try_get("id")?;
+    app.assert_database_has("disciplinary_case_items", json!({"case_id":case,"notes":null})).await;
+    app.assert_database_has("disciplinary_case_attachments", json!({"case_id":case,"file_name":"image.png"})).await;
     app.get("/dashboard/disciplinary-cases")
         .acting_as(&manager)
         .await

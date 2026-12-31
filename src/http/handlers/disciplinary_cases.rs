@@ -91,7 +91,7 @@ pub struct CaseInput {
     #[validate(min_items(1), max_items(30))]
     pub(super) indications: Vec<i64>,
     #[serde(default)]
-    pub(super) item_notes: Vec<String>,
+    pub(super) item_notes: Vec<Option<String>>,
     #[validate(max_items(10), mimes("pdf", "jpg", "jpeg", "png", "webp"), max_kilobytes(8192))]
     pub(super) attachments: Option<Vec<UploadedFile>>,
 }
@@ -119,7 +119,7 @@ pub struct LegacyReview {
     #[serde(default)]
     indication_id: serde_json::Value,
     #[serde(default)]
-    item_notes: Vec<String>,
+    item_notes: Vec<Option<String>>,
     manual_points: Option<i32>,
     manual_tolerance: Option<String>,
     decision_notes: Option<String>,
@@ -638,7 +638,7 @@ async fn save_case(user: &UserRh, form: CaseInput) -> laravel::Result<Redirect> 
         laravel::abort!(403);
     }
     validate_date(&form.date)?;
-    if form.item_notes.len() > form.indications.len() || form.item_notes.iter().any(|note| note.chars().count() > 5000)
+    if form.item_notes.len() > form.indications.len() || form.item_notes.iter().flatten().any(|note| note.chars().count() > 5000)
     {
         invalid!(item_notes => "Catatan tiap indikasi maksimal 5000 karakter.");
     }
@@ -662,7 +662,10 @@ async fn save_case(user: &UserRh, form: CaseInput) -> laravel::Result<Redirect> 
         let mut non_tolerable = 0i32;
         for id in ids {
             let note = form.indications.iter().position(|v| *v == id)
-                .and_then(|i| form.item_notes.get(i)).map(|n| n.trim()).filter(|n| !n.is_empty());
+                .and_then(|i| form.item_notes.get(i))
+                .and_then(Option::as_deref)
+                .map(str::trim)
+                .filter(|n| !n.is_empty());
             let row = db::query!(tx, "SELECT name,default_points,tolerance_type FROM disciplinary_indications WHERE id = {id} AND is_active = 1 FOR SHARE")
                 .select_one().await?;
             let Some(row) = row else { return Ok(None); };

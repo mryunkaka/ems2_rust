@@ -86,6 +86,8 @@ async fn async_logout_returns_a_destination_and_invalidates_the_session(app: App
 async fn registration_preserves_unnamed_supporting_documents(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
     app.post("/register")
+        .attach("file_ktp", Attachment::fake_image("ktp.png", 32, 32))
+        .attach("file_skb", Attachment::fake_image("skb.png", 32, 32))
         .attach("other_doc_files[]", Attachment::fake_image("support.png", 32, 32))
         .form([
             ("full_name", "Document Registration QA"),
@@ -119,7 +121,10 @@ async fn registration_preserves_unnamed_supporting_documents(app: Application) -
 async fn legacy_registration_preserves_academy_document_names_and_files(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
     app.post("/auth/register_process.php")
-        .attach("academy_doc_file[]", Attachment::fake_image("certificate.png", 32, 32))
+        .attach("file_ktp", Attachment::fake_image("ktp.png", 32, 32))
+        .attach("file_skb", Attachment::fake_image("skb.png", 32, 32))
+        .attach("academy_doc_file[0]", Attachment::fake_image("certificate.png", 32, 32))
+        .attach("academy_doc_file[1]", Attachment::fake_image("extra.png", 32, 32))
         .form([
             ("full_name", "Legacy Document Registration QA"),
             ("pin", "1234"),
@@ -128,7 +133,8 @@ async fn legacy_registration_preserves_academy_document_names_and_files(app: App
             ("citizen_id", "QALEGACYDOC"),
             ("no_hp_ic", "12345678"),
             ("jenis_kelamin", "Laki-laki"),
-            ("academy_doc_name[]", "Training certificate"),
+            ("academy_doc_name[0]", "Training certificate"),
+            ("academy_doc_name[1]", ""),
         ])
         .await
         .assert_redirect_to("/login?unit=alta");
@@ -139,6 +145,7 @@ async fn legacy_registration_preserves_academy_document_names_and_files(app: App
     let raw: String = row.try_get("dokumen_lainnya")?;
     let documents: serde_json::Value = serde_json::from_str(&raw)?;
     assert_eq!(documents[0]["name"], "Training certificate");
+    assert_eq!(documents[1]["name"], "File Lainnya");
     disk.assert_exists(documents[0]["path"].as_str().unwrap()).await;
     Ok(())
 }
@@ -256,6 +263,7 @@ async fn registration_creates_pending_medical_identity_and_requires_manager_appr
 async fn alta_registration_allows_optional_documents_and_rejects_duplicate_citizen(
     app: Application,
 ) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
     let fields = [
         ("full_name", "Alta Registration QA"),
         ("pin", "5678"),
@@ -266,19 +274,28 @@ async fn alta_registration_allows_optional_documents_and_rejects_duplicate_citiz
         ("jenis_kelamin", "Perempuan"),
     ];
     app.post("/auth/register_process.php")
+        .header("Accept", "application/json")
+        .form(fields)
+        .await
+        .assert_status(422);
+    app.post("/auth/register_process.php")
+        .attach("file_ktp", Attachment::fake_image("ktp.png", 32, 32))
+        .attach("file_skb", Attachment::fake_image("skb.png", 32, 32))
         .form(fields)
         .await
         .assert_redirect_to("/login?unit=alta");
     app.assert_database_has(
         "user_rh",
         json!({"full_name":"Alta Registration QA","unit_code":"alta",
-        "is_active":0,"is_verified":0,"file_ktp":null}),
+        "is_active":0,"is_verified":0,"file_sim":null}),
     )
     .await;
     let mut duplicate = fields;
     duplicate[0].1 = "Other Registration QA";
     app.post("/register")
         .header("Accept", "application/json")
+        .attach("file_ktp", Attachment::fake_image("ktp.png", 32, 32))
+        .attach("file_skb", Attachment::fake_image("skb.png", 32, 32))
         .form(duplicate)
         .await
         .assert_status(422);

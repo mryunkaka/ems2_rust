@@ -744,7 +744,7 @@ pub struct LegacyServiceInput {
     dpjp_name: Option<String>,
     #[serde(default)]
     #[validate(max_items(20))]
-    team_names: Vec<String>,
+    team_names: Vec<Option<String>>,
 }
 
 pub async fn legacy_store(
@@ -756,7 +756,7 @@ pub async fn legacy_store(
     let mut doctor = None;
     if form.service_type == "Operasi" {
         let names = std::iter::once(form.dpjp_name.as_deref().unwrap_or_default())
-            .chain(form.team_names.iter().map(String::as_str));
+            .chain(form.team_names.iter().filter_map(Option::as_deref));
         for (index, name) in names.enumerate() {
             let name = name.trim();
             if name.is_empty() && index > 0 {
